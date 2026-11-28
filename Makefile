@@ -3,10 +3,11 @@ CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -Wsign-compare
 B = build/desktop
 .PHONY: loud loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names
-check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test
+check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test
 	$(B)/harmony_demo
 	$(B)/rec_test
 	$(B)/chords_test
+	$(B)/wind_test
 
 $(B)/harmony_demo: core/harmony.c core/harmony.h core/demo.c
 	@mkdir -p $(B)
@@ -19,6 +20,10 @@ $(B)/rec_test: core/rec.c core/rec.h core/rec_test.c
 $(B)/chords_test: core/chords.c core/chords.h core/port.h core/chords_test.c
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) core/chords.c core/chords_test.c -o $@
+
+$(B)/wind_test: core/wind.c core/wind.h core/port.h core/wind_test.c
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) core/wind.c core/wind_test.c -o $@ -lm
 
 clp-cost:   # each Clipper sound's cost tier, EZ or HRD, as the FM-1's two cores play a chord (app/clipper/gen/clp_cost.h)
 	@mkdir -p $(B)
