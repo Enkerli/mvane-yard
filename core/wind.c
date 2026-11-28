@@ -66,7 +66,8 @@ void wind_preset_zefiro(wind_cfg *c)
 void wind_preset_diosynth(wind_cfg *c)
 {
     c->source_channel = 5, c->source = 2, c->source14 = 0, c->gate_cc = WIND_NO_GATE, c->drop_cc[0] = 11, c->n_drop = 1;
-    c->dropout_ms = 0.0f, c->curve = 1.2f, c->dequantize = 1, c->attack_ms = 1.5f, c->release_ms = 5.0f;
+    c->dropout_ms = 0.0f, c->curve = 1.2f, c->dequantize = 1, c->attack_ms = 3.0f, c->release_ms = 5.0f;
+    c->smooth_order = 2;                 /* two stages (Alex, 2026-11-28) */
 }
 
 void wind_init(wind_state *s)
@@ -172,6 +173,14 @@ static void note_in(wind_state *s, const wind_cfg *c, float t, wind_msg m, int o
             return;
         }
         if (s->has_pending) s->suppressed++;               /* replaced before it ever sounded: a flub */
+        if (note == s->sounding) {                         /* back to the note still sounding (A, B, A): keep A, */
+            uint32_t k = 0;                                /* drop B and forget A's held-back release */
+            s->has_pending = 0;
+            for (i = 0; i < s->n_deferred; i++)
+                if (s->deferred[i].d1 != note) s->deferred[k++] = s->deferred[i];
+            s->n_deferred = (uint8_t)k;
+            return;
+        }
         s->has_pending = 1, s->pending = m, s->pending_at = t + c->key_delay_ms;
         return;
     }
@@ -266,7 +275,7 @@ void wind_render(wind_state *s, const wind_cfg *c, float until, wind_emit out, v
             s->sounding = s->pending.d1, s->has_pending = 0, s->n_deferred = 0;
         }
         if (c->bend_on && s->bend_ch > 0) {
-            float goal = wind_shape_bend(s->bend_in, c), k = smooth_k(dt, c->bend_smooth_ms);
+            float goal = c->bend_block ? 0.0f : wind_shape_bend(s->bend_in, c), k = smooth_k(dt, c->bend_smooth_ms);
             int32_t n;
             s->bend_semis1 += (goal - s->bend_semis1) * k;
             s->bend_semis += (s->bend_semis1 - s->bend_semis) * k;

@@ -49,7 +49,7 @@ typedef struct {
     uint8_t pass_through;
     float key_delay_ms;                  /* 0: off */
     /* bend (step 5); off: bend passes through */
-    uint8_t bend_on, bend_invert;
+    uint8_t bend_on, bend_invert, bend_block;   /* bend_block (with bend_on): no bend at all, held at the centre */
     float bend_zero, bend_deadzone, bend_in_up, bend_in_down, bend_up_semis, bend_down_semis, bend_curve;
     float bend_range_semis, bend_smooth_ms;
 } wind_cfg;

@@ -211,6 +211,21 @@ int main(void)
             if (k.e[i].d1 == 60 && !k.e[i].d2) t_off60 = k.e[i].t;
         }
         assert(on62 == 0 && NEAR(t_on64, 113, 0.01) && t_off60 >= 113 && s.suppressed == 1);
+        {   /* A -> B -> A: A keeps sounding, B never does, A is neither struck again nor cut */
+            static const struct { float t; uint8_t note, vel; } aba[] = {{0, 60, 90}, {100, 62, 90}, {104, 60, 0}, {106, 60, 90}, {108, 62, 0}, {300, 60, 0}};
+            unsigned ons = 0, offs60 = 0, j2;
+            float t_off = -1;
+            wind_init(&s), k.n = 0;
+            for (t = 0, j2 = 0; t <= 320; t++) {
+                while (j2 < 6 && aba[j2].t <= t) wind_input(&s, &c, aba[j2].t, 0x94, aba[j2].note, aba[j2].vel, put, &k), j2++;
+                wind_render(&s, &c, t, put, &k);
+            }
+            for (i = 0; i < k.n; i++) {
+                if (k.e[i].d2 && (k.e[i].st & 0xF0) == 0x90) ons++;
+                if (k.e[i].d1 == 60 && !k.e[i].d2) offs60++, t_off = k.e[i].t;
+            }
+            assert(ons == 1 && offs60 == 1 && NEAR(t_off, 300, 0.01) && s.suppressed == 1);
+        }
         c.key_delay_ms = 7;
         wind_init(&s), k.n = 0;
         for (t = 0; t <= 230; t++) {
@@ -270,6 +285,12 @@ int main(void)
         wind_render(&s, &c, 40, put, &k);
         v = (int32_t)(k.e[k.n - 1].d2 << 7 | k.e[k.n - 1].d1) - 8192;
         assert(k.e[k.n - 1].st == 0xE4 && v == 4096 && k.n > 3);
+        c.bend_block = 1;                                  /* bend off: dropped, the synth held at the centre */
+        wind_init(&s), k.n = 0;
+        wind_render(&s, &c, 0, put, &k);
+        wind_input(&s, &c, 0, 0xE4, 0, 0x7F, put, &k);
+        wind_render(&s, &c, 20, put, &k);
+        assert(k.n == 1 && k.e[0].st == 0xE4 && k.e[0].d1 == 0 && k.e[0].d2 == 64);
     }
     printf("wind_test: all checks passed\n");
     return 0;
