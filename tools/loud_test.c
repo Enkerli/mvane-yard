@@ -56,7 +56,7 @@ int main(void)
     n = clp_sounds();
     printf("%-13s %-7s %9s %9s %9s %9s\n", "sound", "LOUD", "phrase", "held rms", "held pk", "pk all");
     for (i = 0; S[i]; i++) {
-        double base = 0;
+        double base = 0, base_pk = -99;
         for (s = 0; s < n && strcmp(clp_sound_name(s), S[i]); s++)
             ;
         for (step = 0; step < LOUD_STEPS; step++) {
@@ -72,9 +72,14 @@ int main(void)
                    clipped ? "  CLIPPED" : "");
             if (!step)
                 base = clp_sound_mono(s) ? l : h;
-            /* (a pluck: its peaks are what is compressed; only no clipping. 0.17.1: the chord sounds 3 dB nearer the
-             * ceiling, calibrated so ("halfway"), LOUD has less to take off their peaks: at least 1 dB a step, was 1.5) */
-            bad += clipped != 0 || pk > -1.0 || (step && h > -60 && (clp_sound_mono(s) ? l : h) - base < 1.0 * step);
+            /* (a pluck: its peaks are what is compressed; only no clipping. 0.17.1: the chord sounds nearer the
+             * ceiling, calibrated so ("halfway", then rebalanced on Alex's playing), LOUD has less to take off their
+             * peaks: at least 1 dB a step (was 1.5); a held chord already within 3 dB of the ceiling (its peak over
+             * -7 dBFS at OFF), only never quieter) */
+            if (!step)
+                base_pk = hp;
+            bad += clipped != 0 || pk > -1.0 || (step && h > -60 && (clp_sound_mono(s) ? l : h) - base
+                                                  < (base_pk > -7.0 && !clp_sound_mono(s) ? -0.5 : 1.0 * step));
         }
     }
     printf(bad ? "loud_test: FAILED\n" : "loud_test: the average up by about the makeup, nothing clipped\n");

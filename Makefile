@@ -2,7 +2,7 @@
 CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -Wsign-compare
 B = build/desktop
-.PHONY: loud loud-report loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names
+.PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names
 check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test
 	$(B)/harmony_demo
 	$(B)/rec_test
@@ -139,3 +139,14 @@ loud-report:   # (0.17.1) every sound under several ways of playing beside its c
 	$(B)/yard_loud --report > $(B)/yard_report.txt
 	python3 tools/loud_report.py $(B)/clp_report.txt $(B)/yard_report.txt > $(B)/loud_report.md
 	sed -n '/## The spread/,/## Expression/p' $(B)/loud_report.md
+
+clp-rebalance:   # (0.17.1) every sound's level on Alex's playing (tools/rebalance.py), then clp-trim's fix, then the report
+	@mkdir -p $(B)
+	$(CC) -O2 -std=gnu99 -w -DPLAT_HOST -Iapp/clipper -Iapp/clipper/src -Iapp/clipper/gen -Iapp/clipper/hal tools/clp_loud.c -o $(B)/clp_loud -lm
+	$(CC) -O2 -std=c99 -w -Ibase/include tools/yard_loud.c -o $(B)/yard_loud -lm
+	$(B)/clp_loud --real > $(B)/clp_real.txt
+	$(B)/yard_loud --real > $(B)/yard_real.txt
+	python3 tools/rebalance.py $(B)/clp_real.txt $(B)/yard_real.txt
+	$(CC) -O2 -std=gnu99 -w -DPLAT_HOST -Iapp/clipper -Iapp/clipper/src -Iapp/clipper/gen -Iapp/clipper/hal tools/clp_trim.c -o $(B)/clp_trim -lm
+	$(B)/clp_trim fix app/clipper/gen/clp_trim.h
+	$(MAKE) loud-report

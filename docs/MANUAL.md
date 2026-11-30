@@ -245,8 +245,8 @@ if the headphones distort at the top of MASTER, lower PHONES MAX (GLO on the SOU
 
 **LOUD** (GLO on the SOUND page, K3): a gentle compressor on the output, for headphones straight from the FM-1 (its
 analog output is clean and flat into a line input, but weaker into headphones: measured against USB, 2026-11-24).
-+3 DB brings a held chord up about 1 to 3 dB, +6 DB about 2 to 4 (0.17.1: the chord sounds now come 3 dB louder
-from the calibration, nearer the ceiling, so LOUD has less to give them), the peaks staying under full scale; quiet
++3 DB brings a held chord up about 1 to 4 dB, +6 DB about 2 to 6, a loud chord sound already near the ceiling
+hardly at all (0.17.1: the chord sounds now come louder from the calibration), the peaks staying under full scale; quiet
 tails, reverbs and single notes come up most. It is on the render, so a USB recording has it too; OFF by default, kept with SAVE. Natively, the DAW
 parameter Loud.
 
@@ -302,7 +302,13 @@ the phrase its trim was made from: single notes, short notes (the attack), veloc
 the chord sounds (polyphonic) are calibrated **halfway** (Alex's choice, 0.17.1): on their chords 3 dB over a mono
 sound on its line, so a single note of theirs is a median 3.4 dB under a mono sound's (6.2 before) and a chord about
 3 dB over; within a family single notes spread 2 to 5 dB. A static offset (no gain riding the number of voices);
-velocity (a median 6 dB from 64 to 127) and breath answer as before. Your own YARD sounds keep the LEVEL they were
+velocity (a median 6 dB from 64 to 127) and breath answer as before. Then **rebalanced on how Alex plays**
+(`make clp-rebalance`, 0.17.1: his recordings, velocity a median 57 to 63, no pressure with the ARP, its notes a
+median of F#5): each sound moved by the median of its distances from the others in ARP steps, single notes and
+chords at velocity 60 and no pressure, up to 9 dB (a slow pad's ARP steps left out; a chord sound's chords kept
+within 4 dB of the others'; a sound played with pressure, a bowed string, as it was). Played so, the chord sounds'
+single notes now spread 3.8 dB (10% to 90%; 7.8 before), their chords 4.1 (6.1), the mono sounds' about 0 (5.1);
+the instrument as a whole is no louder. Your own YARD sounds keep the LEVEL they were
 saved with (a chord sound of yours from before 0.17.1 plays 3 dB under its factory sound now: LEVEL up 6 steps).
 
 ### Your own sounds

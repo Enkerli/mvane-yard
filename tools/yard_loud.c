@@ -37,9 +37,29 @@ static int report(void)
     }
     return 0;
 }
+static int real(void)                    /* (0.17.1) as clp_loud.c --real: engine 255, preset the sound's place */
+{
+    unsigned s;
+    for (s = 0; s < SYNTH_NSOUNDS; s++) {
+        const synth_sound_t *y = &SYNTH_SOUNDS[s];
+        unsigned off = y->p[SP_SUB] > 60u ? 24u : 0u;
+        double pk, arp, line, chord;
+        double a12, a24, line64;
+        fresh(s, 0), a12 = lp_line(ev, ren, 60, 0, 0, off - 12u, 11, 11, &pk);
+        fresh(s, 0), a24 = lp_line(ev, ren, 60, 0, 0, off - 24u, 11, 11, &pk);
+        arp = 10.0 * log10((pow(10.0, a12 / 10.0) + pow(10.0, a24 / 10.0)) / 2.0);
+        fresh(s, 0), lp_line(ev, ren, 64, 0, 0, off, 69, 0, &pk), line = lp_mmax;
+        fresh(s, 0), lp_line(ev, ren, 64, 64, 0, off, 69, 0, &pk), line64 = lp_mmax;
+        fresh(s, 0), lp_play(ev, ren, y->mono, 64, 0, off, &pk), chord = lp_mmax;
+        printf("%s\t255\t%u\t%d\t%.2f\t%.2f\t%.2f\t%.2f\n", y->name, s, y->mono, arp, line, chord, line64);
+    }
+    return 0;
+}
 int main(int argc, char **argv)
 {
     unsigned s;
+    if (argc > 1 && !strcmp(argv[1], "--real"))
+        return real();
     if (argc > 1 && !strcmp(argv[1], "--report"))
         return report();
     for (s = 0; s < SYNTH_NSOUNDS; s++) {

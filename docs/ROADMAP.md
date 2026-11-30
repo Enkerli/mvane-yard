@@ -69,6 +69,13 @@ measured several ways (`make loud-report`). Next, by ear first:
   measured as the FM-1 loads it (the worst of three runs) and brought down if the hardest playing is limited past 6
   dB (nine were: step sequences, bells, TANPURA, which already was before); a second pass finds none. LOUD gives
   chord sounds less now (1 to 4 dB, nearer the ceiling). By ear next, on the FM-1.
+- **Rebalanced on Alex's playing. Done (0.17.1):** `make clp-rebalance` (tools/rebalance.py). Alex's ear, tuning
+  the ARP at MASTER 100% (2026-11-30): CZ STRING down 6 to 8.5 dB, organs and leads up to LEVEL's top. Measured on
+  his playing: CZ STRING loses 0.2 dB without pressure, the organs 3.5 (their pressure routed to their level); the
+  rebalance moves them 3.5 dB apart his way, the rest is for his own levels of factory sounds. Left: block chords
+  distort at MASTER 100% in headphones while ARP steps are 15 to 20 dB quieter; a static trim cannot change a chord
+  against its own single notes: the headphones' headroom (PHONES MAX, a USB recording to see if the distortion is
+  analog), LOUD (it lifts quiet playing by its makeup, uncompressed below its threshold), or a voice-count gain.
 - **Breath as a calibration case** in the trims, not only in the report (CC 2 at 80 plays about 4 dB under no breath
   mode, as it should; the question is whether some sounds answer breath much less than others).
 - **The ARP's cumulative LATCH** on a recording (the notes of a whole phrase as the pool), and keeping pre-ARP and
