@@ -2096,6 +2096,21 @@ static int sound_edit(void) { return layer_now() == B_EDIT && set.page; }
 #define L_OUT 101                        /* (GLO on the SOUND page: the output, PHONES MAX) */
 #define L_YEDIT 102                      /* (a YARD sound's editing: its three pages) */
 #define CLP_ENG_PAGES 2u                 /* (EDIT's: clp_edit's pages 0, 1; its page 2, the envelope, is ENV's) */
+#define CEDIT_PAGES 3u                   /* (0.17.1) EDIT on a Clipper sound: its engine's 1-4, 5-8, and LEVEL (K3, as
+                                          * YARD's third page has it) */
+static void level_text(int32_t h, char *val)   /* a LEVEL in half dB, as the screen says it: +1.5 DB */
+{
+    char t[8];
+    if (h > 0)
+        text_cat(val, "+");
+    else if (h < 0)
+        text_cat(val, "-"), h = -h;
+    int_text(h / 2, t);
+    text_cat(val, t);
+    if (h & 1)
+        text_cat(val, ".5");
+    text_cat(val, " DB");
+}
 #define CLP_ENV_PAGE 2u
 static int sound_layer(void) { return sound_edit() || layer_now() == B_FX || layer_now() == B_ENV; }
 static int32_t layer_knobs(void)
@@ -2167,19 +2182,9 @@ static void yard_text(uint32_t w, char *val)   /* a YARD value as the screen say
         ;
     else if (w == SP_ONSET)
         text_cat(val, SYNTH_ONSET_NAMES[SYNTH_ONSET(v) % SYNTH_ONSETS]);
-    else if (w == SP_LEVEL) {            /* in dB, half steps */
-        int32_t h = v ? (int32_t)v - 64 : 0;
-        char t[8];
-        if (h > 0)
-            text_cat(val, "+");
-        else if (h < 0)
-            text_cat(val, "-"), h = -h;
-        int_text(h / 2, t);
-        text_cat(val, t);
-        if (h & 1)
-            text_cat(val, ".5");
-        text_cat(val, " DB");
-    } else if (w == SP_WAVE)
+    else if (w == SP_LEVEL)              /* in dB, half steps */
+        level_text(v ? (int32_t)v - 64 : 0, val);
+    else if (w == SP_WAVE)
         text_cat(val, WAVE_N[SYNTH_WAVE(v)]);
     else if (w == SP_FMODE)
         text_cat(val, FMODE_N[SYNTH_FMODE(v)]);
@@ -2220,8 +2225,14 @@ static void knob_info(uint32_t i, const char **label, char *val)
     val[0] = 0;
     *label = "";
     if (l == L_CEDIT) {                  /* a Clipper sound's editing: its engine's eight values */
-        *label = clp_edit_label(ui.cedit % CLP_ENG_PAGES, i);
-        clp_edit_text(ui.cedit % CLP_ENG_PAGES, i, val);
+        if (ui.cedit % CEDIT_PAGES == 2u) {   /* (0.17.1) LEVEL, on K3 */
+            *label = i == 2u ? "LEVEL" : "-";
+            if (i == 2u)
+                level_text(clp_level(), val);
+        } else {
+            *label = clp_edit_label(ui.cedit % CEDIT_PAGES, i);
+            clp_edit_text(ui.cedit % CEDIT_PAGES, i, val);
+        }
     } else if (l == B_ENV && clp_on()) { /* ENV: a Clipper sound's envelope */
         *label = clp_edit_label(CLP_ENV_PAGE, i);
         clp_edit_text(CLP_ENV_PAGE, i, val);
@@ -2400,7 +2411,17 @@ static void knob_turn(uint32_t i, int32_t e)
         return;
     }
     if (l == L_CEDIT) {
-        clp_edit_turn(ui.cedit, i, e);
+        if (ui.cedit % CEDIT_PAGES == 2u) {   /* LEVEL: half a dB a turn, CC 29 (recorded, as YARD's) */
+            int32_t h = clamp(clp_level() + d, CLP_LEVEL_LO, CLP_LEVEL_HI);
+            if (i != 2u)
+                return;
+            bus(0xB0u, 29u, (uint32_t)(64 + h), LIVE);
+            val[0] = 0;
+            level_text(h, val);
+            app_say("LEVEL", val);
+            return;
+        }
+        clp_edit_turn(ui.cedit % CEDIT_PAGES, i, e);
         set_dirty = 1;
         knob_info(i, &label, val);
         app_say(label, val);
@@ -2567,8 +2588,8 @@ static void select_turn(int32_t e)       /* SELECT: what the context lists */
 {
     int32_t l = layer_knobs(), d = e > 0 ? 1 : -1;
     if (l == L_CEDIT) {                  /* a Clipper sound's editing: its other page (the envelope: ENV) */
-        static const char *const PG[CLP_ENG_PAGES] = {"ENGINE 1-4", "ENGINE 5-8"};
-        ui.cedit = (uint8_t)((ui.cedit + CLP_ENG_PAGES + (uint32_t)d) % CLP_ENG_PAGES);
+        static const char *const PG[CEDIT_PAGES] = {"ENGINE 1-4", "ENGINE 5-8", "LEVEL"};
+        ui.cedit = (uint8_t)((ui.cedit + CEDIT_PAGES + (uint32_t)d) % CEDIT_PAGES);
         app_say("EDIT", PG[ui.cedit]);
         ui.redraw = 1;
         return;
@@ -3047,10 +3068,10 @@ static void draw(void)
         }
         cv_text(10, 44, &FONT_XS, "K1-K4: DIGITS  SELECT: THE LIST  SAVE: KEEP IT", C_GRAY);
     } else if (lay == B_EDIT && sound_edit() && clp_on()) {   /* SOUND: a Clipper sound's two pages */
-        static const char *const PG[CLP_ENG_PAGES] = {"ENGINE 1-4", "ENGINE 5-8"};
+        static const char *const PG[CEDIT_PAGES] = {"ENGINE 1-4", "5-8", "LEVEL"};
         int32_t x = 10;
-        for (i = 0; i < CLP_ENG_PAGES; i++)
-            x = cv_text(x, 4, &FONT_S, PG[i], i == ui.cedit % CLP_ENG_PAGES ? C_WHITE : C_GRAY) + 12;
+        for (i = 0; i < CEDIT_PAGES; i++)
+            x = cv_text(x, 4, &FONT_S, PG[i], i == ui.cedit % CEDIT_PAGES ? C_WHITE : C_GRAY) + 12;
         sound_layers_line(clp_sound_engine(clp_at()));
         cv_text(10, 44, &FONT_XS, "SELECT: NEXT PAGE   SAVE: KEEP THE SOUND", C_GRAY);
     } else if (lay == B_ENV) {           /* ENV: the envelope, every sound */
@@ -3618,6 +3639,8 @@ int app_expect(const char *what, int *got)
         *got = (int)clp_fx(1);
     else if (!strcmp(what, "space"))    /* .. its SPACE macro (CC 19; 0.17: FX's second page too) */
         *got = (int)clp_macro(3);
+    else if (!strcmp(what, "clp_level"))   /* (0.17.1) a Clipper sound's LEVEL, half dB */
+        *got = clp_level();
     else if (!strcmp(what, "house"))    /* (0.17) the house effects on */
         *got = ybank.hon;
     else if (!strcmp(what, "reverb"))   /* the reverb's model now */

@@ -3,9 +3,15 @@
  * (velocity VEL, channel pressure PRS on each note's channel, MPE style: a member channel per note) over a bass, four of
  * them, 1.5 s each; a mono sound, a line of eight notes, 0.4 s each, on one channel. Loudness: K-weighted (BS.1770's
  * two filters, at 44.1 kHz), the mean square of 400 ms blocks over 75% overlap, gated at -70 and then 10 dB under
- * that mean (as LUFS is), in dB of full scale (24 bits). */
+ * that mean (as LUFS is), in dB of full scale (24 bits).
+ * (0.17.1, Alex: "calibrate all patches against a common single-note reference first") lp_line: the same line of
+ * single notes for every sound, a chord sound too, at any velocity, pressure, note length and breath (CC 2), one
+ * note at a time on channel 2; lp_wmax: its loudest window of any length (150 ms: a pluck's attack) */
 #include <math.h>
 #include <stdint.h>
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 
 #define LP_SR 44100.0
 #define LP_BLK 256u
@@ -108,6 +114,48 @@ static double lp_play(lp_ev_f ev, lp_render_f render, int mono, unsigned vel, un
                 ev(0x82u + c, CH[r][c], 0), ev(0xD2u + c, 0, 0);
             ev(0xD1, 0, 0);
         }
+    lp_take(render, 172);                       /* the release, 1 s */
+    *peak = 20.0 * log10(lp_peak + 1e-12);
+    return lp_lufs();
+}
+
+/* the loudest window of sec seconds (its K-weighted mean square, dB), over what lp_take holds */
+static double lp_wmax(double sec)
+{
+    uint32_t w = (uint32_t)(sec * LP_SR), s, i;
+    double sum = 0, best = 0;
+    if (w == 0 || w > lp_n)
+        return -99.0;
+    for (i = 0; i < w; i++)
+        sum += lp_ms[i];
+    best = sum;
+    for (s = w; s < lp_n; s++) {             /* (a running window) */
+        sum += lp_ms[s] - lp_ms[s - w];
+        if (sum > best)
+            best = sum;
+    }
+    return best / w > 1e-12 ? -0.691 + 10.0 * log10(best / w) : -99.0;
+}
+/* a line of eight single notes, each on for on_blk blocks then off for off_blk (its tail), at velocity vel, channel
+ * pressure prs, breath (CC 2) br when not 0: the sound one note at a time, as one auditions it; its loudness; lp_mmax
+ * its loudest 400 ms */
+static double lp_line(lp_ev_f ev, lp_render_f render, unsigned vel, unsigned prs, unsigned br, unsigned off,
+                      unsigned on_blk, unsigned off_blk, double *peak)
+{
+    static const uint8_t LINE[8] = {60, 62, 64, 67, 69, 67, 64, 62};
+    unsigned r;
+    lp_n = 0, lp_peak = 0;
+    lp_kweight(lp_f[0]), lp_kweight(lp_f[1]);
+    for (r = 0; r < 8u; r++) {
+        if (br)
+            ev(0xB1, 2, br);
+        ev(0x91, LINE[r] - off, vel);
+        ev(0xD1, prs, 0);
+        lp_take(render, on_blk);
+        ev(0x81, LINE[r] - off, 0);
+        if (off_blk)
+            lp_take(render, off_blk);
+    }
     lp_take(render, 172);                       /* the release, 1 s */
     *peak = 20.0 * log10(lp_peak + 1e-12);
     return lp_lufs();

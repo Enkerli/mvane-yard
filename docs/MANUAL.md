@@ -102,7 +102,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | **GLO** on the SOUND page: MORE | PHONES MAX (100% to 10%) | SPREAD (MPE glide: OFF, 100% to 400%) | LOUD (OFF, +3 DB, +6 DB: the output's compressor) | | |
 | **EDIT** on the PLAY page: CHORD | VOICING (CLOSE, OPEN, WIDE, PAIRS) | VOICES (3 to 6) | BASS (ON, OFF) | BANK (QUALITY, SCALE) | the chord type |
 | **EDIT** on the SOUND page, a YARD sound (three pages) | DETUNE / WAVE / ONSET | SUB / PW / ONSET LVL | RES / NOISE / LEVEL | PLUCK / FILTER / - | the next page; SAVE keeps the sound |
-| **EDIT** on the SOUND page, a Clipper sound (two pages) | its engine's values 1 / 5 | 2 / 6 | 3 / 7 | 4 / 8 | the other page; SAVE keeps the sound |
+| **EDIT** on the SOUND page, a Clipper sound (three pages) | its engine's values 1 / 5 / - | 2 / 6 / - | 3 / 7 / LEVEL (0.17.1) | 4 / 8 / - | the next page; SAVE keeps the sound |
 | **ENV** (0.17), every sound | ATTACK | DECAY | SUSTAIN (YARD: PLUCK) | RELEASE | SAVE keeps the sound |
 | **FX**, a Clipper sound (two pages, 0.17) | DRIVE / SPACE | CHORUS / ROOM (the reverb's model) | DELAY / HOUSE (right: this sound's effects under every sound; left: off) | REVERB / - (sends; CC 12, 93, 94, 91; SPACE 19) | the other page; SAVE keeps the sound |
 | **FX**, a YARD sound | none yet (YARD has no effects) | | | | |
@@ -288,6 +288,19 @@ release, 73 attack, 74 cutoff, 75 decay, 5 glide, 16 to 19 the macros). A sound 
 as Clipper made it gets them routed when it loads (pressure to its tone and a little to its level, slide to its
 tone). Each is trimmed (0.16) so that ordinary playing comes out at one loudness, the hardest playing limited 6 dB at
 most (`make clp-trim`). The PLAY page's GLIDE applies to every sound as it loads.
+
+**LEVEL** (0.17.1), as YARD's: EDIT on the SOUND page, its third page, K3: the sound's own level over its measured
+one, half a dB a turn, -18 to +11.5 dB, CC 29 (64: 0 dB; recorded, and a recording made on YARD sets it too). Each
+sound loads at 0 dB; SAVE keeps it with the sound (a change named LEVEL, in half dB: LEVEL -6 is -3 dB; back to 0 dB,
+the change goes). It is apart from the factory trim, so the trims can be measured again without losing it, and it
+changes only the level: velocity, pressure, breath and the filter answer as before. On the page, the batch row's
+LEVEL (dB) sets it on many sounds at once (favourites only, if ticked); 0 brings them back to their measured level.
+
+**Loudness, measured** (`make loud-report`, `build/desktop/loud_report.md`): every sound played several ways beside
+the phrase its trim was made from: single notes, short notes (the attack), velocity 64 and 127, breath. As of 0.17.1:
+on the calibration phrase all sounds sit within 0.7 dB; played a note at a time, the chord sounds come out a median
+6 dB under the mono ones (the chords' four notes and bass were what they were matched on), and within a family the
+spread is 2 to 5 dB. Nothing is trimmed from it yet (see the roadmap).
 
 ### Your own sounds
 

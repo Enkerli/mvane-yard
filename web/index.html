@@ -242,7 +242,8 @@ footer button { font-size: 13px; padding: 3px 9px; }
       <tbody id="csounds"></tbody></table></div>
     <h3 class="sub">The same effects on many sounds</h3>
     <p class="meta">Each value set here goes on every Clipper sound above (or the favourites only), replacing its own;
-      a field left empty leaves each sound's as it is. 0 to 127, as FX shows them on the FM-1. Or make them the
+      a field left empty leaves each sound's as it is. 0 to 127, as FX shows them on the FM-1; LEVEL in dB over the
+      sound's measured level (0: back to it; in the changes, half dB: LEVEL=-6 is -3 dB). Or make them the
       <b>house effects</b>: under every Clipper sound as it loads, the 337 factory sounds too (a sound of yours keeps
       its own changes over them). Then Send to the FM-1.</p>
     <p class="meta" id="houseMeta"></p>
@@ -252,6 +253,7 @@ footer button { font-size: 13px; padding: 3px 9px; }
       <label>DELAY <input id="bDLY" type="number" min="0" max="127" step="1"></label>
       <label>REVERB <input id="bREV" type="number" min="0" max="127" step="1"></label>
       <label>SPACE <input id="bSPACE" type="number" min="0" max="127" step="1"></label>
+      <label title="The sound's own LEVEL over its measured one: -18 to +11.5 dB, half a dB a step; 0: as measured">LEVEL (dB) <input id="bLEVEL" type="number" min="-18" max="11.5" step="0.5"></label>
       <label>ROOM <select id="bROOM"><option value="">as each has it</option></select></label>
       <label><input id="bFav" type="checkbox"> favourites only</label>
       <button id="bApply" type="button">Apply to the sounds</button>
@@ -782,6 +784,13 @@ $("bApply").onclick = () => {
       const v = Number(x);
       if (!Number.isInteger(v) || v < 0 || v > 127) throw new Error(`${k}: ${x}, not 0..127`);
       values[k] = v;                           // (SPACE: Clipper's macro; a HYBRID sound's, its M4, as on the panel)
+    }
+    {                                            // (0.17.1) LEVEL in dB: the change in half dB (0: as measured)
+      const x = $("bLEVEL").value.trim(), db = Number(x);
+      if (x !== "") {
+        if (!Number.isFinite(db) || db < -18 || db > 11.5) throw new Error(`LEVEL: ${x} dB, not -18..+11.5`);
+        values.LEVEL = Math.round(db * 2);
+      }
     }
     const reverb = $("bROOM").value || null;
     if (!Object.keys(values).length && !reverb) { say("Set a value (or a ROOM) first.", true); return; }

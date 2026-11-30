@@ -32,6 +32,14 @@ void clp_select(uint32_t i);
  * DRIVE CHORUS DELAY REVERB sends and SPACE (0..127; 0xFF: as each sound has it), rtype the reverb's model (-1: as it
  * is); on 0: none. They count as the sound's own (clp_changes leaves them out); a user sound's changes go over them */
 void clp_house(int on, const uint8_t v[5], int32_t rtype);
+/* (0.17.1, Alex: "expose LEVEL consistently across both engines") the sound's own LEVEL, over its factory trim (so
+ * the trims can be measured again without losing it): half a dB a step, -36 (-18 dB) to +23 (+11.5 dB), 0 as each
+ * sound loads. CC 29 sets it as YARD's LEVEL (64: 0 dB; 0, as YARD's from before it: 0 dB); a user sound keeps it as
+ * the change CLP_ID_LEVEL (an id past Clipper's parameters: an earlier firmware leaves it out) */
+#define CLP_ID_LEVEL 200u
+#define CLP_LEVEL_LO (-36)
+#define CLP_LEVEL_HI 23
+int32_t clp_level(void);
 void clp_select_with(uint32_t i, const uint8_t *id, const int16_t *v, uint32_t n, int32_t rtype);
 uint32_t clp_changes(uint8_t *id, int16_t *v, uint32_t max);
 int32_t clp_reverb_type(void);

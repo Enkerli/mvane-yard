@@ -61,8 +61,13 @@ def names():
     return _names
 
 
+LEVEL_ID = 200                                      # (0.17.1) a Clipper sound's own LEVEL: half dB, -36..+23 (app clp.h)
+
+
 def label(pid, engine):
     n = names()
+    if pid == LEVEL_ID:
+        return "LEVEL"
     if pid >= n["edit0"]:
         return n["edit"].get(str(engine), [""] * 8)[pid - n["edit0"]] if pid - n["edit0"] < 8 else ""
     return n["labels"][pid] if pid < len(n["labels"]) else ""
@@ -199,6 +204,8 @@ def from_json(d):
             pid = c.get("id")
             macro = ["BRITE", "TIMBR", "MOTN", "SPACE"].index(str(c.get("name", "")).upper()) \
                 if str(c.get("name", "")).upper() in ("BRITE", "TIMBR", "MOTN", "SPACE") else -1
+            if pid is None and str(c.get("name", "")).upper() == "LEVEL":   # (0.17.1: the sound's own LEVEL)
+                pid = LEVEL_ID
             if pid is None and macro >= 0 and engine == HYBRID:   # (HYBRID's macros are its M1..M4, as the panel's)
                 pid = n["edit0"] + 4 + macro
             if pid is None:                         # (by its label, when one parameter has it)
@@ -207,7 +214,9 @@ def from_json(d):
                     raise ValueError(f"{b.decode()}: {c.get('name')!r} names {len(ids)} parameters: give its id")
                 pid = ids[0]
             v = c.get("value")
-            if not isinstance(pid, int) or not 0 <= pid < n["params"]:
+            if pid == LEVEL_ID and not (isinstance(v, int) and -36 <= v <= 23):
+                raise ValueError(f"{b.decode()}: LEVEL {v!r}, not -36..23 (half dB)")
+            if not isinstance(pid, int) or not (0 <= pid < n["params"] or pid == LEVEL_ID):
                 raise ValueError(f"{b.decode()}: parameter {pid!r}, not 0..{n['params'] - 1}")
             if not isinstance(v, int) or not -32768 <= v <= 32767:
                 raise ValueError(f"{b.decode()}: {label(pid, engine) or pid}: value {v!r}")
@@ -251,6 +260,8 @@ def _pid(name, engine):
         return int(t.lstrip("#"))
     if t in FX_IDS:
         return FX_IDS[t]
+    if t == "LEVEL":
+        return LEVEL_ID
     if t in ("BRITE", "TIMBR", "MOTN", "SPACE") and engine == HYBRID:
         return n["edit0"] + 4 + ["BRITE", "TIMBR", "MOTN", "SPACE"].index(t)
     ids = [p for p in range(n["params"]) if label(p, engine) == t]
@@ -284,6 +295,9 @@ def fx(d, values, reverb=None, favourites=False):
         for k, v in values.items():
             pid = _pid(k, engine)
             hit = [c for c in ch if c["id"] == pid]
+            if pid == LEVEL_ID and int(v) == 0:      # (LEVEL 0 dB: the change goes, the sound as measured)
+                ch = [c for c in ch if c["id"] != pid]
+                continue
             if hit:
                 hit[0]["value"] = int(v)
             else:

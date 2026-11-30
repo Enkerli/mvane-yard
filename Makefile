@@ -2,7 +2,7 @@
 CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -Wsign-compare
 B = build/desktop
-.PHONY: loud loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names
+.PHONY: loud loud-report loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names
 check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test
 	$(B)/harmony_demo
 	$(B)/rec_test
@@ -124,3 +124,12 @@ clp-names:   # Clipper's names for the computer's side of the user's Clipper sou
 	@mkdir -p $(B)
 	$(CC) -O1 -std=gnu99 -w -DPLAT_HOST -Iapp/clipper -Iapp/clipper/src -Iapp/clipper/gen -Iapp/clipper/hal tools/clp_names.c -o $(B)/clp_names -lm
 	$(B)/clp_names web/clp_names.json
+
+loud-report:   # (0.17.1) every sound under several ways of playing beside its calibration: build/desktop/loud_report.md
+	@mkdir -p $(B)
+	$(CC) -O2 -std=gnu99 -w -DPLAT_HOST -Iapp/clipper -Iapp/clipper/src -Iapp/clipper/gen -Iapp/clipper/hal tools/clp_loud.c -o $(B)/clp_loud -lm
+	$(CC) -O2 -std=c99 -w -Ibase/include tools/yard_loud.c -o $(B)/yard_loud -lm
+	$(B)/clp_loud --report > $(B)/clp_report.txt
+	$(B)/yard_loud --report > $(B)/yard_report.txt
+	python3 tools/loud_report.py $(B)/clp_report.txt $(B)/yard_report.txt > $(B)/loud_report.md
+	sed -n '/## The spread/,/## Expression/p' $(B)/loud_report.md

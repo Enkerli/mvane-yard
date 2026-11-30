@@ -148,6 +148,22 @@ static uint32_t cpu1_ticks(void) { return 0; }
  * 2026-11-22). tools/clp_trim.c measures each sound (0.16: by loudness, its ordinary playing to one level, the
  * hardest held to 6 dB of limiting; above 32768 a boost) and writes gen/clp_trim.h. clp_load sets it */
 static int32_t clp_trim = 32768;
+static int32_t clp_trim_base = 32768;           /* (0.17.1) the factory trim; clp_trim is it with the sound's LEVEL */
+static volatile int8_t clp_level_hd;            /* the sound's LEVEL, half dB (clp_level_set) */
+static const int32_t CLP_LEVEL_Q15[CLP_LEVEL_HI - CLP_LEVEL_LO + 1] = {   /* 10^(hd/40), Q15, from -36 to +23 */
+    4125, 4370, 4629, 4903, 5193, 5501, 5827, 6172, 6538, 6925, 7336, 7771,
+    8231, 8719, 9235, 9783, 10362, 10976, 11627, 12315, 13045, 13818, 14637, 15504,
+    16423, 17396, 18427, 19519, 20675, 21900, 23198, 24573, 26029, 27571, 29205, 30935,
+    32768, 34710, 36766, 38945, 41252, 43697, 46286, 49029, 51934, 55011, 58271, 61723,
+    65381, 69255, 73358, 77705, 82309, 87187, 92353, 97825, 103622, 109761, 116265, 123154,
+};
+static void clp_level_set(int32_t hd)           /* (the render: a load, CC 29, a user sound's change) */
+{
+    hd = hd < CLP_LEVEL_LO ? CLP_LEVEL_LO : hd > CLP_LEVEL_HI ? CLP_LEVEL_HI : hd;
+    clp_level_hd = (int8_t)hd;
+    clp_trim = (int32_t)(((int64_t)clp_trim_base * CLP_LEVEL_Q15[hd - CLP_LEVEL_LO]) >> 15);
+}
+int32_t clp_level(void) { return clp_level_hd; }
 #define CLP_TRIM clp_trim
 #include "fx.c"
 static volatile uint8_t panic_req;             /* (seq.c) bit per track: release every sounding note */
@@ -302,7 +318,8 @@ static void clp_load(uint32_t e, uint32_t pi)   /* as ui.c set_engine_of + apply
     clp_expr_fill(t, e % NENGINES, pi);
     {
         uint32_t q = pi < 40u ? CLP_TRIM_Q15[e % NENGINES][pi] : 0u;
-        clp_trim = clp_trim_enabled && q ? (int32_t)q : 32768;
+        clp_trim_base = clp_trim = clp_trim_enabled && q ? (int32_t)q : 32768;
+        clp_level_hd = 0;                        /* (0.17.1: each sound loads at its own LEVEL, 0 dB) */
     }
 }
 
@@ -476,6 +493,10 @@ static uint8_t clp_ov_id[CLP_OV_MAX], clp_ov_n;
 static int16_t clp_ov_v[CLP_OV_MAX], clp_ov_rt = -1;
 static void clp_param_set(track_t *t, uint32_t id, int32_t v)   /* within its range (an EDIT value: the engine's) */
 {
+    if (id == CLP_ID_LEVEL) {                    /* (0.17.1) the sound's LEVEL */
+        clp_level_set(v);
+        return;
+    }
     const param_desc_t *d = id >= P_E0 && id < P_E0 + 8u ? &ENGINES[t->eng_req % NENGINES]->edit[id - P_E0] : &TP[id];
     if (id >= P_COUNT || id == P_VOICE || id == P_GLIDE)   /* (the play mode and GLIDE are the player's) */
         return;
@@ -550,6 +571,8 @@ uint32_t clp_changes(uint8_t *id, int16_t *v, uint32_t max)   /* what differs fr
     for (k = 0; k < 8u && n < max; k++)
         if (p[FIRST[k]] != clp_base[FIRST[k]])
             id[n] = FIRST[k], v[n++] = p[FIRST[k]];
+    if (clp_level_hd && n < max)                 /* (0.17.1) the sound's LEVEL, if not 0 dB */
+        id[n] = (uint8_t)CLP_ID_LEVEL, v[n++] = clp_level_hd;
     for (k = 0; k < P_COUNT && n < max; k++) {
         int first = 0;
         for (j = 0; j < 8u; j++)
@@ -657,6 +680,10 @@ void clp_event(uint32_t st, uint32_t d1, uint32_t d2)   /* (seq.c's events_block
     else if (kind == 0xE0u || kind == 0xD0u || kind == 0xA0u)
         part_ctl_event(t, kind, d1, d2);
     else if (kind == 0xB0u) {
+        if (d1 == 29u) {                         /* (0.17.1) CC 29: the sound's LEVEL, as YARD's (64: 0 dB) */
+            clp_level_set(d2 ? (int32_t)d2 - 64 : 0);
+            return;
+        }
         if (d1 == 12u) {                         /* (mvane yard) CC 12: the DRIVE send, which Clipper's map has none for */
             t->p[P_DIST] = (int16_t)(TP[P_DIST].min + ((int32_t)d2 * (TP[P_DIST].max - TP[P_DIST].min) + 63) / 127);
             return;

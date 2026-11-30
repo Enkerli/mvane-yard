@@ -66,4 +66,19 @@ if (!back.sounds[0].favourite || back.sounds[1].favourite || !c[0].favourite || 
   if (!hb.on || hb.chorus !== 4 || hb.reverb !== 8 || hb.space !== 12 || hb.drive !== null || hb.room !== "HALL") throw new Error(`house: ${JSON.stringify(hb)}`);
   if (toJson(b4, names).clipper.length !== 2 || toJson(b4, names).scales.length !== 2) throw new Error("house: the rest");
 }
+// (0.17.1) a Clipper sound's LEVEL (id 200, half dB): by name both ways, the same bytes as ysb.py; 0 dB removes it
+{
+  const lv = { clipper: [{ name: "Loud", sound: "GLASS PAD", changes: [{ name: "LEVEL", value: -6 }] }] };
+  const b = fromJson(lv, names), c = toJson(b, names).clipper[0].changes[0];
+  if (c.id !== 200 || c.name !== "LEVEL" || c.value !== -6) throw new Error(`level: ${JSON.stringify(c)}`);
+  writeFileSync(join(d, "lv.json"), JSON.stringify(lv));
+  execFileSync("python3", [new URL("../tools/ysb.py", import.meta.url).pathname, join(d, "lv.json"), join(d, "lv.ysb")]);
+  if (Buffer.compare(Buffer.from(b), readFileSync(join(d, "lv.ysb")))) throw new Error("level: ysb.js and ysb.py differ");
+  const j = toJson(b, names);
+  fx(j.clipper, names, { LEVEL: 0 });
+  if (j.clipper[0].changes.length) throw new Error("level: 0 dB kept");
+  let bad = false;
+  try { fromJson({ clipper: [{ name: "X", sound: "GLASS PAD", changes: [{ name: "LEVEL", value: 40 }] }] }, names); } catch (e) { bad = true; }
+  if (!bad) throw new Error("level: 40 taken");
+}
 console.log("ysb.js: all checks passed (the same bytes as ysb.py, YARD's and Clipper's sounds, scales, and back)");

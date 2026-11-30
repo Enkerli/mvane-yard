@@ -1,0 +1,61 @@
+# A Clipper sound's own LEVEL (0.17.1, Alex: LEVEL the same on both engines): EDIT on the SOUND page, its third page,
+# K3 (as YARD's), half a dB a turn, CC 29 (recorded); over the factory trim; each sound loads at 0 dB; SAVE keeps it
+# with the sound. app/build/host/mvane-yard_host app/tests/clp_level.txt app/build/host
+wait 600
+sound GLASS_PAD
+wait 300
+expect clp_level 0
+tap HOME
+wait 20
+press EDIT
+turn SELECT 1
+turn SELECT 1
+wait 20
+expect cedit 2
+turn K3 6
+wait 30
+shot clp_level.png
+release EDIT
+wait 50
+expect clp_level 6
+# another sound: its own level, 0 dB; back to GLASS PAD: as it loads, 0 dB
+sound CHAPEL
+wait 300
+expect clp_level 0
+sound GLASS_PAD
+wait 300
+expect clp_level 0
+# turned down and kept: GLASS PAD+ at -3 dB, after a restart too
+press EDIT
+turn K3 -6
+press SAVE
+release SAVE
+release EDIT
+wait 50
+expect cuser 1
+expect clp_level -6
+sound CHAPEL
+wait 300
+expect clp_level 0
+sound GLASS_PAD+
+wait 300
+expect clp_level -6
+tap SAVE
+wait 50
+reboot
+wait 800
+expect cuser 1
+expect clp_level -6
+# 0 dB again: the change leaves the sound (its factory level, as measured)
+press EDIT
+turn K3 6
+press SAVE
+release SAVE
+release EDIT
+wait 50
+expect clp_level 0
+sound SAW
+wait 300
+sound GLASS_PAD+
+wait 300
+expect clp_level 0

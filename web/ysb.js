@@ -15,7 +15,9 @@ export const DEFAULT = { tone: 56, release: 60, glide: 30, attack: 24, decay: 64
   wave: 0, pw: 0, noise: 0, filter: 0, onset: 0, onset_level: 0, level: 0 };   // (0.11, 0.15: 0 leaves a sound as it was)
 const MACROS = ["BRITE", "TIMBR", "MOTN", "SPACE"];
 
+export const LEVEL_ID = 200;                     // (0.17.1) a Clipper sound's own LEVEL: half dB, -36..+23 (app clp.h)
 export function label(names, id, engine) {      // a parameter's label (an EDIT value: its engine's)
+  if (id === LEVEL_ID) return "LEVEL";
   if (id >= names.edit0) return (names.edit[String(engine)] || [])[id - names.edit0] || "";
   return names.labels[id] || "";
 }
@@ -23,6 +25,7 @@ export const soundName = (names, e, p) => (names.sounds.find((s) => s.engine ===
 export function paramOf(names, text, engine) {  // a label (or #id) -> the parameter (HYBRID's macros: its M1..M4)
   const t = String(text).trim().toUpperCase();
   if (/^#?\d+$/.test(t)) return Number(t.replace("#", ""));
+  if (t === "LEVEL") return LEVEL_ID;
   if (MACROS.includes(t) && engine === HYBRID) return names.edit0 + 4 + MACROS.indexOf(t);
   const ids = [];
   for (let i = 0; i < names.params; i++) if (label(names, i, engine) === t) ids.push(i);
@@ -134,7 +137,8 @@ export function fromJson(d, names) {            // the lists -> yard.ysb's bytes
     raw[o + 16] = ch.length;
     ch.forEach((c, k) => {
       const id = c.id ?? paramOf(names, c.name, engine);
-      if (!Number.isInteger(id) || id < 0 || id >= names.params) throw new Error(`${name}: parameter ${id}`);
+      if (!Number.isInteger(id) || id < 0 || (id >= names.params && id !== LEVEL_ID)) throw new Error(`${name}: parameter ${id}`);
+      if (id === LEVEL_ID && !(Number.isInteger(c.value) && c.value >= -36 && c.value <= 23)) throw new Error(`${name}: LEVEL ${c.value}, not -36..23 (half dB)`);
       if (!Number.isInteger(c.value) || c.value < -32768 || c.value > 32767) throw new Error(`${name}: ${label(names, id, engine) || id}: value ${c.value}`);
       raw[o + 20 + 3 * k] = id;
       v.setInt16(o + 21 + 3 * k, c.value, true);
@@ -188,6 +192,7 @@ export function fx(clipper, names, values, { reverb = null, favourites = false }
       const ch = (s.changes || []).map((c) => ({ ...c, id: c.id ?? paramOf(names, c.name, s.engine) }));
       for (const [k, v] of Object.entries(values)) {
         const id = FX_IDS[String(k).toUpperCase()] ?? paramOf(names, k, s.engine), hit = ch.find((c) => c.id === id);
+        if (id === LEVEL_ID && v === 0) { if (hit) ch.splice(ch.indexOf(hit), 1); continue; }   // (0 dB: as measured)
         if (hit) hit.value = v;
         else ch.push({ id, name: label(names, id, s.engine), value: v });
       }
