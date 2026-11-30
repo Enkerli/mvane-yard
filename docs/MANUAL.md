@@ -108,7 +108,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | **FX**, a YARD sound | none yet (YARD has no effects) | | | | |
 | **SEL**: SCALE | thousands (0 to 4) | hundreds | tens | units (at most 4095) | the named list, then yours; SAVE keeps the number in your list |
 | **SEQ**: RECORDINGS | SLOT (1 to 8) | LOOP (OFF, ON) | | | the slot |
-| **ARP** (PLAY while ARP is lit: the ARP on, off) | MODE / TEMPO | RATE / LATCH | GATE / VELO | OCTAVES / FEEL | the other page |
+| **ARP** (PLAY while ARP is lit: the ARP on, off) | MODE / TEMPO / SOURCE | RATE / LATCH / - | GATE / VELO / - | OCTAVES / FEEL / - | the next page (three) |
 
 ### Buttons and encoders
 
@@ -213,7 +213,14 @@ turn at the ends without repeating them, UP+DOWN repeats them, RANDOM never play
 them all together (a comping rhythm), **SCALE** (0.16) plays a random tone of the scale, from the lowest note held up
 OCTAVES octaves, never the same twice in a row (weights by degree, the root most, are on the roadmap). Each note goes out on its key's channel at its velocity, so that key's pressure
 shapes it (its velocity through VELO and FEEL). **LATCH** keeps the notes after you let go; a new press after letting go of everything starts a new set.
-A recording keeps what the ARP played, and is not arpeggiated again when it plays. Its settings are kept with SAVE;
+**SOURCE** (0.17.1, the layer's third page, K1) is what the ARP takes in. **LIVE** (the default, as before): the
+keys, the chords and MIDI in; a recording keeps what the ARP played and plays as it was. **TAKE**: the recording
+playing (its notes as they play now, in the key and scale set while it loops), the live playing direct beside it.
+**BOTH**: the two together. ARP open, SEQ held, PLAY starts the recording and the ARP together. Turning the ARP on
+or off, or changing SOURCE, while a recording plays moves its sounding notes into the ARP or back to the synth at
+once; when the recording stops, its notes leave the ARP (LATCH too). Only the steps from live notes are recorded: an
+overdub under TAKE keeps the recording's own notes and what you add, not the arpeggio, so it is arpeggiated afresh
+as it plays (and a note you overdub joins it on the next pass). Its settings are kept with SAVE;
 ON and LATCH are not (it starts off).
 
 ### MPE, wind controllers, MIDI in

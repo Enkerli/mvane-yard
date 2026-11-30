@@ -174,7 +174,7 @@ row("FX", [["DRIVE / SPACE", "SPACE: more reverb,", "delay and width"], ["CHORUS
 row("SEL", [["thousands", "0 to 4"], ["hundreds"], ["tens"], ["units"], ["the named list;", "SAVE: keep the", "number in yours"]],
     "SCALE: its number", CORAL)
 row("SEQ", [["SLOT", "1 to 8"], ["LOOP", "ON OFF"], [], [], ["the slot"]], "RECORDINGS", CORAL)
-row("ARP", [["MODE / TEMPO", "... CHORD SCALE"], ["RATE / LATCH"], ["GATE / VELO", "VELO: contrast kept"], ["OCTAVES / FEEL", "FEEL: accents"], ["the other page"]],
+row("ARP", [["MODE / TEMPO / SOURCE", "SOURCE: LIVE TAKE BOTH"], ["RATE / LATCH"], ["GATE / VELO", "VELO: contrast kept"], ["OCTAVES / FEEL", "FEEL: accents"], ["the next page", "(three)"]],
     "lit: PLAY on, off", CORAL)
 
 section("Errands")

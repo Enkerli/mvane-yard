@@ -1,0 +1,192 @@
+# The ARP on a recording (0.17.1, Alex: recorded notes eligible for arpeggiation as live ones, with no double
+# arpeggiation or stuck notes): the ARP's third page, SOURCE LIVE (as before), TAKE, BOTH. ARP open, SEQ held, PLAY:
+# the recording and the ARP together (both stop if either runs); PLAY with ARP lit: the ARP alone.
+# app/build/host/mvane-yard_host app/tests/arp_take.txt app/build/host
+wait 600
+spin ALGO -1
+# a recording: C4 E4 G4 held 900 ms (NOTES)
+key 7 down 100
+key 11 down 100
+key 14 down 100
+wait 900
+key 7 up
+key 11 up
+key 14 up
+wait 50
+tap REC
+wait 50
+expect take >0
+# ARP off: the chord as recorded
+tap PLAY
+wait 100
+expect playing 1
+expect voices 3
+expect arp_n 0
+wait 900
+expect playing 0
+expect voices 0
+# SOURCE LIVE (the default): the recording and the ARP together, the recording as it was
+tap ARP
+press SEQ
+tap PLAY
+release SEQ
+tap ARP
+wait 100
+expect arp 1
+expect playing 1
+expect voices 3
+expect arp_n 0
+wait 900
+expect playing 0
+tap PLAY
+wait 20
+expect arp 0
+# SOURCE TAKE: the recording's chord is the ARP's notes, one step at a time
+press ARP
+spin SELECT -1
+wait 30
+shot arp_source.png
+spin K1 1
+release ARP
+wait 20
+tap ARP
+press SEQ
+tap PLAY
+release SEQ
+tap ARP
+wait 100
+expect arp 1
+expect playing 1
+expect arp_n 3
+expect voices <2
+# live playing stays direct under TAKE
+key 0 down 100
+wait 20
+expect arp_n 3
+expect voices >1
+key 0 up
+wait 20
+# the ARP off mid-recording (PLAY: the ARP's while it runs): the recording's held notes sound again, direct
+tap PLAY
+wait 30
+expect arp 0
+expect playing 1
+expect arp_n 0
+expect voices 3
+# and on again mid-recording: they go back into the ARP
+tap ARP
+tap PLAY
+tap ARP
+wait 30
+expect arp 1
+expect arp_n 3
+expect voices <2
+# the recording ends: nothing of it left in the ARP, nothing sounding
+wait 900
+expect playing 0
+expect arp_n 0
+expect arp_snd 0
+expect voices 0
+tap PLAY
+wait 20
+expect arp 0
+# LATCH with TAKE: stopping the recording still lets its notes go
+press ARP
+spin SELECT -1
+spin K2 1
+spin SELECT 1
+release ARP
+tap ARP
+press SEQ
+tap PLAY
+release SEQ
+tap ARP
+wait 200
+expect arp 2
+expect arp_n 3
+tap ARP
+press SEQ
+tap PLAY
+release SEQ
+tap ARP
+wait 50
+expect playing 0
+expect arp 0
+expect arp_n 0
+expect arp_snd 0
+expect voices 0
+press ARP
+spin SELECT -1
+spin K2 -1
+spin SELECT 1
+release ARP
+# LOOP and an overdub under TAKE: the pass becomes the take with the recording's notes as they were (not the
+# ARP's steps) and the new live note (F3, now the recording's: the ARP takes it in too), pass after pass
+press SEQ
+spin K2 1
+release SEQ
+tap ARP
+press SEQ
+tap PLAY
+release SEQ
+tap ARP
+wait 100
+expect arp 1
+tap REC
+wait 20
+expect overdub 2
+key 0 down 100
+wait 100
+key 0 up
+wait 900
+expect layers 1
+expect playing 1
+expect take <24
+# (9 words before: the layer adds F3 and its marks, not the ARP's steps, some 30 a pass)
+expect arp_n >2
+wait 950
+expect playing 1
+expect arp_n >2
+# BOTH: live notes join the recording's
+press ARP
+spin K1 1
+release ARP
+wait 20
+key 2 down 100
+wait 30
+expect arp_n >3
+key 2 up
+wait 30
+tap ARP
+press SEQ
+tap PLAY
+release SEQ
+tap ARP
+wait 50
+expect playing 0
+expect arp 0
+expect arp_n 0
+expect voices 0
+# the key changed while the recording loops (KEY C to D): from the next pass the ARP takes its notes as moved,
+# C E G (191) to D F# A (197)
+tap ARP
+press SEQ
+tap PLAY
+release SEQ
+tap ARP
+wait 100
+expect arp_sum 191
+turn K2 2
+wait 50
+expect tonic 2
+wait 950
+expect arp_sum 197
+tap ARP
+press SEQ
+tap PLAY
+release SEQ
+tap ARP
+wait 50
+expect playing 0
+expect arp_n 0
+expect voices 0

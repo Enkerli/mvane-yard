@@ -54,7 +54,7 @@ wait 50
 press ARP
 spin SELECT 1
 spin K2 1
-spin SELECT 1
+spin SELECT -1
 release ARP
 wait 20
 expect arp 2

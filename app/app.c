@@ -169,7 +169,7 @@ static void settings_load(void)
     if (set.arp_bpm < 40u || set.arp_bpm > 240u || set.arp_mode >= ARP_NMODES || set.arp_rate > 5u || set.arp_gate < 5u
         || set.arp_gate > 100u || set.arp_oct < 1u || set.arp_oct > 4u)   /* (before the ARP: its defaults) */
         set.arp_mode = 0, set.arp_rate = 3, set.arp_gate = 50, set.arp_oct = 1, set.arp_bpm = 120;
-    if (set.arp_latch > 1u)
+    if (set.arp_latch > 5u || (set.arp_latch >> 1) > 2u)   /* (bit 0 LATCH; bits 1-2, 0.17.1: SOURCE, 0..2) */
         set.arp_latch = 0;
     if (!(set.pcs & 0x8000u)) {          /* (before 0.12: the named scale's set, in 0.11's list) */
         static const uint16_t OLD[8] = {2741, 1453, 1709, 2477, 661, 1723, 1267, 2925};
@@ -733,7 +733,7 @@ static void set_p_put(const uint8_t p[SP_N])
 
 #define FROM_ARP 16u                     /* (bus: the ARP's own notes, not arpeggiated again) */
 #define FROM_TAKE 32u                    /* (a recording playing: never arpeggiated) */
-static int arp_take(uint32_t st, uint32_t d1, uint32_t d2);   /* (the ARP's: a note it takes in, 1) */
+static int arp_take(uint32_t st, uint32_t d1, uint32_t d2, uint32_t to);   /* (the ARP's: a note it takes in, 1) */
 static void bus(uint32_t st, uint32_t d1, uint32_t d2, uint32_t to)
 {
     uint32_t kind = st & 0xF0u, ch = st & 0x0Fu;
@@ -744,8 +744,11 @@ static void bus(uint32_t st, uint32_t d1, uint32_t d2, uint32_t to)
         ch_notes[ch]--;
         ch_free_at[ch] = plat_ms();
     }
-    if ((kind == 0x80u || kind == 0x90u) && !(to & (FROM_ARP | FROM_TAKE)) && (to & TO_SYNTH) && arp_take(st, d1, d2))
+    if ((kind == 0x80u || kind == 0x90u) && !(to & FROM_ARP) && (to & TO_SYNTH) && arp_take(st, d1, d2, to)) {
+        if ((to & FROM_TAKE) && (to & TO_HIST))   /* (a recording's note in an overdub: kept as it was, not arpeggiated) */
+            rec_put(&hist, plat_ms(), (uint8_t)st, (uint8_t)d1, (uint8_t)d2);
         return;                          /* the ARP on: a note played joins its notes instead of sounding */
+    }
     if (to & TO_SYNTH)
         synth_send(st, d1, d2);
     if (to & TO_OUT)
@@ -773,7 +776,8 @@ static struct {
     uint8_t on;                          /* 0 off, 1 on, 2 latch */
     uint8_t n, held;                     /* its notes; how many still held (LATCH: 0, all let go) */
     uint8_t note[ARP_MAX], ch[ARP_MAX], vel[ARP_MAX], down[ARP_MAX];   /* in the order played */
-    uint8_t snd_n, snd_note[ARP_SEQ], snd_ch[ARP_SEQ];   /* sounding now (CHORD: several) */
+    uint8_t take[ARP_MAX];               /* (0.17.1) 1: the note came from the recording playing (SOURCE TAKE, BOTH) */
+    uint8_t snd_n, snd_note[ARP_SEQ], snd_ch[ARP_SEQ], snd_take[ARP_SEQ];   /* sounding now (CHORD: several) */
     uint32_t next_ms, off_ms, rnd, vrnd, step;   /* (vrnd: FEEL's, apart from RANDOM's; step: steps since the first) */
     int32_t pos, dir;                    /* where in the run, and which way (the bouncing modes) */
 } arp;
@@ -782,6 +786,20 @@ static struct {
  * contrast between its note's velocity and the mean of the notes held (100% AS PLAYED, 0% EVEN: all at the mean; 40%
  * by default), never under ARP_VEL_MIN; FEEL (30% by default) accents the beat (its first step up, the half beat a
  * little, the others down) and adds a little randomness, as a player's hand would */
+/* (0.17.1, Alex: "recorded notes should be eligible for arpeggiation in much the same way as notes received live")
+ * SOURCE, the ARP's third page: what it takes in. LIVE (as before): the keys, the chords and MIDI in; a recording
+ * plays as it was. TAKE: the recording playing (its notes in the key and scale now set), the live playing direct.
+ * BOTH: the two together. Kept in arp_latch's bits 1-2 (no room left in the settings record). The ARP's own steps are
+ * recorded only from live notes: a step from the recording is not (the recording keeps its notes, so an overdub's
+ * layer has the take as it was, not its arpeggio, and it is arpeggiated again as it plays) */
+static const char *const ARP_SOURCES[3] = {"LIVE", "TAKE", "BOTH"};
+static uint32_t arp_source(void) { return (set.arp_latch >> 1) % 3u; }
+static int arp_latch_on(void) { return set.arp_latch & 1u; }
+static int arp_wants(uint32_t to)        /* a note from here goes into the ARP (when it is on) */
+{
+    return to & FROM_TAKE ? arp_source() != 0u : arp_source() != 1u;
+}
+#define ARP_TO(take) (take ? (LIVE & ~TO_HIST) | FROM_ARP : LIVE | FROM_ARP)   /* (a step: recorded if from live notes) */
 #define ARP_VEL_MIN 32
 static uint8_t arp_last_vel;             /* (the last step's: the host's checks) */
 static uint32_t arp_velo(void) { return set.arp_vel >> 4 ? ((set.arp_vel >> 4) - 1u) * 10u : 40u; }
@@ -807,7 +825,7 @@ static void arp_silence(void)            /* its sounding notes off */
 {
     uint32_t i;
     for (i = 0; i < arp.snd_n; i++)
-        bus(0x80u | arp.snd_ch[i], arp.snd_note[i], 0, LIVE | FROM_ARP);
+        bus(0x80u | arp.snd_ch[i], arp.snd_note[i], 0, ARP_TO(arp.snd_take[i]));
     arp.snd_n = 0;
 }
 static void arp_clear(void)              /* everything let go (OFF, panic, a change of mode) */
@@ -815,15 +833,19 @@ static void arp_clear(void)              /* everything let go (OFF, panic, a cha
     arp_silence();
     arp.n = arp.held = 0;
 }
-static int arp_take(uint32_t st, uint32_t d1, uint32_t d2)
+static int arp_take(uint32_t st, uint32_t d1, uint32_t d2, uint32_t to)
 {
-    uint32_t i, ch = st & 15u;
+    uint32_t i, ch = st & 15u, tk = to & FROM_TAKE ? 1u : 0u;
     int on = (st & 0xF0u) == 0x90u && d2;
     if (!arp.on)
         return 0;
     for (i = 0; i < arp.n; i++)
-        if (arp.note[i] == d1 && arp.ch[i] == ch)
+        if (arp.note[i] == d1 && arp.ch[i] == ch && arp.take[i] == tk)
             break;
+    if (!arp_wants(to) && (on || i == arp.n))   /* (not from its SOURCE: as it is; but an off finds a note it holds) */
+        return 0;
+    if (tk && !on && i == arp.n)         /* (a recording's off for a note it played direct: to the synth) */
+        return 0;
     if (on) {
         if (arp.on == 2u && !arp.held)   /* LATCH: a new press after all were let go starts anew */
             arp.n = 0, i = 0;
@@ -831,7 +853,7 @@ static int arp_take(uint32_t st, uint32_t d1, uint32_t d2)
             if (arp.n >= ARP_MAX)
                 return 1;
             arp.n++;
-            arp.note[i] = (uint8_t)d1, arp.ch[i] = (uint8_t)ch;
+            arp.note[i] = (uint8_t)d1, arp.ch[i] = (uint8_t)ch, arp.take[i] = (uint8_t)tk;
         } else if (arp.down[i])
             return 1;
         arp.vel[i] = (uint8_t)d2, arp.down[i] = 1, arp.held++;
@@ -844,13 +866,32 @@ static int arp_take(uint32_t st, uint32_t d1, uint32_t d2)
             arp.down[i] = 0, arp.held--;
         if (arp.on != 2u) {              /* (LATCH keeps it) */
             for (; i + 1u < arp.n; i++) {
-                arp.note[i] = arp.note[i + 1u], arp.ch[i] = arp.ch[i + 1u];
+                arp.note[i] = arp.note[i + 1u], arp.ch[i] = arp.ch[i + 1u], arp.take[i] = arp.take[i + 1u];
                 arp.vel[i] = arp.vel[i + 1u], arp.down[i] = arp.down[i + 1u];
             }
             arp.n--;
         }
     }
     return 1;
+}
+static void arp_drop_take(void)          /* (0.17.1) the recording stopped: its notes leave the ARP, LATCH or not */
+{
+    uint32_t i, w = 0;
+    for (i = 0; i < arp.n; i++)
+        if (!arp.take[i])
+            arp.note[w] = arp.note[i], arp.ch[w] = arp.ch[i], arp.vel[w] = arp.vel[i], arp.down[w] = arp.down[i],
+            arp.take[w++] = 0;
+        else if (arp.down[i] && arp.held)
+            arp.held--;
+    arp.n = (uint8_t)w;
+}
+static int arp_has_take(void)
+{
+    uint32_t i;
+    for (i = 0; i < arp.n; i++)
+        if (arp.take[i])
+            return 1;
+    return 0;
 }
 static uint32_t arp_run(uint8_t *idx, int8_t *oct)   /* the run, low to high (AS PLAYED: as played) over the octaves */
 {
@@ -910,14 +951,15 @@ static void arp_tick(uint32_t now)
         arp.rnd = arp.rnd * 1664525u + 1013904223u;
         note = nc ? cand[(arp.rnd >> 16) % nc] : arp.note[lo];
         arp.pos = (int32_t)note;         /* (SCALE: pos is the last note itself) */
-        bus(0x90u | arp.ch[lo], note, arp_velocity(lo), LIVE | FROM_ARP);
-        arp.snd_note[0] = (uint8_t)note, arp.snd_ch[0] = arp.ch[lo], arp.snd_n = 1;
+        bus(0x90u | arp.ch[lo], note, arp_velocity(lo), ARP_TO(arp.take[lo]));
+        arp.snd_note[0] = (uint8_t)note, arp.snd_ch[0] = arp.ch[lo], arp.snd_take[0] = arp.take[lo], arp.snd_n = 1;
     } else if (set.arp_mode == 7u) {     /* CHORD: all of them */
         for (i = 0; i < n && arp.snd_n < ARP_SEQ; i++) {
             uint32_t k = idx[i], note = arp.note[k] + 12u * (uint32_t)oct[i];
             if (note > 127u)
                 continue;
-            bus(0x90u | arp.ch[k], note, arp_velocity(k), LIVE | FROM_ARP);
+            bus(0x90u | arp.ch[k], note, arp_velocity(k), ARP_TO(arp.take[k]));
+            arp.snd_take[arp.snd_n] = arp.take[k];
             arp.snd_note[arp.snd_n] = (uint8_t)note, arp.snd_ch[arp.snd_n++] = arp.ch[k];
         }
     } else {
@@ -951,8 +993,8 @@ static void arp_tick(uint32_t now)
         arp.pos = p;
         k = idx[p], note = arp.note[k] + 12u * (uint32_t)oct[p];
         if (note <= 127u) {
-            bus(0x90u | arp.ch[k], note, arp_velocity(k), LIVE | FROM_ARP);
-            arp.snd_note[0] = (uint8_t)note, arp.snd_ch[0] = arp.ch[k], arp.snd_n = 1;
+            bus(0x90u | arp.ch[k], note, arp_velocity(k), ARP_TO(arp.take[k]));
+            arp.snd_note[0] = (uint8_t)note, arp.snd_ch[0] = arp.ch[k], arp.snd_take[0] = arp.take[k], arp.snd_n = 1;
         }
     }
     arp.off_ms = arp.next_ms + step * set.arp_gate / 100u;
@@ -960,7 +1002,8 @@ static void arp_tick(uint32_t now)
     arp.step++;
 }
 static void all_off(void);
-static uint8_t arp_pg;                   /* the ARP layer's page: 0 MODE RATE GATE OCTAVES, 1 TEMPO LATCH */
+static uint8_t arp_pg;                   /* the ARP layer's page: 0 MODE RATE GATE OCTAVES, 1 TEMPO LATCH VELO FEEL,
+                                          * 2 SOURCE (0.17.1) */
 static void arp_handover(uint32_t on);    /* (below, after the panel's state) */
 static void arp_set(uint32_t on)         /* 0 off, 1 on, 2 on with LATCH */
 {
@@ -1622,10 +1665,28 @@ static void arp_handover(uint32_t on)    /* (arp_set) what sounds stops; what is
 {
     int32_t ck = ui.chord_key;
     int keep = set.mode && ck >= 0 && (ui.hold || (ui.keys >> (uint32_t)ck & 1u));
-    uint32_t keys = set.mode ? 0u : ui.keys, k;
+    uint32_t keys = set.mode ? 0u : ui.keys, k, ch;
+    static uint8_t tvel[16][128];        /* (0.17.1) the recording's notes in the ARP: their velocity, to play again */
+    mvane_zero(tvel, sizeof tvel);
+    for (k = 0; k < arp.n; k++)
+        if (arp.take[k])
+            tvel[arp.ch[k] & 15u][arp.note[k] & 127u] = arp.vel[k];
     all_off();
     arp_clear();
+    /* (0.17.1) the notes the recording holds now: off where they sound, then on again on the other side (into the ARP
+     * if its SOURCE takes them, else to the synth), never recorded again; their velocity, the ARP's or 100 */
+    arp.on = 0;
+    for (ch = 0; ch < 16u; ch++)
+        for (k = 0; k < 128u; k++)
+            if (player.playing && player.held[ch][k >> 3] >> (k & 7u) & 1u)
+                bus(0x80u | ch, pl_map[ch][k] ? pl_map[ch][k] - 1u : k, 0, TO_SYNTH | TO_OUT | FROM_TAKE);
     arp.on = (uint8_t)on;
+    for (ch = 0; ch < 16u; ch++)
+        for (k = 0; k < 128u; k++)
+            if (player.playing && player.held[ch][k >> 3] >> (k & 7u) & 1u) {
+                uint32_t m = pl_map[ch][k] ? pl_map[ch][k] - 1u : k;
+                bus(0x90u | ch, m, tvel[ch][m] ? tvel[ch][m] : 100u, TO_SYNTH | TO_OUT | FROM_TAKE);
+            }
     if (keep) {
         ui.chord_key = ck;
         chord_sound();
@@ -2229,6 +2290,11 @@ static void knob_info(uint32_t i, const char **label, char *val)
             text_cat(val, set.mpe_out ? "ON" : "OFF");
         else
             int_text(BEND_RANGES[set.bend & 3u], val);
+    } else if (l == B_ARP && arp_pg == 2u) {   /* ARP's third page (0.17.1): SOURCE */
+        static const char *const N[4] = {"SOURCE", "-", "-", "-"};
+        *label = N[i];
+        if (i == 0)
+            text_cat(val, ARP_SOURCES[arp_source()]);
     } else if (l == B_ARP && arp_pg) {   /* ARP's second page: TEMPO LATCH */
         static const char *const N[4] = {"TEMPO", "LATCH", "VELO", "FEEL"};
         *label = N[i];
@@ -2236,7 +2302,7 @@ static void knob_info(uint32_t i, const char **label, char *val)
             int_text(set.arp_bpm, val);
             text_cat(val, " BPM");
         } else if (i == 1)
-            text_cat(val, set.arp_latch ? "ON" : "OFF");
+            text_cat(val, arp_latch_on() ? "ON" : "OFF");
         else if (i == 2 && arp_velo() == 100u)
             text_cat(val, "AS PLAYED");
         else if (i == 2 && !arp_velo())
@@ -2398,13 +2464,23 @@ static void knob_turn(uint32_t i, int32_t e)
             mpe_config();
         }
         set_dirty = 1;
+    } else if (l == B_ARP && arp_pg == 2u) {   /* SOURCE: LIVE, TAKE, BOTH; what sounds moves to its side at once */
+        if (i == 0) {
+            uint32_t src = (uint32_t)clamp((int32_t)arp_source() + d, 0, 2);
+            if (src != arp_source()) {
+                set.arp_latch = (uint8_t)((set.arp_latch & 1u) | src << 1);
+                if (arp.on)
+                    arp_handover(arp.on);
+            }
+        }
+        set_dirty = 1;
     } else if (l == B_ARP && arp_pg) {
         if (i == 0)
             set.arp_bpm = (uint8_t)clamp((int32_t)set.arp_bpm + e, 40, 240);
         else if (i == 1) {
-            set.arp_latch = (uint8_t)(e > 0);
+            set.arp_latch = (uint8_t)((set.arp_latch & ~1u) | (e > 0 ? 1u : 0u));
             if (arp.on)
-                arp_set(set.arp_latch ? 2u : 1u);
+                arp_set(arp_latch_on() ? 2u : 1u);
         } else {                         /* VELO, FEEL: 0..100% in 10% steps (the nibble 1..11) */
             uint32_t sh = i == 2 ? 4u : 0u;
             int32_t c = (int32_t)((i == 2 ? arp_velo() : arp_feel()) / 10u) + 1 + e;
@@ -2522,8 +2598,9 @@ static void select_turn(int32_t e)       /* SELECT: what the context lists */
     } else if (l == B_SEQ)
         slot_step(d);
     else if (l == B_ARP) {               /* ARP: its other page */
-        arp_pg ^= 1u;
-        app_say("ARP", arp_pg ? "TEMPO LATCH VELO FEEL" : "MODE RATE GATE OCTAVES");
+        static const char *const PG[3] = {"MODE RATE GATE OCTAVES", "TEMPO LATCH VELO FEEL", "SOURCE"};
+        arp_pg = (uint8_t)((arp_pg + 3u + (uint32_t)d) % 3u);
+        app_say("ARP", PG[arp_pg]);
         ui.redraw = 1;
     } else if (l == B_SEL) {             /* SCALE: the named scales */
         char t[16];
@@ -2734,12 +2811,12 @@ static void input(void)
             if (ui.held >= 0)
                 ui.held_used = 1;
             if ((arp.on != 0) != on)
-                arp_set(on ? (set.arp_latch ? 2u : 1u) : 0u);
+                arp_set(on ? (arp_latch_on() ? 2u : 1u) : 0u);
             if (seq && on && !player.playing && take.count)
                 take_play(now);
             else if (seq && !on && player.playing)
                 rec_play_stop(&player, play_emit, 0);
-            app_say("ARP", !on ? "OFF" : set.arp_latch ? "ON, LATCH" : "ON");
+            app_say("ARP", !on ? "OFF" : arp_latch_on() ? "ON, LATCH" : "ON");
         } else if (k == B_PLAY) {
             if (player.playing) {
                 rec_play_stop(&player, play_emit, 0);
@@ -2854,6 +2931,8 @@ static void input(void)
     }
     if (!player.playing && (ov.on || ov.armed))   /* stopped (PLAY, another slot, a capture): no overdub */
         ov_off(), ui.redraw = 1;
+    if (!player.playing && arp_has_take())   /* (0.17.1) stopped: the recording's notes leave the ARP (LATCH too) */
+        arp_drop_take();
     if (keys != ui.keys || btn != ui.btn)
         ui.redraw = 1;
     ui.keys = keys;
@@ -2929,7 +3008,12 @@ static void draw(void)
         }
         bp[0] = 0;
         text_cat(bp, arp.on ? "ARP ON" : "ARP OFF");
-        text_cat(bp, set.arp_latch ? ", LATCH   " : "   ");
+        text_cat(bp, arp_latch_on() ? ", LATCH" : "");
+        if (arp_source()) {
+            text_cat(bp, ", ");
+            text_cat(bp, ARP_SOURCES[arp_source()]);
+        }
+        text_cat(bp, "   ");
         {
             char n[8];
             int_text(set.arp_bpm, n);
@@ -2937,7 +3021,8 @@ static void draw(void)
         }
         text_cat(bp, " BPM");
         cv_text(10, 32, &FONT_S, bp, arp.on ? C_HI : C_GRAY);
-        cv_text(10, 50, &FONT_XS, arp_pg ? "SELECT: MODE, RATE ...   PLAY: ON, OFF" : "SELECT: TEMPO, LATCH, VELO   PLAY: ON, OFF",
+        cv_text(10, 50, &FONT_XS, arp_pg == 2u ? "SELECT: MODE, RATE ...   PLAY: ON, OFF"
+                                  : arp_pg ? "SELECT: SOURCE   PLAY: ON, OFF" : "SELECT: TEMPO, LATCH, VELO   PLAY: ON, OFF",
                 C_GRAY);
     } else if (lay == B_GLO) {           /* SETTINGS / MORE: where the other half is, and the USB port */
         int h = plat_usb_host_state();
@@ -3444,7 +3529,12 @@ int app_expect(const char *what, int *got)
         *got = arp.n;
     else if (!strcmp(what, "arp_snd"))   /* its notes sounding now */
         *got = arp.snd_n;
-    else if (!strcmp(what, "arp_vel"))   /* (0.17) the last step's velocity */
+    else if (!strcmp(what, "arp_sum")) { /* (0.17.1) its notes' sum (which notes it holds) */
+        uint32_t k;
+        *got = 0;
+        for (k = 0; k < arp.n; k++)
+            *got += arp.note[k];
+    } else if (!strcmp(what, "arp_vel"))   /* (0.17) the last step's velocity */
         *got = arp_last_vel;
     else if (!strcmp(what, "arp_note"))  /* the last it played */
         *got = arp.snd_n ? arp.snd_note[0] : -1;
