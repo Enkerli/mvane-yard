@@ -1,0 +1,79 @@
+# The user's levels of factory sounds (0.17.1, Alex: tuning a factory sound's LEVEL made a copy each time, six of
+# CZ STRING): SAVE on a factory sound whose only change is its LEVEL keeps the level for it, no copy; it loads at it;
+# 0 dB again and SAVE: as measured. Another change too: a copy, as before.
+# app/build/host/mvane-yard_host app/tests/fac_level.txt app/build/host
+wait 600
+expect nuser_all 0
+sound CZ_STRING
+wait 300
+expect fac_level 0
+tap HOME
+wait 20
+press EDIT
+turn SELECT 1
+turn SELECT 1
+turn K3 -10
+press SAVE
+release SAVE
+release EDIT
+wait 50
+expect fac_level -10
+expect clp_level -10
+expect nuser_all 0
+shot fac_level.png
+sound SOUL_ORGAN
+wait 300
+expect clp_level 0
+sound CZ_STRING
+wait 300
+expect clp_level -10
+# a restart: kept
+tap SAVE
+wait 50
+reboot
+wait 800
+sound SOUL_ORGAN
+wait 300
+sound CZ_STRING
+wait 300
+expect fac_level -10
+expect clp_level -10
+# YARD's SAW, its third EDIT page's LEVEL: kept for it the same way
+sound SAW
+wait 300
+expect level 54
+press EDIT
+turn SELECT 1
+turn SELECT 1
+turn K3 -4
+press SAVE
+release SAVE
+release EDIT
+wait 50
+expect fac_level -4
+expect level 50
+expect nuser_all 0
+sound PAD
+wait 300
+sound SAW
+wait 300
+expect level 50
+# back to 0 dB and SAVE: as measured, the level kept goes
+press EDIT
+turn K3 4
+press SAVE
+release SAVE
+release EDIT
+wait 50
+expect fac_level 0
+expect level 54
+expect nuser_all 0
+# another change too (DETUNE): a copy, as before
+press EDIT
+turn SELECT 1
+turn K1 5
+press SAVE
+release SAVE
+release EDIT
+wait 50
+expect nuser_all 1

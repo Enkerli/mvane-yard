@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fromJson, toJson, fx, SIZE, SIZE1, SIZE2, SIZE4 } from "./ysb.js";
+import { fromJson, toJson, fx, SIZE, SIZE1, SIZE2, SIZE4, SIZE5 } from "./ysb.js";
 
 const names = JSON.parse(readFileSync(new URL("./clp_names.json", import.meta.url)));
 const d = mkdtempSync(join(tmpdir(), "ysb-"));
@@ -80,5 +80,21 @@ if (!back.sounds[0].favourite || back.sounds[1].favourite || !c[0].favourite || 
   let bad = false;
   try { fromJson({ clipper: [{ name: "X", sound: "GLASS PAD", changes: [{ name: "LEVEL", value: 40 }] }] }, names); } catch (e) { bad = true; }
   if (!bad) throw new Error("level: 40 taken");
+}
+// (0.17.1) the levels of factory sounds: version 5 only with some; the same bytes as ysb.py's; back the same
+{
+  const l = { ...mine, levels: [{ sound: "CZ STRING", level: -14 }, { yard: "saw", level: 4 }] };
+  const b5 = fromJson(l, names);
+  if (b5.length !== SIZE5 || b5[4] !== 5) throw new Error("levels: size");
+  writeFileSync(join(d, "lv5.json"), JSON.stringify(l));
+  execFileSync("python3", [new URL("../tools/ysb.py", import.meta.url).pathname, join(d, "lv5.json"), join(d, "lv5.ysb")]);
+  if (Buffer.compare(Buffer.from(b5), readFileSync(join(d, "lv5.ysb")))) throw new Error("levels: ysb.js and ysb.py differ");
+  const back5 = toJson(b5, names);
+  if (back5.levels.length !== 2 || back5.levels[0].sound !== "CZ STRING" || back5.levels[0].level !== -14 ||
+      back5.levels[1].yard !== "SAW" || back5.levels[1].level !== 4 || back5.clipper.length !== 2 || back5.house.on)
+    throw new Error(`levels: ${JSON.stringify(back5.levels)}`);
+  let twice = false;
+  try { fromJson({ levels: [{ yard: "SAW", level: 2 }, { yard: "SAW", level: 3 }] }, names); } catch (e) { twice = true; }
+  if (!twice) throw new Error("levels: one sound twice taken");
 }
 console.log("ysb.js: all checks passed (the same bytes as ysb.py, YARD's and Clipper's sounds, scales, and back)");

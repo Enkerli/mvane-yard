@@ -262,6 +262,8 @@ static void scale_set(uint32_t num)      /* a new number: the named one it is, i
  * and SAVE. The bank: "MVYB", version 1, its size; then YB_N sounds of 32 bytes: a name (12, NUL-padded), flags (bit 0
  * used, bit 1 mono), the nine parameters (TONE REL GLIDE ATTACK DECAY RES DETUNE SUB PLUCK, 0..127), zeros */
 #define YB_MAGIC 0x4259564Du             /* "MVYB" */
+#define FL_N 112u                        /* (0.17.1, Alex: tuning factory sounds' levels made a copy of each, six of
+                                          * CZ STRING) the factory sounds with a level of the user's own */
 #define YB_FAV 4u                        /* (0.17, Alex: "a way to identify favourites") a sound's flag, YARD's and Clipper's:
                                           * listed first in PRESETS, in FAVOURITES, as well as in its family */
 #define YB_N 32u
@@ -304,13 +306,19 @@ typedef struct {
     int8_t hrtype;                       /* the reverb's model (-1: as each sound has it) */
     uint8_t hv[5];                       /* DRIVE CHORUS DELAY REVERB SPACE, 0..127 (0xFF: as each sound has it) */
     uint8_t hpad[5];
+    uint32_t lmagic;                     /* (version 5, 0.17.1) "MVLB": the user's levels of factory sounds */
+    uint8_t ln, lpad[3];
+    uint8_t fl[FL_N][3];                 /* each: engine (255: YARD's), preset (YARD's: its place), level (int8, half dB
+                                          * over its measured one; 0: an empty entry) */
 } yard_bank_t;
 #define SB_MAGIC 0x4253564Du             /* "MVSB" */
 #define HB_MAGIC 0x4248564Du             /* "MVHB" (0.17: the house effects) */
+#define LB_MAGIC 0x424C564Du             /* "MVLB" (0.17.1: the user's levels of factory sounds) */
 #define YB_V1_SIZE (8u + 32u * YB_N)
 #define YB_V2_SIZE (YB_V1_SIZE + 8u + 64u * YB_N)
 #define YB_V3_SIZE (YB_V2_SIZE + 8u + 16u * US_N)
-typedef char yb_bank_size[sizeof(yard_bank_t) == YB_V3_SIZE + 16u && sizeof(yard_bank_t) <= PLAT_STORE_MAX ? 1 : -1];
+#define YB_V4_SIZE (YB_V3_SIZE + 16u)
+typedef char yb_bank_size[sizeof(yard_bank_t) == YB_V4_SIZE + 8u + 3u * FL_N && sizeof(yard_bank_t) <= PLAT_STORE_MAX ? 1 : -1];
 typedef char cb_sound_is_64[sizeof(cb_sound_t) == 64u ? 1 : -1];
 typedef char yb_sound_is_32[sizeof(yb_sound_t) == 32u ? 1 : -1];
 static yard_bank_t ybank;
@@ -374,8 +382,11 @@ static void yard_bank_load(void)
     else if (n == (int)YB_V3_SIZE && ybank.magic == YB_MAGIC && ybank.version == 3u && ybank.cmagic == CB_MAGIC
              && ybank.smagic == SB_MAGIC)
         mvane_zero(&ybank.hmagic, sizeof ybank - YB_V3_SIZE);   /* 0.12 to 0.16's: no house effects */
-    else if (n != (int)sizeof ybank || ybank.magic != YB_MAGIC || ybank.version != 4u || ybank.cmagic != CB_MAGIC
-             || ybank.smagic != SB_MAGIC || ybank.hmagic != HB_MAGIC)
+    else if (n == (int)YB_V4_SIZE && ybank.magic == YB_MAGIC && ybank.version == 4u && ybank.cmagic == CB_MAGIC
+             && ybank.smagic == SB_MAGIC && ybank.hmagic == HB_MAGIC)
+        mvane_zero(&ybank.lmagic, sizeof ybank - YB_V4_SIZE);   /* 0.17's: no levels of factory sounds */
+    else if (n != (int)sizeof ybank || ybank.magic != YB_MAGIC || ybank.version != 5u || ybank.cmagic != CB_MAGIC
+             || ybank.smagic != SB_MAGIC || ybank.hmagic != HB_MAGIC || ybank.lmagic != LB_MAGIC)
         mvane_zero(&ybank, sizeof ybank);
     if (ybank.hmagic != HB_MAGIC) {      /* (none yet: off, every value as each sound has it) */
         uint32_t k;
@@ -383,8 +394,9 @@ static void yard_bank_load(void)
         for (k = 0; k < sizeof ybank.hv; k++)
             ybank.hv[k] = 0xFFu;
     }
-    ybank.magic = YB_MAGIC, ybank.version = 4, ybank.n = YB_N;
+    ybank.magic = YB_MAGIC, ybank.version = 5, ybank.n = YB_N;
     ybank.hmagic = HB_MAGIC;
+    ybank.lmagic = LB_MAGIC, ybank.ln = FL_N;
     ybank.cmagic = CB_MAGIC, ybank.cn = YB_N;
     ybank.smagic = SB_MAGIC, ybank.sn = US_N;
     {                                    /* the user's scales, in slot order */
@@ -471,6 +483,42 @@ static const synth_sound_t *ycur(void)          /* the YARD sound playing (a Cli
                                     : &SYNTH_SOUNDS[(c & PL_KIND) == PL_YARD ? (c & 0x0FFFu) % SYNTH_NSOUNDS : 0u];
 }
 #define YARD_NOW (*ycur())
+
+/* (0.17.1) the user's level of a factory sound: key engine << 8 | preset (YARD's: 0xFF00 | its place); half dB over
+ * its measured level, 0 none */
+static uint32_t fac_key(void)            /* the factory sound playing's key, 0xFFFF: not a factory sound */
+{
+    uint16_t c = pl_now();
+    return (c & PL_KIND) == PL_CLP ? clp_sound_key(c & 0x0FFFu) & 0xFFFFu
+           : (c & PL_KIND) == PL_YARD ? 0xFF00u | ((c & 0x0FFFu) % SYNTH_NSOUNDS) : 0xFFFFu;
+}
+static int32_t fac_level(uint32_t key)
+{
+    uint32_t i;
+    for (i = 0; i < FL_N && key != 0xFFFFu; i++)
+        if (ybank.fl[i][2] && ybank.fl[i][0] == (key >> 8) && ybank.fl[i][1] == (key & 0xFFu))
+            return (int8_t)ybank.fl[i][2];
+    return 0;
+}
+static void rt_flash(void);
+static int fac_level_put(uint32_t key, int32_t hd)   /* kept in the bank (saved); 0 dB removes it; 0, or -1 full or
+                                                     * not saved */
+{
+    uint32_t i, at = FL_N;
+    for (i = 0; i < FL_N; i++)
+        if (ybank.fl[i][2] && ybank.fl[i][0] == (key >> 8) && ybank.fl[i][1] == (key & 0xFFu))
+            at = i;
+    for (i = 0; i < FL_N && at == FL_N && hd; i++)
+        if (!ybank.fl[i][2])
+            at = i;
+    if (at == FL_N)
+        return hd ? -1 : 0;
+    ybank.fl[at][0] = (uint8_t)(key >> 8);
+    ybank.fl[at][1] = (uint8_t)key;
+    ybank.fl[at][2] = (uint8_t)(int8_t)hd;
+    rt_flash();
+    return plat_store_save(OBJ_YARD, &ybank, sizeof ybank) ? -1 : 0;
+}
 
 /* the sound as stored to its place in the list (after clp_init), and back (to store): 0x8000 | Clipper's key;
  * 0x4000 | YARD's own; 0x4100 | a user sound's slot */
@@ -688,9 +736,15 @@ static void sound_apply(void)            /* the sound setting to the engines (ma
         for (k = 0; k < b->n && k < CLP_OV_MAX; k++)
             id[k] = b->ch[k].id, v[k] = (int16_t)(b->ch[k].lo | b->ch[k].hi << 8);
         clp_select_with(clp_at(), id, v, k, b->rtype);
-    } else if (clp_on())
-        clp_select(clp_at());
-    else
+    } else if (clp_on()) {
+        int32_t hd = fac_level(fac_key());   /* (0.17.1) a level of the user's own: the factory sound at it */
+        if (hd) {
+            uint8_t id = (uint8_t)CLP_ID_LEVEL;
+            int16_t v = (int16_t)hd;
+            clp_select_with(clp_at(), &id, &v, 1, -1);
+        } else
+            clp_select(clp_at());
+    } else
         yard_mode();
     eng_want = (uint8_t)clp_on();
     if (clp_on())                        /* the PLAY page's GLIDE is the player's, not the sound's: Clipper's sound
@@ -1906,8 +1960,13 @@ static void sound_pick(int32_t e)        /* PRESETS (or SELECT, by family): the 
     sound_step(e);
     if (!clp_on())
         for (i = 0; i < SP_N; i++)
-            if (i != SP_GLIDE)
-                synth_set(i, ycur()->p[i]), knob[i] = ycur()->p[i];
+            if (i != SP_GLIDE) {
+                uint32_t v = ycur()->p[i];
+                if (i == SP_LEVEL && fac_level(fac_key()))   /* (0.17.1) a factory sound at the user's level */
+                    v = (uint32_t)clamp((int32_t)(v ? v : 64u) + fac_level(fac_key()), (int32_t)SYNTH_LEVEL_LO,
+                                        (int32_t)SYNTH_LEVEL_HI);
+                synth_set(i, v), knob[i] = (uint8_t)v;
+            }
     set_dirty = 1;
     sound_change_hold();
     app_say(fam_name(pfam[set.sound < plist_n ? set.sound : 0u]), sound_name());
@@ -2049,6 +2108,46 @@ static void clp_user_store(int fav)      /* (fav: as yard_store's) */
         t[k] = b->name[k];
     t[k] = 0;
     app_say(fav > 0 ? "FAVOURITE" : fav < 0 ? "NOT A FAVOURITE" : "SAVED", t);
+}
+
+/* (0.17.1, Alex: tuning a factory sound's level made a copy of it each time) SAVE on a factory sound whose only change
+ * is its LEVEL: the level kept for that factory sound (the bank's levels, FL_N of them), no copy; at 0 dB, the one
+ * kept goes. 1 if it was that (or the list is full: said); 0, a user sound to make as before */
+static void level_text(int32_t h, char *val);
+static int fac_level_save(void)
+{
+    uint32_t key = fac_key(), k;
+    int32_t hd;
+    char t[16];
+    if (key == 0xFFFFu)
+        return 0;
+    if (clp_on()) {
+        uint8_t id[CLP_OV_MAX];
+        int16_t v[CLP_OV_MAX];
+        uint32_t n = clp_changes(id, v, CLP_OV_MAX);
+        if (n > 1u || (n == 1u && id[0] != CLP_ID_LEVEL))
+            return 0;
+        hd = n ? v[0] : 0;
+    } else {
+        const synth_sound_t *y = ycur();
+        for (k = 0; k < SP_N; k++)
+            if (k != SP_GLIDE && k != SP_LEVEL && synth_param(k) != y->p[k])
+                return 0;
+        hd = (int32_t)synth_param(SP_LEVEL) - (int32_t)(y->p[SP_LEVEL] ? y->p[SP_LEVEL] : 64u);
+    }
+    if (!hd && !fac_level(key))          /* (nothing changed and none kept: a copy, as before) */
+        return 0;
+    if (fac_level_put(key, hd)) {
+        app_say("LEVELS", "112 KEPT: FULL");
+        return 1;
+    }
+    t[0] = 0;
+    if (hd)
+        level_text(hd, t);
+    else
+        text_cat(t, "AS MEASURED");
+    app_say("LEVEL KEPT", t);
+    return 1;
 }
 
 static void slot_step(int32_t d)          /* SEQ / HOME: the next or previous slot's take */
@@ -2889,7 +2988,9 @@ static void input(void)
             fav = (cuser_on() ? cuser_fav[(pl_now() & 0x0FFFu) % YB_N] : user_on() ? yuser_fav[(pl_now() & 0x0FFFu) % YB_N]
                                : 0) ? -1 : 1;
         ui.save_t = 0;
-        if (clp_on())
+        if (!fav && fac_level_save())    /* (0.17.1) a factory sound, only its LEVEL changed: kept for it */
+            ;
+        else if (clp_on())
             clp_user_store(fav);
         else
             yard_store(fav);
@@ -3639,6 +3740,10 @@ int app_expect(const char *what, int *got)
         *got = (int)clp_fx(1);
     else if (!strcmp(what, "space"))    /* .. its SPACE macro (CC 19; 0.17: FX's second page too) */
         *got = (int)clp_macro(3);
+    else if (!strcmp(what, "fac_level"))   /* (0.17.1) the user's level of the factory sound playing, half dB */
+        *got = fac_level(fac_key());
+    else if (!strcmp(what, "nuser_all"))   /* the user's sounds, YARD's and Clipper's */
+        *got = nyuser + ncuser;
     else if (!strcmp(what, "clp_level"))   /* (0.17.1) a Clipper sound's LEVEL, half dB */
         *got = clp_level();
     else if (!strcmp(what, "house"))    /* (0.17) the house effects on */

@@ -320,6 +320,13 @@ to 32 of YARD's and 32 of Clipper's, kept across a restart.
 - A **Clipper** sound: a factory sound and up to 14 changes (its macros, its engine's values on EDIT, its envelope
   on ENV, its sends and SPACE on FX) and the reverb's model; saved as its sound's name and a + (GLASS PAD+), first in
   that sound's family.
+- **Your levels of factory sounds** (0.17.1): on a factory sound, turn its LEVEL (EDIT on the SOUND page, its last
+  page: K3, YARD's and Clipper's alike) and SAVE: when LEVEL is all that changed, the level is kept for that factory
+  sound (LEVEL KEPT), not as a copy among yours, and it loads at it from then on; back to 0 dB and SAVE: AS MEASURED.
+  Up to 112 of them, apart from your 32 + 32 sounds. Another change too, and SAVE makes a sound of yours as before;
+  SAVE held, a favourite. The page lists them (Your levels of factory sounds: change, remove, add); in the JSON,
+  `"levels": [{"sound": "CZ STRING", "level": -14}, {"yard": "SAW", "level": 4}]` (half dB). The bank is then version
+  5, which 0.17's firmware does not read: update the FM-1 before sending one.
 - **Favourites** (0.17): SAVE held a moment on those layers keeps the sound and marks it a favourite (FAVOURITE on the
   screen; a factory sound becomes yours first). Favourites come first on PRESETS, in a family of their own,
   FAVOURITES, and stay in their own family too. Held again on a favourite: no longer one. The page's ★ column

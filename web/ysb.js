@@ -8,6 +8,11 @@ export const SIZE1 = 8 + 32 * N, SIZE2 = SIZE1 + 8 + 64 * CN, SIZE = SIZE2 + 8 +
 // (0.17) version 4: the house effects after the scales ("MVHB", on, the reverb's model, DRIVE CHORUS DELAY REVERB SPACE
 // 0..127 or 255 as each sound has it), written only when on or set (an older firmware keeps version 3); as ysb.py's
 export const HMAGIC = 0x4248564d, HOUSE = ["drive", "chorus", "delay", "reverb", "space"];
+// (0.17.1) version 5: the user's levels of factory sounds after the house ("MVLB", 112 of engine (255: YARD's), preset,
+// level: int8 half dB, 0 an empty entry), written only when there are some; as ysb.py's
+export const LMAGIC = 0x424c564d, LN = 112, SIZE5 = SIZE4 + 8 + 3 * LN;
+export const YARD_NAMES = ["SAW", "PAD", "ENSEMBLE", "KEYS", "PLUCK", "BRASS", "LEAD", "BASS", "WIND", "HOLLOW", "FLUTE",
+  "REED", "CLAV"];   // (YARD's factory sounds, app/synth.c's order)
 export const PARAMS = ["tone", "release", "glide", "attack", "decay", "res", "detune", "sub", "pluck", "wave", "pw", "noise", "filter",
   "onset", "onset_level", "level"];   // (0.16: LEVEL, half dB from 64; 0, from before it: 0 dB)   // (0.15: ONSET, its type as the panel steps it: OFF, TONGUE ... TICK, each a band of 0..127)
 export const ONSETS = ["OFF", "TONGUE", "CLICK", "CHIFF", "KNOCK", "PICK", "BUZZ", "PING", "SQUEAK", "SCRATCH", "TICK"];
@@ -58,12 +63,21 @@ const getName = (raw, o) => { let s = ""; for (let k = 0; k < 12 && raw[o + k]; 
 
 export function toJson(raw, names) {            // yard.ysb's bytes -> {format, version, sounds, clipper}
   const out = { format: "mvane-yard-sounds", version: 3, sounds: [], clipper: [], scales: [] };
-  if (!raw || ![SIZE1, SIZE2, SIZE, SIZE4].includes(raw.length)) return out;
+  if (!raw || ![SIZE1, SIZE2, SIZE, SIZE4, SIZE5].includes(raw.length)) return out;
   const v = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-  if (v.getUint32(0, true) !== MAGIC || ![1, 2, 3, 4].includes(raw[4])) return out;
-  if (raw.length === SIZE4 && raw[4] === 4 && v.getUint32(SIZE, true) === HMAGIC) {
+  if (v.getUint32(0, true) !== MAGIC || ![1, 2, 3, 4, 5].includes(raw[4])) return out;
+  if (raw.length === SIZE5 && raw[4] === 5 && v.getUint32(SIZE4, true) === LMAGIC) {
+    out.version = 5, out.levels = [];
+    for (let i = 0; i < LN; i++) {
+      const o = SIZE4 + 8 + 3 * i, e = raw[o], p = raw[o + 1], lv = v.getInt8(o + 2);
+      if (!lv) continue;
+      if (e === 255) out.levels.push({ yard: YARD_NAMES[p] ?? `#${p}`, level: lv });
+      else out.levels.push({ sound: names ? soundName(names, e, p) : "?", engine: e, preset: p, level: lv });
+    }
+  }
+  if ([SIZE4, SIZE5].includes(raw.length) && [4, 5].includes(raw[4]) && v.getUint32(SIZE, true) === HMAGIC) {
     const rt = v.getInt8(SIZE + 5), r = names ? rt - names.reverb.min : -1;
-    out.version = 4;
+    out.version = Math.max(4, out.version);
     out.house = { on: !!raw[SIZE + 4], room: names && r >= 0 && r < names.reverb.names.length ? names.reverb.names[r] : null };
     HOUSE.forEach((k, j) => { out.house[k] = raw[SIZE + 6 + j] <= 127 ? raw[SIZE + 6 + j] : null; });
   }
@@ -75,7 +89,7 @@ export function toJson(raw, names) {            // yard.ysb's bytes -> {format, 
     out.sounds.push(s);
   }
   if (raw.length === SIZE1 || raw[4] === 1 || v.getUint32(SIZE1, true) !== CMAGIC) return out;
-  if ([SIZE, SIZE4].includes(raw.length) && [3, 4].includes(raw[4]) && v.getUint32(SIZE2, true) === SMAGIC)
+  if ([SIZE, SIZE4, SIZE5].includes(raw.length) && [3, 4, 5].includes(raw[4]) && v.getUint32(SIZE2, true) === SMAGIC)
     for (let i = 0; i < SN; i++) {
       const o = SIZE2 + 8 + 16 * i, p = v.getUint16(o + 12, true);
       if (p & 0x8000) out.scales.push({ slot: i + 1, name: getName(raw, o), pcs: p & 0xfff });
@@ -153,9 +167,9 @@ export function fromJson(d, names) {            // the lists -> yard.ysb's bytes
     putName(raw, o, s, "");
     v.setUint16(o + 12, 0x8000 | s.pcs, true);
   });
-  const h = d.house || {};
-  if (!(h.on || h.room || HOUSE.some((k) => h[k] !== null && h[k] !== undefined))) return raw;
-  const out = new Uint8Array(SIZE4), w = new DataView(out.buffer);   // (0.17) version 4, the house effects
+  const h = d.house || {}, lv = d.levels || [];
+  if (!lv.length && !(h.on || h.room || HOUSE.some((k) => h[k] !== null && h[k] !== undefined))) return raw;
+  const out = new Uint8Array(lv.length ? SIZE5 : SIZE4), w = new DataView(out.buffer);   // (0.17) version 4, the house effects
   out.set(raw);
   out[4] = 4;
   let rt = -1;
@@ -172,6 +186,33 @@ export function fromJson(d, names) {            // the lists -> yard.ysb's bytes
     if (x !== null && x !== undefined && (!Number.isInteger(x) || x < 0 || x > 127)) throw new Error(`house: ${k} ${x}, not 0..127`);
     out[SIZE + 6 + j] = x === null || x === undefined ? 255 : x;
   });
+  if (lv.length) {                                 // (0.17.1) version 5: the levels of factory sounds
+    if (lv.length > LN) throw new Error(`levels: ${lv.length}, ${LN} at most`);
+    out[4] = 5;
+    w.setUint32(SIZE4, LMAGIC, true);
+    out[SIZE4 + 4] = LN;
+    const seen = new Set();
+    lv.forEach((x, i) => {
+      if (!Number.isInteger(x.level) || x.level < -36 || x.level > 23 || x.level === 0) throw new Error(`levels: ${JSON.stringify(x)}: level, -36..23 half dB, not 0`);
+      let e, p;
+      if (x.yard !== undefined) {
+        p = YARD_NAMES.indexOf(String(x.yard).toUpperCase()), e = 255;
+        if (p < 0) throw new Error(`levels: no YARD sound named ${x.yard}`);
+      } else if (x.engine !== undefined && x.preset !== undefined) {
+        e = x.engine, p = x.preset;
+        if (!names || !names.sounds.some((y) => y.engine === e && y.preset === p)) throw new Error(`levels: no Clipper sound at ${e}/${p}`);
+      } else {
+        const m = names && names.sounds.find((y) => y.name === String(x.sound || "").toUpperCase());
+        if (!m) throw new Error(`levels: no Clipper sound named ${x.sound}`);
+        e = m.engine, p = m.preset;
+      }
+      if (seen.has(`${e}/${p}`)) throw new Error(`levels: ${JSON.stringify(x)} twice`);
+      seen.add(`${e}/${p}`);
+      const o = SIZE4 + 8 + 3 * i;
+      out[o] = e, out[o + 1] = p;
+      w.setInt8(o + 2, x.level);
+    });
+  }
   return out;
 }
 

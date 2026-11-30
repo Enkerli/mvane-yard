@@ -240,6 +240,12 @@ footer button { font-size: 13px; padding: 3px 9px; }
     <p class="meta" id="clipMeta"></p>
     <div class="ytab"><table><thead><tr><th>#</th><th>Name</th><th title="A favourite: first on PRESETS, in FAVOURITES">★</th><th>Sound</th><th>Reverb</th><th>Changes (name=value)</th><th></th></tr></thead>
       <tbody id="csounds"></tbody></table></div>
+    <h3 class="sub">Your levels of factory sounds</h3>
+    <p class="meta" id="levelMeta"></p>
+    <div class="ytab"><table><thead><tr><th>Sound</th><th>Level (dB)</th><th></th></tr></thead>
+      <tbody id="flevels"></tbody></table></div>
+    <div class="row"><select id="flPick" aria-label="a factory sound"></select>
+      <button id="flAdd" type="button">Add a level</button></div>
     <h3 class="sub">The same effects on many sounds</h3>
     <p class="meta">Each value set here goes on every Clipper sound above (or the favourites only), replacing its own;
       a field left empty leaves each sound's as it is. 0 to 127, as FX shows them on the FM-1; LEVEL in dB over the
@@ -313,7 +319,7 @@ footer button { font-size: 13px; padding: 3px 9px; }
 <script type="module">
 import { Companion, findCompanions } from "./lib/companion.js";
 import { readTake, writeTake, writeMid, readMid, notesOf, flatten } from "./take.js";
-import { toJson as ysbToJson, fromJson as ysbFromJson, fx as ysbFx, PARAMS as YP, DEFAULT as YDEF, ONSETS, N as YN, CN, SN, OV, label as clpLabel, paramOf } from "./ysb.js";
+import { toJson as ysbToJson, fromJson as ysbFromJson, fx as ysbFx, YARD_NAMES, LN as FLN, PARAMS as YP, DEFAULT as YDEF, ONSETS, N as YN, CN, SN, OV, label as clpLabel, paramOf } from "./ysb.js";
 import { zip, unzip } from "./zip.js";
 let knownScales = [];
 fetch("./scale_names.json").then((r) => r.json()).then((j) => { knownScales = j; if (scales.length) showScales(); }).catch(() => {});
@@ -531,12 +537,13 @@ $("put").onchange = async (e) => {
 
 // ---- the user's YARD sounds (yard.ysb) ----
 let ysounds = [], csounds = [], scales = [], house = null;   // (house: the house effects, 0.17; null: none)
+let flevels = [];                                  // (0.17.1) the user's levels of factory sounds: {sound | yard, level}
 async function readSounds() {
   try {
     files = await dev.files();
     if (!files.find((x) => x.name === "yard.ysb")) { $("yardCard").hidden = true; return; }   // (a firmware before them)
     const j = ysbToJson(await dev.read(fileIndex("yard.ysb")), clpNames);
-    ysounds = j.sounds, csounds = j.clipper, scales = j.scales || [], house = j.house || null;
+    ysounds = j.sounds, csounds = j.clipper, scales = j.scales || [], house = j.house || null, flevels = j.levels || [];
     $("yardCard").hidden = false;
     showSounds();
     return true;
@@ -671,9 +678,46 @@ function showHouse() {                            // (0.17) the house effects, a
   $("houseMeta").textContent = `House effects: ${h.on ? "on" : "off"}${set.length ? ` (${set.join(", ")})` : ", none set"}.` +
     " On the FM-1: FX, SELECT to its second page, K3 HOUSE right takes the sound playing's CHORUS, REVERB, SPACE and ROOM.";
 }
+function showLevels() {                          // (0.17.1) the user's levels of factory sounds
+  $("levelMeta").textContent = flevels.length
+    ? `${flevels.length} of ${FLN}: each factory sound at your level, over its measured one; no copy of it in your sounds.`
+    : "None yet: on the FM-1, a factory sound's LEVEL turned (EDIT's last page) and SAVE keeps it for that sound; or Add one here.";
+  if (!$("flPick").options.length) {
+    for (const n of YARD_NAMES) $("flPick").append(Object.assign(document.createElement("option"), { value: `y:${n}`, textContent: `${n} (YARD)` }));
+    for (const x of clpNames ? clpNames.sounds : []) $("flPick").append(Object.assign(document.createElement("option"), { value: `c:${x.engine}/${x.preset}`, textContent: `${x.name} (${x.engine_name})` }));
+  }
+  $("flAdd").disabled = flevels.length >= FLN;
+  $("flevels").replaceChildren(...flevels.map((l, i) => {
+    const tr = document.createElement("tr"), cell = (el) => { const td = document.createElement("td"); td.append(el); tr.append(td); };
+    cell(document.createTextNode(l.yard ? `${l.yard} (YARD)` : l.sound || `${l.engine}/${l.preset}`));
+    const x = Object.assign(document.createElement("input"), { type: "number", min: -18, max: 11.5, step: 0.5, value: l.level / 2 });
+    x.setAttribute("aria-label", "level in dB");
+    x.onchange = () => {
+      const h = Math.max(-36, Math.min(23, Math.round((Number(x.value) || 0) * 2)));
+      if (!h) { flevels.splice(i, 1); showLevels(); say("0 dB: that sound back to its measured level (Send to the FM-1)."); return; }
+      l.level = h; x.value = h / 2;
+    };
+    cell(x);
+    const del = Object.assign(document.createElement("button"), { type: "button", textContent: "Remove" });
+    del.onclick = () => { flevels.splice(i, 1); showLevels(); say("Removed: Send to the FM-1 to have that sound at its measured level."); };
+    cell(del);
+    return tr;
+  }));
+}
+$("flAdd").onclick = () => {
+  const v = $("flPick").value;
+  if (!v) return;
+  const l = v.startsWith("y:") ? { yard: v.slice(2), level: -2 } : (([e, p]) => ({ engine: e, preset: p, sound: (clpNames.sounds.find((x) => x.engine === e && x.preset === p) || {}).name, level: -2 }))(v.slice(2).split("/").map(Number));
+  if (flevels.some((x) => (x.yard && x.yard === l.yard) || (!x.yard && !l.yard && x.engine === l.engine && x.preset === l.preset)
+                        || (!x.yard && !l.yard && x.sound === l.sound))) { say("That sound has a level already: change it in the list.", true); return; }
+  flevels.push(l);
+  showLevels();
+  say("Added at -1 dB: set it, then Send to the FM-1.");
+};
 function showClipper() {
   fillRooms();
   showHouse();
+  showLevels();
   $("clipMeta").textContent = csounds.length ? `${csounds.length} of ${CN}: in the family of the sound each starts from.`
     : "None yet: on the FM-1, EDIT, ENV or FX held and SAVE keeps the Clipper sound playing (its macros, envelope, sends, reverb); or Add one here.";
   $("cAdd").disabled = !clpNames || csounds.length >= CN;
@@ -736,7 +780,7 @@ $("yRead").onclick = async () => {
 };
 $("ySend").onclick = async () => {
   try {
-    const raw = ysbFromJson({ sounds: ysounds, clipper: csounds, scales, house }, clpNames);
+    const raw = ysbFromJson({ sounds: ysounds, clipper: csounds, scales, house, levels: flevels }, clpNames);
     say("Sending your sounds…");
     await dev.write(fileIndex("yard.ysb"), raw, (n, t) => say(`Sending… ${Math.round((100 * n) / t)}%`));
     await readSounds();
@@ -746,7 +790,8 @@ $("ySend").onclick = async () => {
 $("yGet").onclick = () => {
   try {
     const name = `yard-sounds-${stamp()}.json`;
-    download(JSON.stringify({ format: "mvane-yard-sounds", version: house ? 4 : 3, sounds: ysounds, clipper: csounds, scales, ...(house ? { house } : {}) }, null, 2) + "\n", name, "application/json");
+    download(JSON.stringify({ format: "mvane-yard-sounds", version: flevels.length ? 5 : house ? 4 : 3, sounds: ysounds, clipper: csounds,
+      scales, ...(house ? { house } : {}), ...(flevels.length ? { levels: flevels } : {}) }, null, 2) + "\n", name, "application/json");
     say(`${ysounds.length} YARD and ${csounds.length} Clipper sounds saved as ${name}.`);
   }
   catch (e) { say(`Couldn't make the file: ${e.message}`, true); }
@@ -763,7 +808,7 @@ $("yPut").onchange = async (e) => {
       raw = b.bytes, kind = b.name;
     }
     const j = /\.ysb$/i.test(kind) ? ysbToJson(raw, clpNames) : ysbToJson(ysbFromJson(JSON.parse(new TextDecoder().decode(raw)), clpNames), clpNames);
-    ysounds = j.sounds, csounds = j.clipper, scales = j.scales || [], house = j.house || null;
+    ysounds = j.sounds, csounds = j.clipper, scales = j.scales || [], house = j.house || null, flevels = j.levels || [];
     showSounds();
     say(`${f.name}: ${ysounds.length} YARD and ${csounds.length} Clipper sounds. Send to the FM-1 to keep them there.`);
   } catch (err) { say(`Couldn't read ${f.name}: ${err.message}`, true); }

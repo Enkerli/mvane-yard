@@ -25,9 +25,31 @@ expect clp_level 0
 sound GLASS_PAD
 wait 300
 expect clp_level 0
-# turned down and kept: GLASS PAD+ at -3 dB, after a restart too
+# turned down and kept (0.17.1: only LEVEL changed, so for the factory sound itself, no copy), after a restart too
 press EDIT
 turn K3 -6
+press SAVE
+release SAVE
+release EDIT
+wait 50
+expect cuser 0
+expect fac_level -6
+expect clp_level -6
+sound CHAPEL
+wait 300
+expect clp_level 0
+sound GLASS_PAD
+wait 300
+expect clp_level -6
+tap SAVE
+wait 50
+reboot
+wait 800
+expect clp_level -6
+# LEVEL with another change (BRITE, on the SOUND page): a sound of yours, GLASS PAD+, its LEVEL in it
+turn K1 4
+wait 30
+press EDIT
 press SAVE
 release SAVE
 release EDIT
@@ -36,26 +58,17 @@ expect cuser 1
 expect clp_level -6
 sound CHAPEL
 wait 300
-expect clp_level 0
 sound GLASS_PAD+
 wait 300
 expect clp_level -6
-tap SAVE
-wait 50
-reboot
-wait 800
-expect cuser 1
-expect clp_level -6
-# 0 dB again: the change leaves the sound (its factory level, as measured)
+# 0 dB again on the factory sound and SAVE: as measured
+sound GLASS_PAD
+wait 300
 press EDIT
 turn K3 6
 press SAVE
 release SAVE
 release EDIT
 wait 50
-expect clp_level 0
-sound SAW
-wait 300
-sound GLASS_PAD+
-wait 300
+expect fac_level 0
 expect clp_level 0

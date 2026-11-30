@@ -72,7 +72,8 @@ measured several ways (`make loud-report`). Next, by ear first:
 - **Rebalanced on Alex's playing. Done (0.17.1):** `make clp-rebalance` (tools/rebalance.py). Alex's ear, tuning
   the ARP at MASTER 100% (2026-11-30): CZ STRING down 6 to 8.5 dB, organs and leads up to LEVEL's top. Measured on
   his playing: CZ STRING loses 0.2 dB without pressure, the organs 3.5 (their pressure routed to their level); the
-  rebalance moves them 3.5 dB apart his way, the rest is for his own levels of factory sounds. Left: block chords
+  rebalance moves them 3.5 dB apart his way, the rest is for his own levels of factory sounds (done, 0.17.1: SAVE on
+  a factory sound with only LEVEL changed keeps it for that sound, the bank's version 5, the FM-1, the page, native). Left: block chords
   distort at MASTER 100% in headphones while ARP steps are 15 to 20 dB quieter; a static trim cannot change a chord
   against its own single notes: the headphones' headroom (PHONES MAX, a USB recording to see if the distortion is
   analog), LOUD (it lifts quiet playing by its makeup, uncompressed below its threshold), or a voice-count gain.

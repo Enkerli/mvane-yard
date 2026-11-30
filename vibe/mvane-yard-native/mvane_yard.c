@@ -107,9 +107,12 @@ static uint16_t scale_mask(void) { return (uint16_t)((set.pcs & 0xFFFu) | 1u); }
 #define YB_V4 (YB_V3 + 16u)              /* (0.17) the house effects after the scales: "MVHB", on, the reverb's model,
                                           * DRIVE CHORUS DELAY REVERB SPACE (255: as each sound has it), five zeros */
 #define YB_HOUSE YB_V3
+#define YB_V5 (YB_V4 + 8u + 3u * 112u)   /* (0.17.1) the user's levels of factory sounds after the house: "MVLB", 112,
+                                          * 112 of engine (255: YARD's), preset, level (int8 half dB; 0: none) */
+#define YB_LEVELS YB_V4
 #define YB_SOUND(i) (8u + 32u * (i))
 #define YB_SCALE(i) (YB_V2 + 8u + 16u * (i))
-static uint8_t bank[YB_V4];
+static uint8_t bank[YB_V5];
 static uint32_t us_pcs(uint32_t i);
 static void bank_name(const uint8_t *b, char *out);
 static const char *scale_name(void)      /* the list's name, else a known one, else 0 */
@@ -362,9 +365,9 @@ static uint32_t rd32(const uint8_t *b) { return b[0] | (uint32_t)b[1] << 8 | (ui
 static void house_send(void);
 static void bank_load(void)
 {
-    int n = vibe_store_read("yard.ysb", bank, (int)YB_V4);
+    int n = vibe_store_read("yard.ysb", bank, (int)YB_V5);
     uint32_t v = n >= (int)YB_V1 ? bank[4] : 0u;
-    if (n < (int)YB_V1 || rd32(bank) != 0x4259564Du || v < 1u || v > 4u)
+    if (n < (int)YB_V1 || rd32(bank) != 0x4259564Du || v < 1u || v > 5u)
         memset(bank, 0, sizeof bank), v = 0;
     if (v < 2u || n < (int)YB_V2) {      /* (0.10's, or none: no Clipper part yet) */
         memset(bank + YB_V1, 0, YB_V3 - YB_V1);
@@ -379,6 +382,10 @@ static void bank_load(void)
         le32(bank + YB_HOUSE, 0x4248564Du);
         memset(bank + YB_HOUSE + 5u, 0xFF, 6u);   /* (the reverb's model -1, the five values as each sound has them) */
     }
+    if (v < 5u || n < (int)YB_V5 || rd32(bank + YB_LEVELS) != 0x424C564Du) {   /* (0.17's: no levels of factory sounds) */
+        memset(bank + YB_LEVELS, 0, YB_V5 - YB_LEVELS);
+        le32(bank + YB_LEVELS, 0x424C564Du), bank[YB_LEVELS + 4u] = 112u;
+    }
     le32(bank, 0x4259564Du), bank[4] = 3, bank[5] = YB_N;
     house_send();
 }
@@ -390,10 +397,28 @@ static int house_any(void)               /* the house effects on or set: the ban
             return 1;
     return bank[YB_HOUSE + 4u] != 0;
 }
-static int bank_save(void)
+static int32_t fac_level(uint32_t engine, uint32_t preset)   /* (0.17.1, as the FM-1's) the user's level, half dB */
 {
-    bank[4] = house_any() ? 4u : 3u;
-    return vibe_store_write("yard.ysb", bank, (int)(bank[4] == 4u ? YB_V4 : YB_V3));
+    uint32_t i;
+    for (i = 0; i < 112u; i++) {
+        const uint8_t *e = bank + YB_LEVELS + 8u + 3u * i;
+        if (e[2] && e[0] == engine && e[1] == preset)
+            return (int8_t)e[2];
+    }
+    return 0;
+}
+static int levels_any(void)
+{
+    uint32_t i;
+    for (i = 0; i < 112u; i++)
+        if (bank[YB_LEVELS + 8u + 3u * i + 2u])
+            return 1;
+    return 0;
+}
+static int bank_save(void)               /* (the version as the tools write it: 5 with levels, 4 with house effects) */
+{
+    bank[4] = levels_any() ? 5u : house_any() ? 4u : 3u;
+    return vibe_store_write("yard.ysb", bank, (int)(bank[4] == 5u ? YB_V5 : bank[4] == 4u ? YB_V4 : YB_V3));
 }
 /* (0.17, as the FM-1's) the house effects, handed to the audio: clp_house there, before the next sound loads */
 static uint8_t ho_on, ho_v[5];
@@ -537,14 +562,27 @@ static void sound_pick(uint32_t n)       /* one of the list's, its values sent a
                 cu_id[k] = b[20u + 3u * k], cu_v[k] = (int16_t)(b[21u + 3u * k] | b[22u + 3u * k] << 8);
             VIBE_RELEASE();
             send(Q_CUSER, 0, 0);
-        } else
-            send(Q_ENGINE, (set.sound - CLP0) & 0x7Fu, (set.sound - CLP0) >> 7);
+        } else {
+            uint32_t key = clp_sound_key(set.sound - CLP0);
+            int32_t hd = fac_level(key >> 8, key & 0xFFu);
+            if (hd) {                    /* (0.17.1) a factory sound at the user's level: as one of theirs, one change */
+                cu_idx = set.sound - CLP0, cu_n = 1, cu_rt = -1;
+                cu_id[0] = (uint8_t)CLP_ID_LEVEL, cu_v[0] = (int16_t)hd;
+                VIBE_RELEASE();
+                send(Q_CUSER, 0, 0);
+            } else
+                send(Q_ENGINE, (set.sound - CLP0) & 0x7Fu, (set.sound - CLP0) >> 7);
+        }
         mono = (uint8_t)clp_sound_mono(clp_now());
     } else {
         if (set.started)
             all_off();
         send(Q_ENGINE, 0x7Fu, 0x7Fu);    /* (YARD) */
         sound_of(set.sound, p, &mono, nm);
+        if (set.sound < SYNTH_NSOUNDS && fac_level(255u, set.sound)) {   /* (0.17.1) YARD's at the user's level */
+            int32_t l = (p[SP_LEVEL] ? (int32_t)p[SP_LEVEL] : 64) + fac_level(255u, set.sound);
+            p[SP_LEVEL] = (uint8_t)(l < (int32_t)SYNTH_LEVEL_LO ? SYNTH_LEVEL_LO : l > (int32_t)SYNTH_LEVEL_HI ? SYNTH_LEVEL_HI : l);
+        }
         for (i = 0; i < SP_N; i++)
             param_set(i, p[i]);
     }

@@ -62,6 +62,13 @@ if "PR_MODE = PR_SP0 + SP_N_SET" not in NAT:
 if '#include "loud.h"' not in APP or '#include "../../app/loud.h"' not in NAT:
     bad.append("LOUD: app/loud.h not in both")
 
+# (0.17.1) YARD's factory sounds in order, as the bank's levels of factory sounds key them (tools/ysb.py, web/ysb.js)
+_y = re.findall(r'\{"([A-Z]+)", [01], \{', open(os.path.join(ROOT, "app", "synth.c")).read())
+for _f, _pat in (("tools/ysb.py", r"YARD_NAMES = \[(.*?)\]"), ("web/ysb.js", r"YARD_NAMES = \[(.*?)\]")):
+    _m = re.search(_pat, open(os.path.join(ROOT, _f)).read(), re.S)
+    if not _m or re.findall(r'"([A-Z]+)"', _m.group(1)) != _y:
+        bad.append(f"{_f}: YARD_NAMES not synth.c's {_y}")
+
 if bad:
     print("sync_check: the FM-1 and the native port disagree:")
     for b in bad:
