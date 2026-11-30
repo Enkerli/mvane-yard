@@ -32,13 +32,13 @@ wait 40
 expect peak_db_max -36
 midi 80 3C 00
 wait 1500
-# (0.16) LEVEL (CC 29; 64 is 0 dB, half a dB a step): PAD at 56 (-4 dB) as made; at 76 (+6 dB), held 1 s, its
-# chord 10 dB louder than at 56
-expect level 56
+# (0.16) LEVEL (CC 29; 64 is 0 dB, half a dB a step): PAD at 62 (-1 dB) as made (0.17.1: 56, -4 dB, before the
+# chord sounds' 3 dB "halfway"); at 76 (+6 dB), held 1 s, its chord 7 dB louder than at 62
+expect level 62
 peakreset
 midi 90 3C 7F
 wait 1000
-expect peak_db_max -29
+expect peak_db_max -26
 midi 80 3C 00
 wait 2500
 midi B0 1D 4C

@@ -72,7 +72,9 @@ int main(void)
                    clipped ? "  CLIPPED" : "");
             if (!step)
                 base = clp_sound_mono(s) ? l : h;
-            bad += clipped != 0 || pk > -1.0 || (step && h > -60 && (clp_sound_mono(s) ? l : h) - base < 1.5 * step);   /* (a pluck: its peaks are what is compressed; only no clipping) */
+            /* (a pluck: its peaks are what is compressed; only no clipping. 0.17.1: the chord sounds 3 dB nearer the
+             * ceiling, calibrated so ("halfway"), LOUD has less to take off their peaks: at least 1 dB a step, was 1.5) */
+            bad += clipped != 0 || pk > -1.0 || (step && h > -60 && (clp_sound_mono(s) ? l : h) - base < 1.0 * step);
         }
     }
     printf(bad ? "loud_test: FAILED\n" : "loud_test: the average up by about the makeup, nothing clipped\n");

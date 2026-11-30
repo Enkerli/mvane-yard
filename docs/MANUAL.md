@@ -245,8 +245,9 @@ if the headphones distort at the top of MASTER, lower PHONES MAX (GLO on the SOU
 
 **LOUD** (GLO on the SOUND page, K3): a gentle compressor on the output, for headphones straight from the FM-1 (its
 analog output is clean and flat into a line input, but weaker into headphones: measured against USB, 2026-11-24).
-+3 DB brings a held chord up about 3 dB, +6 DB about 5, the peaks staying under full scale; quiet tails and reverbs
-come up most. It is on the render, so a USB recording has it too; OFF by default, kept with SAVE. Natively, the DAW
++3 DB brings a held chord up about 1 to 3 dB, +6 DB about 2 to 4 (0.17.1: the chord sounds now come 3 dB louder
+from the calibration, nearer the ceiling, so LOUD has less to give them), the peaks staying under full scale; quiet
+tails, reverbs and single notes come up most. It is on the render, so a USB recording has it too; OFF by default, kept with SAVE. Natively, the DAW
 parameter Loud.
 
 | Family | What | For |
@@ -298,9 +299,11 @@ LEVEL (dB) sets it on many sounds at once (favourites only, if ticked); 0 brings
 
 **Loudness, measured** (`make loud-report`, `build/desktop/loud_report.md`): every sound played several ways beside
 the phrase its trim was made from: single notes, short notes (the attack), velocity 64 and 127, breath. As of 0.17.1:
-on the calibration phrase all sounds sit within 0.7 dB; played a note at a time, the chord sounds come out a median
-6 dB under the mono ones (the chords' four notes and bass were what they were matched on), and within a family the
-spread is 2 to 5 dB. Nothing is trimmed from it yet (see the roadmap).
+the chord sounds (polyphonic) are calibrated **halfway** (Alex's choice, 0.17.1): on their chords 3 dB over a mono
+sound on its line, so a single note of theirs is a median 3.4 dB under a mono sound's (6.2 before) and a chord about
+3 dB over; within a family single notes spread 2 to 5 dB. A static offset (no gain riding the number of voices);
+velocity (a median 6 dB from 64 to 127) and breath answer as before. Your own YARD sounds keep the LEVEL they were
+saved with (a chord sound of yours from before 0.17.1 plays 3 dB under its factory sound now: LEVEL up 6 steps).
 
 ### Your own sounds
 

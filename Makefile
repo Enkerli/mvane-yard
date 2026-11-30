@@ -119,6 +119,7 @@ clp-trim:   # each Clipper sound's trim: a chord of six under the master limiter
 	$(B)/clp_trim app/clipper/gen/clp_trim.h
 	$(CC) -O2 -std=gnu99 -w -DPLAT_HOST -Iapp/clipper -Iapp/clipper/src -Iapp/clipper/gen -Iapp/clipper/hal tools/clp_trim.c -o $(B)/clp_trim -lm
 	$(B)/clp_trim $(B)/clp_trim_again.h check
+	$(B)/clp_trim fix app/clipper/gen/clp_trim.h   # (0.17.1) as loaded: a sound limited past 6 dB comes down
 
 clp-names:   # Clipper's names for the computer's side of the user's Clipper sounds (web/clp_names.json)
 	@mkdir -p $(B)

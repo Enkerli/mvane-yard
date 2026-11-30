@@ -63,12 +63,12 @@ together); favourites (SAVE held; FAVOURITES first on PRESETS); the same effects
 **Alex's notes of 2026-11-30 (0.17.1)**: two issues, apart. Done: the ARP on a recording (SOURCE LIVE, TAKE, BOTH,
 `app/tests/arp_take.txt`); a Clipper sound's own LEVEL (EDIT's third page, CC 29, saved with it); the loudness
 measured several ways (`make loud-report`). Next, by ear first:
-- **What "as loud" means between a chord sound and a mono one.** Measured: a chord sound plays a single note a median
-  6.2 dB under a mono sound, both matched on what each plays most (chords of four and a bass; a line). Three ways:
-  keep it (chords as loud as lines, a pad auditioned note by note quieter); match single notes (chords then about 6
-  dB over a lead); or halfway, chord sounds calibrated 3 dB over where they are (a static N^-a with a about 0.25,
-  no gain riding the voices). Alex to choose, listening; then `make clp-trim` and YARD's levels from it, the report
-  again. No master compression or automatic gain: expression stays.
+- **What "as loud" means between a chord sound and a mono one. Done (0.17.1): halfway.** Chord sounds calibrated 3 dB
+  over (`tools/clp_trim.c` POLY_UP_DB; YARD's factory LEVELs +3, CLAV +2.5 at LEVEL's top): single notes now a median
+  3.4 dB under a mono sound's (6.2 before), chords about 3 dB over. `make clp-trim` gained a `fix` step: each sound
+  measured as the FM-1 loads it (the worst of three runs) and brought down if the hardest playing is limited past 6
+  dB (nine were: step sequences, bells, TANPURA, which already was before); a second pass finds none. LOUD gives
+  chord sounds less now (1 to 4 dB, nearer the ceiling). By ear next, on the FM-1.
 - **Breath as a calibration case** in the trims, not only in the report (CC 2 at 80 plays about 4 dB under no breath
   mode, as it should; the question is whether some sounds answer breath much less than others).
 - **The ARP's cumulative LATCH** on a recording (the notes of a whole phrase as the pool), and keeping pre-ARP and

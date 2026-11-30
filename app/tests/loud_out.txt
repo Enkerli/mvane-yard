@@ -1,5 +1,7 @@
 # LOUD (0.16, Alex: headphones from the FM-1 too quiet): GLO on the SOUND page, K3: OFF, +3 DB, +6 DB, the output's
-# compressor; a held chord louder (its peaks about 2 dB up at +6 DB, its average about 5), under full scale. app/build/host/mvane-yard_host app/tests/loud_out.txt app/build/host
+# compressor; a held chord louder (its peaks about 2 dB up at +6 DB, its average about 5), under full scale.
+# (0.17.1: SAW, a chord sound, 3 dB louder from the calibration, "halfway": its peaks at OFF about -6 dBFS, was -9;
+# +6 DB lifts them less, nearer the ceiling) app/build/host/mvane-yard_host app/tests/loud_out.txt app/build/host
 wait 600
 master 4096
 expect loud 0
@@ -7,7 +9,7 @@ key w0 down 100,40
 wait 1500
 peakreset
 wait 1000
-expect peak_db_max -8
+expect peak_db_max -5
 key w0 up
 wait 1500
 tap HOME
@@ -21,7 +23,7 @@ key w0 down 100,40
 wait 1500
 peakreset
 wait 1000
-expect peak_db_min -8
+expect peak_db_min -6.5
 expect peak_db_max -1
 key w0 up
 wait 1500
