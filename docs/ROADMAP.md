@@ -638,6 +638,25 @@ Then, from Alex's list:
   out then carries the JI offsets as per-note bend), and a filter per voice whose cutoff and resonance follow a
   chord-wide morph curve.
 
+### M10: a wind controller straight into the FM-1 (Alex, 2026-11-28)
+The FM-1 hosts the Diosynth over USB (GLO, SELECT: HOST), so what the suite's Breath Router does on a computer can
+happen here. `core/wind.c` is the router's core in portable C (from music-suite `examples/breath-router/src/router.ts`,
+the same stages and tests: `make check` runs `wind_test`): dropout filter, deadzone and curve, dequantize, one or two
+smoothing stages, lip gate, dropped duplicate CCs (the Dio's CC11), a 14-bit source (CC2 + CC34), key delay for
+fingering flubs, and bend from bite or lip (rest point, deadzone, travel each way, curve, semitones up and down, as
+14-bit bend for the synth's range). Measured on the Dio: it holds a breath value 70-80 ms, then sends 2-3 steps
+within a few ms, which is what still sounds steppy; two stages turn a burst into an S-curve for a few ms.
+
+Not wired in yet. Choices for Alex before it is:
+- **Where**: between `plat_midi_in` and `bus()` in `app.c`, for one source channel (the Dio's 5), so YARD, Clipper
+  and MIDI out all get the shaped breath and bend. YARD's own two 9 ms stages stay.
+- **What a take records**: the raw controller (a take replays through today's settings) or the shaped stream (it
+  replays as heard). Raw keeps takes small; the router's breath at 333 frames a second is about ten times more words.
+- **Panel**: a WIND page (on/off, curve, smoothing, key delay; bend rest point, deadzone, range up and down), and
+  a calibration gesture (relax two seconds, then the whole range) as on the router's Learn bite. Settings need a new
+  record (`settings_t` has one spare byte).
+- **The native port**: `vibe/mvane-yard-native` can take the same file.
+
 ## Optimization
 
 A source-level audit of 0.9-beta, its candidates ranked and checked: [OPTIMIZATION.md](OPTIMIZATION.md). Done
