@@ -47,22 +47,25 @@ const char *const SYNTH_ONSET_NAMES[SYNTH_ONSETS] = {"OFF", "TONGUE", "CLICK", "
  * RES DETUNE SUB PLUCK (GLIDE, the PLAY page's, stays as it is); mono: one voice, legato, whatever PLAY says */
 /* (0.16) each one's LEVEL measured (make loud: the same ordinary phrase's loudest moment to -18 dB (-26 before the outputs went up 8 dB), as Clipper's
  * trims): they were 16 dB apart, CLAV the quietest, SAW the loudest */
+/* (0.16) each sound's LEVEL measured to one loudness on the ordinary phrase (tools/yard_loud.c: chords; a mono sound,
+ * a line); (0.17.1, Alex: "halfway") the chord sounds 3 dB over it (6 half steps; CLAV 2.5 dB, at LEVEL's top), as
+ * Clipper's (tools/clp_trim.c POLY_UP_DB): a single note about 3 dB under a mono sound's, a chord about 3 dB over */
 const synth_sound_t SYNTH_SOUNDS[] = {
-    {"SAW", 0, {56, 60, 30, 24, 64, 0, 0, 0, 0, [SP_LEVEL] = 52}},          /* (0.9's saw, as it was; 0.16: 6 dB down) */
-    {"PAD", 0, {48, 96, 30, 86, 64, 20, 72, 0, 0, [SP_LEVEL] = 56}},
-    {"ENSEMBLE", 0, {62, 82, 30, 62, 64, 8, 110, 0, 0, [SP_LEVEL] = 55}},
-    {"KEYS", 0, {70, 52, 30, 4, 74, 16, 22, 0, 72, [SP_LEVEL] = 58}},
-    {"PLUCK", 0, {44, 42, 30, 0, 44, 46, 0, 0, 112, [SP_LEVEL] = 68}},
-    {"BRASS", 0, {40, 42, 30, 30, 60, 22, 52, 24, 38, [SP_LEVEL] = 59}},
+    {"SAW", 0, {56, 60, 30, 24, 64, 0, 0, 0, 0, [SP_LEVEL] = 58}},          /* (0.9's saw, as it was; 0.16: 6 dB down) */
+    {"PAD", 0, {48, 96, 30, 86, 64, 20, 72, 0, 0, [SP_LEVEL] = 62}},
+    {"ENSEMBLE", 0, {62, 82, 30, 62, 64, 8, 110, 0, 0, [SP_LEVEL] = 61}},
+    {"KEYS", 0, {70, 52, 30, 4, 74, 16, 22, 0, 72, [SP_LEVEL] = 64}},
+    {"PLUCK", 0, {44, 42, 30, 0, 44, 46, 0, 0, 112, [SP_LEVEL] = 74}},
+    {"BRASS", 0, {40, 42, 30, 30, 60, 22, 52, 24, 38, [SP_LEVEL] = 65}},
     {"LEAD", 1, {76, 30, 30, 6, 64, 52, 40, 0, 20, [SP_LEVEL] = 71}},
     {"BASS", 1, {34, 26, 30, 0, 40, 40, 0, 92, 60, [SP_LEVEL] = 77}},
     /* WIND (0.11): a triangle and its breath's noise (with POLY+BR or MONO+BR: the breath the level) */
     {"WIND", 1, {52, 32, 30, 22, 64, 16, 26, 0, 0, 127, 0, 40, 0, [SP_LEVEL] = 66}},
     /* (0.11) the oscillators' choices: TONE REL GLIDE ATTACK DECAY RES DETUNE SUB PLUCK WAVE PW NOISE FILTER */
-    {"HOLLOW", 0, {60, 80, 30, 40, 64, 10, 30, 0, 0, 64, 40, 0, 0, [SP_LEVEL] = 53}},     /* a pulse pad: pressure narrows it */
+    {"HOLLOW", 0, {60, 80, 30, 40, 64, 10, 30, 0, 0, 64, 40, 0, 0, [SP_LEVEL] = 59}},     /* a pulse pad: pressure narrows it */
     {"FLUTE", 1, {64, 30, 30, 30, 64, 5, 0, 0, 0, 127, 0, 55, 0, [SP_LEVEL] = 67}},       /* a triangle, breath noise */
     {"REED", 1, {58, 28, 30, 12, 64, 35, 10, 0, 0, 64, 110, 20, 64, [SP_LEVEL] = 64}},    /* a narrow pulse through the bandpass */
-    {"CLAV", 0, {80, 20, 30, 0, 30, 40, 0, 0, 100, 64, 100, 0, 127, [SP_LEVEL] = 83}},    /* a narrow pulse, highpassed, plucked */
+    {"CLAV", 0, {80, 20, 30, 0, 30, 40, 0, 0, 100, 64, 100, 0, 127, [SP_LEVEL] = 88}},    /* a narrow pulse, highpassed, plucked */
 };
 const unsigned SYNTH_NSOUNDS = sizeof SYNTH_SOUNDS / sizeof SYNTH_SOUNDS[0];
 
