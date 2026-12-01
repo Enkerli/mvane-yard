@@ -1,0 +1,81 @@
+# POLY COMP (0.17.2, Alex: the ARP's single notes 12 to 14 dB under his block chords, the headphones distorting on
+# chords): GLO on the SOUND page, K4: OFF, HALF, FULL; a chord eased down by its number of notes (N^-a), a single
+# note as it was. app/build/host/mvane-yard_host app/tests/vcomp.txt app/build/host
+wait 600
+master 4096
+expect vcomp 0
+# OFF: a chord (six voices: five and the bass) and a single note: 13.5 dB apart at their peaks
+key w4 down 100
+wait 1200
+peakreset
+wait 800
+expect peak_db_min -11
+expect peak_db_max -8
+key w4 up
+wait 1500
+spin ALGO -1
+key w4 down 100
+wait 1200
+peakreset
+wait 800
+expect peak_db_min -24
+expect peak_db_max -21
+key w4 up
+wait 1500
+spin ALGO 1
+# FULL: the chord about 8 dB down (six voices: 6^-0.5), the single note as it was: 5 dB apart
+tap HOME
+tap GLO
+turn K4 2
+wait 30
+shot vcomp.png
+tap GLO
+tap HOME
+expect vcomp 2
+key w4 down 100
+wait 1200
+peakreset
+wait 800
+expect peak_db_min -20
+expect peak_db_max -16
+# let go: the tails keep the chord's gain (never over it)
+key w4 up
+peakreset
+wait 600
+expect peak_db_max -16
+wait 900
+spin ALGO -1
+key w4 down 100
+wait 1200
+peakreset
+wait 800
+expect peak_db_min -24
+expect peak_db_max -21
+key w4 up
+wait 1500
+# a Clipper sound: SOUL ORGAN, a chord (six voices, one a note) at FULL, then OFF: about 8 dB apart
+spin ALGO 1
+sound SOUL_ORGAN
+wait 300
+key w4 down 100
+wait 1200
+peakreset
+wait 800
+expect peak_db_min -19
+expect peak_db_max -15
+key w4 up
+wait 1500
+tap HOME
+tap GLO
+turn K4 -2
+tap GLO
+tap HOME
+expect vcomp 0
+key w4 down 100
+wait 1200
+peakreset
+wait 800
+expect peak_db_min -9
+expect peak_db_max -6
+key w4 up
+wait 1500

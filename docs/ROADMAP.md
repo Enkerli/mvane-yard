@@ -77,6 +77,11 @@ measured several ways (`make loud-report`). Next, by ear first:
   distort at MASTER 100% in headphones while ARP steps are 15 to 20 dB quieter; a static trim cannot change a chord
   against its own single notes: the headphones' headroom (PHONES MAX, a USB recording to see if the distortion is
   analog), LOUD (it lifts quiet playing by its makeup, uncompressed below its threshold), or a voice-count gain.
+- **POLY COMP. Done (0.17.2):** Alex (2026-12-01): chords distort on the FM-1's headphones at MASTER over 50% while
+  the ARP needs 100%; over USB and through a MiniFuse 2's headphone jack, far more headroom, and the sounds' differences
+  much less plain: the FM-1's headphone stage is the limit. LOUD +6 DB helped the ARP too little and distorted chords.
+  POLY COMP (app/vcomp.h, both places): N^-a on the voices held, HALF and FULL; SAW's six-voice chord 8.6 dB down at
+  FULL, a single note as it was (13.5 dB apart, then 4.9). By ear next: FULL at MASTER 100% on the headphones.
 - **Breath as a calibration case** in the trims, not only in the report (CC 2 at 80 plays about 4 dB under no breath
   mode, as it should; the question is whether some sounds answer breath much less than others).
 - **The ARP's cumulative LATCH** on a recording (the notes of a whole phrase as the pool), and keeping pre-ARP and

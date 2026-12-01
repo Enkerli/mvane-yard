@@ -40,6 +40,7 @@ void clp_house(int on, const uint8_t v[5], int32_t rtype);
 #define CLP_LEVEL_LO (-36)
 #define CLP_LEVEL_HI 23
 int32_t clp_level(void);
+uint32_t clp_voices_active(void);             /* (0.17.2) voices sounding, held or releasing (clp_voices: held) */
 void clp_select_with(uint32_t i, const uint8_t *id, const int16_t *v, uint32_t n, int32_t rtype);
 uint32_t clp_changes(uint8_t *id, int16_t *v, uint32_t max);
 int32_t clp_reverb_type(void);

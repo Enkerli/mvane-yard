@@ -70,6 +70,7 @@ void synth_mode(uint32_t mono, uint32_t breath);
 uint32_t synth_param(uint32_t which);   /* SP_*: the value the sound has now (a take may move it) */
 void synth_set(uint32_t which, uint32_t v);
 uint32_t synth_voices(void);
+uint32_t synth_voices_active(void);      /* (0.17.2) held or releasing */
 /* the second core: plat_cpu2_run / plat_cpu2_wait (the upper half of the voices there, while it sounds); 0: one core */
 void synth_cores(int (*run)(void (*)(uint32_t), uint32_t), int (*wait)(void));
 uint32_t synth_split_blocks(void);     /* blocks the second core took part in (tests) */            /* voices with their gate open */

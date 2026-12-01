@@ -702,6 +702,13 @@ uint32_t clp_voices(void)                       /* voices with their gate open *
         n += trk[0].v[i].active && trk[0].v[i].gate;
     return n;
 }
+uint32_t clp_voices_active(void)                /* (0.17.2, POLY COMP) voices sounding: held or releasing */
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < NVOICE; i++)
+        n += trk[0].v[i].active != 0;
+    return n;
+}
 
 /* a parameter as 0..127 over its range (as a CC sets it, seq.c midi_cc), and back */
 static uint32_t clp_q(uint32_t pi, int32_t v)

@@ -39,7 +39,8 @@ typedef char app_block_fits_synth[APP_BLOCK <= SYNTH_BLOCK ? 1 : -1];   /* synth
 
 /* ---------------------------------------------------------------- settings --- */
 #include "settings.h"
-#include "loud.h"                        /* LOUD: the output's compressor (GLO on SOUND, K3) */
+#include "loud.h"
+#include "vcomp.h"                        /* LOUD: the output's compressor (GLO on SOUND, K3) */
 typedef struct {                         /* (MVA9, 0.11-beta's: up to PHONES MAX) */
     uint32_t magic;
     uint8_t mode, tonic, scale;
@@ -159,7 +160,8 @@ static void settings_load(void)
         bad = 1;
     for (i = 0; i < SP_N_SET; i++)
         bad |= set.p[i] > 127u;
-    bad |= set.onset > 127u || set.onset_lvl > 127u || set.level > 127u || set.loud >= LOUD_STEPS;
+    bad |= set.onset > 127u || set.onset_lvl > 127u || set.level > 127u || (set.loud & 3u) >= LOUD_STEPS
+           || (set.loud >> 2) >= VCOMP_STEPS;
     if (bad || set.mode > 1u || set.tonic > 11u || set.scale >= CHORD_NSCALES + 16u || set.octave < -2 || set.octave > 2
         || set.type >= CHORD_NTYPES || set.style >= CHORD_STYLES || set.bass > 1u || set.usb_full > 1u
         || set.voices < 3u || set.voices > CHORD_MAX || set.bank > 1u || set.play > 3u || set.quant > 2u
@@ -713,8 +715,11 @@ static void app_render_(int32_t *lr, uint32_t n, uint32_t master_q12)
     else
         synth_render(lr, n, master_q12);
     {
+        static vcomp_t vc;               /* (0.17.2) POLY COMP: the engine's held notes, then LOUD on what it gives */
         static loud_t loud;              /* (LOUD: after both engines, the same for either) */
-        loud_block(&loud, lr, n, set.loud, 44100.0f);
+        vcomp_block(&vc, lr, n, set.loud >> 2, eng_now ? clp_voices() : synth_voices(),
+                    eng_now ? clp_voices_active() : synth_voices_active(), 44100.0f);
+        loud_block(&loud, lr, n, set.loud & 3u, 44100.0f);
     }
 }
 
@@ -2375,9 +2380,11 @@ static void knob_info(uint32_t i, const char **label, char *val)
             }
         } else if (i == 2) {             /* LOUD: the output's compressor (app/loud.h) */
             *label = "LOUD";
-            text_cat(val, LOUD_NAMES[set.loud % LOUD_STEPS]);
-        } else
-            *label = "-";
+            text_cat(val, LOUD_NAMES[(set.loud & 3u) % LOUD_STEPS]);
+        } else {                         /* (0.17.2) POLY COMP: chords eased down by their number of notes */
+            *label = "POLY COMP";
+            text_cat(val, VCOMP_NAMES[(set.loud >> 2) % VCOMP_STEPS]);
+        }
     } else if (l == B_EDIT) {
         static const char *const N[4] = {"VOICING", "VOICES", "BASS", "BANK"};
         *label = N[i];
@@ -2502,7 +2509,10 @@ static void knob_turn(uint32_t i, int32_t e)
             set_dirty = 1;
             glide_engines();
         } else if (i == 2) {
-            set.loud = (uint8_t)clamp((int32_t)set.loud + d, 0, (int32_t)LOUD_STEPS - 1);
+            set.loud = (uint8_t)((set.loud & ~3u) | (uint32_t)clamp((int32_t)(set.loud & 3u) + d, 0, (int32_t)LOUD_STEPS - 1));
+            set_dirty = 1;
+        } else {
+            set.loud = (uint8_t)((set.loud & 3u) | (uint32_t)clamp((int32_t)(set.loud >> 2) + d, 0, (int32_t)VCOMP_STEPS - 1) << 2);
             set_dirty = 1;
         }
         knob_info(i, &label, val);
@@ -3808,7 +3818,9 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "engine_glide"))   /* the engines' own glide now */
         *got = (int)synth_param(SP_GLIDE);
     else if (!strcmp(what, "loud"))      /* LOUD: 0 OFF, 1 +3 DB, 2 +6 DB */
-        *got = set.loud;
+        *got = set.loud & 3u;
+    else if (!strcmp(what, "vcomp"))    /* (0.17.2) POLY COMP: 0 OFF, 1 HALF, 2 FULL */
+        *got = set.loud >> 2;
     else if (!strcmp(what, "phones"))    /* PHONES MAX, 2..20 (5% each) */
         *got = set.phones;
     else if (!strcmp(what, "gain"))      /* the render's gain at MASTER's top (4096 MASTER all the way) */

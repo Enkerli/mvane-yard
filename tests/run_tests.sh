@@ -27,6 +27,7 @@ app/build/host/mvane-yard_host app/tests/arp_take.txt app/build/host >> build/ho
 app/build/host/mvane-yard_host app/tests/house.txt app/build/host >> build/host.log
 app/build/host/mvane-yard_host app/tests/clp_level.txt app/build/host >> build/host.log
 app/build/host/mvane-yard_host app/tests/fac_level.txt app/build/host >> build/host.log
+app/build/host/mvane-yard_host app/tests/vcomp.txt app/build/host >> build/host.log
 app/build/host/mvane-yard_host app/tests/dub_ch.txt app/build/host >> build/host.log
 app/build/host/mvane-yard_host app/tests/breath.txt app/build/host >> build/host.log
 app/build/host/mvane-yard_host app/tests/onset.txt app/build/host >> build/host.log

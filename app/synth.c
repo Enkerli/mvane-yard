@@ -149,6 +149,14 @@ uint32_t synth_voices(void)
     return n;
 }
 
+uint32_t synth_voices_active(void)       /* (0.17.2, POLY COMP) voices sounding: held, or releasing still audible */
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < NVOICE; i++)
+        n += vc[i].gate || vc[i].level >= 1e-4f;
+    return n;
+}
+
 void synth_panic(void)
 {
     uint32_t i;

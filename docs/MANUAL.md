@@ -99,7 +99,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | Layer | K1 | K2 | K3 | K4 | SELECT |
 | --- | --- | --- | --- | --- | --- |
 | **GLO** on the PLAY page: SETTINGS | PLAY (POLY, MONO, POLY+BR, MONO+BR) | USB AUDIO (MASTER: at the volume; FULL: full level) | MPE OUT (ON, OFF) | BEND (12, 24, 48, 96) | the USB port: right, host to a MIDI device; left, a computer |
-| **GLO** on the SOUND page: MORE | PHONES MAX (100% to 10%) | SPREAD (MPE glide: OFF, 100% to 400%) | LOUD (OFF, +3 DB, +6 DB: the output's compressor) | | |
+| **GLO** on the SOUND page: MORE | PHONES MAX (100% to 10%) | SPREAD (MPE glide: OFF, 100% to 400%) | LOUD (OFF, +3 DB, +6 DB: the output's compressor) | POLY COMP (0.17.2: OFF, HALF, FULL) | |
 | **EDIT** on the PLAY page: CHORD | VOICING (CLOSE, OPEN, WIDE, PAIRS) | VOICES (3 to 6) | BASS (ON, OFF) | BANK (QUALITY, SCALE) | the chord type |
 | **EDIT** on the SOUND page, a YARD sound (three pages) | DETUNE / WAVE / ONSET | SUB / PW / ONSET LVL | RES / NOISE / LEVEL | PLUCK / FILTER / - | the next page; SAVE keeps the sound |
 | **EDIT** on the SOUND page, a Clipper sound (three pages) | its engine's values 1 / 5 / - | 2 / 6 / - | 3 / 7 / LEVEL (0.17.1) | 4 / 8 / - | the next page; SAVE keeps the sound |
@@ -242,6 +242,15 @@ ON and LATCH are not (it starts off).
 PRESETS steps through the sounds in families, by how each behaves; in each family YARD's come first, then your own, then Clipper's (the full list:
 [SOUNDS.md](SOUNDS.md)). With the same MIDI they all play at about the same loudness, 8 dB louder than 0.15 (0.16):
 if the headphones distort at the top of MASTER, lower PHONES MAX (GLO on the SOUND page).
+
+**POLY COMP** (0.17.2; GLO on the SOUND page, K4): chords eased down by how many notes are held, so single notes
+(an ARP's steps) and chords come out nearer each other at one MASTER: N notes at N^-0.25 (HALF: five notes -3.5 dB)
+or N^-0.5 (FULL: five notes -7 dB, about what five notes add over one). A single note, a mono sound: untouched. It
+follows the number of notes held, never the level: velocity, pressure, breath and the envelopes answer as before. Down
+at once when notes are added, back up only as the ones let go die away (a chord's tails never swell). On the FM-1's
+headphone output, which distorts on loud chords well before USB or a line input does (Alex, with a MiniFuse 2): FULL
+leaves chords clean at a MASTER where the ARP is loud enough. OFF by default, kept with SAVE (in LOUD's byte);
+natively, the DAW parameter Poly comp.
 
 **LOUD** (GLO on the SOUND page, K3): a gentle compressor on the output, for headphones straight from the FM-1 (its
 analog output is clean and flat into a line input, but weaker into headphones: measured against USB, 2026-11-24).
