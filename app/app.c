@@ -875,7 +875,7 @@ static const struct {
                    {"E 5 OF 16", "E(5,16)"},
                    {"E 7 OF 16", "E(7,16)"},
                    {"E 9 OF 16", "E(9,16)"},
-                   {"3+3+2", "A(3,3,2)"},
+                   {"SHIKO", "[0,4,6,10,12]:16"},   /* (was 3+3+2: the tresillo again, as the maintainer heard) */
                    {"AKSAK 2+2+3", "A(2,2,3)"},
                    {"AKSAK 2+2+2+3", "A(2,2,2,3)"},
                    {"3 OVER 4", "P(3,0)+P(4,0)"},

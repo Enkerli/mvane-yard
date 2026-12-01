@@ -243,7 +243,7 @@ rhythms are written in UPI, the notation of Serpe, the suite's rhythm explorer (
 | BOSSA | `[0,3,6,10,13]:16` | the bossa nova clave |
 | BEMBE | `E(7,12)` | the bembé bell, in twelve |
 | E 5 OF 16, E 7 OF 16, E 9 OF 16 | `E(5,16)` ... | Euclidean, over a bar of sixteenths |
-| 3+3+2 | `A(3,3,2)` | eight grouped 3+3+2 |
+| SHIKO | `[0,4,6,10,12]:16` | the shiko clave (Toussaint's six: son, rumba, bossa, shiko ...) |
 | AKSAK 2+2+3, AKSAK 2+2+2+3 | `A(2,2,3)`, `A(2,2,2,3)` | sevens and nines, as in Balkan and Turkish meters |
 | 3 OVER 4 | `P(3,0)+P(4,0)` | three against four, in twelve |
 | ACCENT 3 IN 8 | `{100}11111111` | every step, every third accented |
