@@ -28,11 +28,11 @@ tools (https://enkerli.github.io/mvane-yard/).
 | A GitHub release with the `.fwsc` (pre-releases too) | v0.9-beta, v0.10-beta; built and signed from source (zvenson/fm1-build: "Built from source on GitHub") |
 | Its own identity (`FM-1_` number, not the one it started from) | `FM-1_53` + the version's six digits (the form's check, 2026-11-22: free from 0.00 to 9.99); `FM-1_17`, fm1-base's template's, until 0.11-beta, is inside LOOM-8's range |
 | The update loader in the package | felucca-bsp's, in every fm1-base package |
-| Both flash chips (`0x856014`, the newer `0xB36014`) | fm1-base's `fm1_flash_ok.h` (Alex's unit is a newer one) |
+| Both flash chips (`0x856014`, the newer `0xB36014`) | fm1-base's `fm1_flash_ok.h` (the maintainer's unit is a newer one) |
 | `fmhub.json` in the root (what, kinds, image, sounds ...) | written: `chords`, `docs/media/card.png` (240 x 240), the page as its editor, the manual as its cheat sheet |
 | Sounds: what ships | `none – all synthesised`: Clipper's synthesized sets only; Felucca's recorded sets (never compiled here) taken out of the vendored copy |
-| Tested on a real FM-1: installed from V15 and from another firmware, and left again | Alex, 0.11-beta and 0.11.1 with M-Flasher 0.10.0: to and from M-VAVE's stock FM-1 016, the official V15 and Coral Flower 0.7.1, saving checked at every step; 0.12-beta (`FM-1_53001200`), 2026-11-22: V15 to it and back twice, then to Coral Flower, all clean |
-| The form: name, your name, an address (never shown), one line, how it was tested | **Alex** |
+| Tested on a real FM-1: installed from V15 and from another firmware, and left again | the maintainer, 0.11-beta and 0.11.1 with M-Flasher 0.10.0: to and from M-VAVE's stock FM-1 016, the official V15 and Coral Flower 0.7.1, saving checked at every step; 0.12-beta (`FM-1_53001200`), 2026-11-22: V15 to it and back twice, then to Coral Flower, all clean |
+| The form: name, your name, an address (never shown), one line, how it was tested | **the maintainer** |
 
 **Submitted 2026-11-22** with v0.12-beta. The hub's check passed everything (source, licence, `fmhub.json`, sounds,
 the release and its `.fwsc`, identity `FM-1_53001200`): "waiting for Sven", who reviews every firmware himself.
@@ -40,13 +40,13 @@ VIBE FM is not a gate: the SDK's issue #3 asks for the converter's log.
 
 ## Next, sorted (2026-11-23)
 
-Alex: low-hanging fruit first, then "basic Vane" (wavetables, attack transients), then waveguides and WindCore; and
-Alex's own ideas already here, which the first sort left out: the demo MIDI preloaded, the ARP's next steps, bassline
-generation, ProgGenie; then six more from Alex the same day (program changes, a random ARP by degree weights, a loose
+The maintainer: low-hanging fruit first, then "basic Vane" (wavetables, attack transients), then waveguides and WindCore; and
+The maintainer's own ideas already here, which the first sort left out: the demo MIDI preloaded, the ARP's next steps, bassline
+generation, ProgGenie; then six more from the maintainer the same day (program changes, a random ARP by degree weights, a loose
 chord quantize, lead sheets, the overdub's playflow, the plugin of its own). The assessment behind the Vane items:
 [VANE.md](VANE.md). `app/synth.c` is shared by the FM-1 and the native port, so YARD's additions land in both.
 
-**Alex's notes of 2026-11-25 (0.17)**: done: the overdub from the tap (the pass so far copied after the mark,
+**The maintainer's notes of 2026-11-25 (0.17)**: done: the overdub from the tap (the pass so far copied after the mark,
 `rec_mark_splice`); the ARP's VELO (the contrast kept, at least 32) and FEEL (accents, a little randomness); a sound's
 three layers, the same for every engine (EDIT the engine's own, ENV the envelope, FX the effects with SPACE and ROOM
 together); favourites (SAVE held; FAVOURITES first on PRESETS); the same effects on many sounds (the page,
@@ -56,11 +56,11 @@ together); favourites (SAVE held; FAVOURITES first on PRESETS); the same effects
 - **House effects. Done (0.17):** FX's second page, K3 HOUSE (this sound's CHORUS, REVERB, SPACE, ROOM under every
   Clipper sound as it loads, the factory ones too), the page's row, `yard.py sounds --house`; in the bank (version 4).
   The native port too: Clipper's SOUND page, F6 to its third page, SPACE and HOUSE; the same bank.
-- **Headroom**: with FX up, sounds get louder without distortion (Alex, on headphones): measure the effects' peaks
+- **Headroom**: with FX up, sounds get louder without distortion (on headphones): measure the effects' peaks
   against the limiter (`make loud` with the sends up) before raising anything; a LOUD step of +9 DB if it holds.
 - **Native**: VELO and FEEL as DAW parameters (the port plays the defaults, 40% and 30%); ENV and FX pages there too.
 
-**Alex's notes of 2026-11-30 (0.17.1)**: two issues, apart. Done: the ARP on a recording (SOURCE LIVE, TAKE, BOTH,
+**The maintainer's notes of 2026-11-30 (0.17.1)**: two issues, apart. Done: the ARP on a recording (SOURCE LIVE, TAKE, BOTH,
 `app/tests/arp_take.txt`); a Clipper sound's own LEVEL (EDIT's third page, CC 29, saved with it); the loudness
 measured several ways (`make loud-report`). Next, by ear first:
 - **What "as loud" means between a chord sound and a mono one. Done (0.17.1): halfway.** Chord sounds calibrated 3 dB
@@ -69,7 +69,7 @@ measured several ways (`make loud-report`). Next, by ear first:
   measured as the FM-1 loads it (the worst of three runs) and brought down if the hardest playing is limited past 6
   dB (nine were: step sequences, bells, TANPURA, which already was before); a second pass finds none. LOUD gives
   chord sounds less now (1 to 4 dB, nearer the ceiling). By ear next, on the FM-1.
-- **Rebalanced on Alex's playing. Done (0.17.1):** `make clp-rebalance` (tools/rebalance.py). Alex's ear, tuning
+- **Rebalanced on the maintainer's playing. Done (0.17.1):** `make clp-rebalance` (tools/rebalance.py). The maintainer's ear, tuning
   the ARP at MASTER 100% (2026-11-30): CZ STRING down 6 to 8.5 dB, organs and leads up to LEVEL's top. Measured on
   his playing: CZ STRING loses 0.2 dB without pressure, the organs 3.5 (their pressure routed to their level); the
   rebalance moves them 3.5 dB apart his way, the rest is for his own levels of factory sounds (done, 0.17.1: SAVE on
@@ -77,7 +77,7 @@ measured several ways (`make loud-report`). Next, by ear first:
   distort at MASTER 100% in headphones while ARP steps are 15 to 20 dB quieter; a static trim cannot change a chord
   against its own single notes: the headphones' headroom (PHONES MAX, a USB recording to see if the distortion is
   analog), LOUD (it lifts quiet playing by its makeup, uncompressed below its threshold), or a voice-count gain.
-- **POLY COMP. Done (0.17.2):** Alex (2026-12-01): chords distort on the FM-1's headphones at MASTER over 50% while
+- **POLY COMP. Done (0.17.2):** the maintainer (2026-12-01): chords distort on the FM-1's headphones at MASTER over 50% while
   the ARP needs 100%; over USB and through a MiniFuse 2's headphone jack, far more headroom, and the sounds' differences
   much less plain: the FM-1's headphone stage is the limit. LOUD +6 DB helped the ARP too little and distorted chords.
   POLY COMP (app/vcomp.h, both places): N^-a on the voices held, HALF and FULL; SAW's six-voice chord 8.6 dB down at
@@ -96,32 +96,32 @@ measured several ways (`make loud-report`). Next, by ear first:
    SCRATCH TICK, `gen_inharmonic.py`'s recipes) as a burst per note over its envelope, ONSET and ONSET LVL on YARD's
    third EDIT page (CC 27, 28), kept with the sound; no samples, both places (`app/tests/onset.txt`, `make onset-cal`;
    `dist/onset-demo.wav` to hear). Next, by ear: its tone (the band) and length as values, pitched ones.
-4b. **Loudness matched. Clipper's done (0.15.N):** Alex, by ear: "patches vary widely in overall loudness, some
+4b. **Loudness matched. Clipper's done (0.15.N):** the maintainer, by ear: "patches vary widely in overall loudness, some
    almost inaudible, with the same MIDI". Measured (`make loud`: the same phrase, its loudest 400 ms K-weighted):
    Clipper's sounds spread from -40.6 to -11.8 dB, plucks and keys quietest, because each trim only kept the
    hardest playing (velocity 127, full pressure, chords of six) under the limiter. `make clp-trim` now trims by
-   loudness: ordinary playing (velocity 100, pressure 64: Alex's recordings, median velocity 87, pressure 31, at most
+   loudness: ordinary playing (velocity 100, pressure 64: the maintainer's recordings, median velocity 87, pressure 31, at most
    112) to -26 dB, the hardest playing (pressure 100) limited 6 dB at most; now -32.3 to -23.6 dB, ordinary playing
    limited under 0.4 dB for nine sounds in ten. The loudest monos (808s, ACID) come down about 14 dB.
    `dist/loudness-demo.wav`: eight sounds, before then after. **YARD's, done (0.16):** its factory sounds spread 16 dB
    (CLAV -35.6, BASS -32.3, SAW -19.9; a mono voice about 6 dB under a chord); now a LEVEL per sound (the ONSET page's
    third value, CC 29, -12 to +12 dB, kept with the sound; natively a DAW parameter), the factory values measured to
    -26 dB, all 13 within 0.2 dB of it.
-   **Then the level itself (0.16, Alex: "sustained volume remains an issue ... unusable" in a quiet room; Chords EZ
+   **Then the level itself (0.16: "sustained volume remains an issue ... unusable" in a quiet room; Chords EZ
    and YARD's quieter than before):** every sound at -26 dB was the matching's doing, under an output whose ceiling
    was about -11 dBFS (Clipper's limiter, then its scaling: the headroom from the analog-distortion work). Both
    engines now 8 dB up after their limiters (x 2.5: the ceiling about -3 dBFS), so the matching holds and the
    limiter works no more than before (ordinary playing: none for half the sounds, under 0.4 dB for nine in ten): the
-   sounds at -18 dB, Afro Keys with Alex's FX -16.8. PHONES MAX is there if the headphones distort again.
-   **Then headphones (0.16):** USB and analog recorded together (Alex, 2026-11-24): the analog output is flat
+   sounds at -18 dB, Afro Keys with the maintainer's FX -16.8. PHONES MAX is there if the headphones distort again.
+   **Then headphones (0.16):** USB and analog recorded together (2026-11-24): the analog output is flat
    within 0.3 dB from 31 Hz to 8 kHz, its polarity inverted, and drives a line input to full scale; headphones on the
    same jack are what is weak. **LOUD** (GLO on SOUND, K3; `app/loud.h`, both places): a compressor on the output,
    +3 DB (2:1) or +6 DB (4:1), a held chord about 3 and 5 dB up, peaks under full scale (`make loud-test`,
    `app/tests/loud_out.txt`).
-5. **Program changes followed** (Alex): a program change on MIDI in picks the sound (YARD's factory and user sounds,
+5. **Program changes followed**: a program change on MIDI in picks the sound (YARD's factory and user sounds,
    then Clipper's, in the PRESETS order; bank select for the rest), and the recorder keeps it, so a recording replays
    its changes of sound; sending one when the sound changes on the device, as an option. Today none are read.
-6. **The overdub's playflow made clear** (Alex): what REC does in each state (playing, looping, overdubbing, undo),
+6. **The overdub's playflow made clear**: what REC does in each state (playing, looping, overdubbing, undo),
    shown on the screen as it happens (LOOP, +DUB, the layer count), the MIDI-in overdub's channel shown, the manual's
    page as a small diagram; then whatever playing shows to change (a count-in, punch in and out, a layer muted).
 6b. **The panel's rough edges, from the first user test. Done (0.16), but two left as they are by design: SELECT
@@ -131,12 +131,12 @@ measured several ways (`make loud-report`). Next, by ear first:
    chord type when you only look; a saved YARD sound named after its source (CLAV 1, not USER 1); the slot grid
    showing which slots hold a recording; the slot warning's wording (the history still has it); labels left lit
    after a layer closes. Then the test again (`tests/usertest/README.md`), with the new manual.
-7. **The demo MIDI preloaded** (Alex): a demo recording in the firmware's slots on a first start (MPE chords, glide,
+7. **The demo MIDI preloaded**: a demo recording in the firmware's slots on a first start (MPE chords, glide,
    combined qualities, a lead, a wind take; 1980s-demo cheesy is fine), as a `.mvt` in flash, on both.
 8. **The FM-1's history at 64 KB as an option** (16,384 events): 64 KB of pool for what follows.
 
 **A few sessions each**
-9. **The ARP, tweaked** (Alex): its degrees from the expression (pressure or slide: how far up the run, which
+9. **The ARP, tweaked**: its degrees from the expression (pressure or slide: how far up the run, which
    degree), rhythms that are not even (lengths, rests, accents; Serpe-like notation for a pattern as text: **begun in
    0.18**: RHYTHM, the layer's third page beside SOURCE, eighteen patterns in UPI parsed on the device by
    `core/upi.c`, checked against the suite's JS engine (`tools/gen_upi_vectors.mjs`, 99 cases); rests ring, GATE
@@ -147,11 +147,11 @@ measured several ways (`make loud-report`). Next, by ear first:
    notes; and **a RANDOM mode in the current scale** (SCALE, done in 0.16, unweighted), each degree weighted (the root most, then the fifth, the third,
    and so on: a histogram of degree frequency, a default from the corpus, editable on the page), a run never leaving
    the scale and the key it follows.
-10. **Quantize to the current chord, loosely** (Alex): a QUANT setting between FULL (the scale) and CHORD (the held
+10. **Quantize to the current chord, loosely**: a QUANT setting between FULL (the scale) and CHORD (the held
     chord's notes only): notes on the beat or held long pulled to the chord's tones, quick ones between left as
     passing tones in the scale; the looseness on a value (how long a note may stay off the chord), for MIDI in as
     for the keys.
-10b. **CCs for the knobs and buttons, assigned so they make sense** (Alex, 2026-11-23): one map, documented on the
+10b. **CCs for the knobs and buttons, assigned so they make sense** (2026-11-23): one map, documented on the
     panel map and the page: each knob on each page and layer sends (and answers) a CC that follows MIDI's habits
     where there is one (74 brightness, 71 resonance, 73 and 72 attack and release, 5 glide, 64 HOLD as sustain, 1
     and 11 for macros), the rest in a block of their own (today's 20 to 29 for YARD's values, 16 to 19 Clipper's
@@ -159,7 +159,7 @@ measured several ways (`make loud-report`). Next, by ear first:
     a DAW can record and automate them; the same numbers natively as the DAW's parameters; and a choice of channel
     (MPE's master, or one of its own) with a way to turn sending off. Today the play pages' knobs, the sound's values and
     the sends are CCs, recorded and sent; the settings (GLO, the CHORD layer, the ARP, SEQ) and the buttons are not.
-11. **Bassline generation** (Alex): the ARP's machinery on the bass alone, from the chord and the scale (roots,
+11. **Bassline generation**: the ARP's machinery on the bass alone, from the chord and the scale (roots,
     fifths, passing tones, approach notes into the next chord), on its own channel; with multitimbral, a bass sound
     of its own.
 12. **Wavetables, natively**: Vane's AKWF tables (CC0) as a YARD oscillator, the morph on a knob and on pressure or
@@ -167,19 +167,19 @@ measured several ways (`make loud-report`). Next, by ear first:
 13. **A simple waveguide**: plucked string and blown pipe (Karplus-Strong, a one-delay flute), polyphonic, both places:
     the FM-1's budget for delay lines measured before WindCore's.
 14. **Wavetables on the FM-1**, compact (256-sample frames, 16-bit, three or four levels, built for the table in use).
-15. **The recorded transients** (VSCO-2-CE, VCSL: CC0): natively; on the FM-1 if Alex wants them there (about 100 KB
+15. **The recorded transients** (VSCO-2-CE, VCSL: CC0): natively; on the FM-1 if the maintainer wants them there (about 100 KB
     of flash, and the Hub's sounds line becomes a CC0 statement).
 
 **Bigger**
-16. **ProgGenie on the device** (Alex; M3 below): its progressions in C (`core/proggen`: the corpus's transition tables,
+16. **ProgGenie on the device** (M3 below): its progressions in C (`core/proggen`: the corpus's transition tables,
     compact, in flash), suggesting the next chord on the black keys or a pad, the voice leading as now.
-17. **Lead sheet input** (Alex): a progression from ProgGenie or a lead sheet (chord symbols and bars, as text: a
+17. **Lead sheet input**: a progression from ProgGenie or a lead sheet (chord symbols and bars, as text: a
     ChordPro-like or iReal-like line, through the web page or a file) loaded as a chart; the device then steps through
     it (on the beat, on a pad, or on each new key pressed), the keys playing its chords and scales, the ARP and the
     bass following it; and recordings keeping the chart's place.
 18. **WindCore in C** (from `Vane/WindCore/WindCore.h`): native first, compared with Vane's render; then on the FM-1
     as a mono WIND engine, single precision, judged by ear at one times the rate, probably on two cores.
-19. **mvane yard as an indie plugin of its own** (Alex; 3 below), beyond the VIBE FM card: the same C, with room the
+19. **mvane yard as an indie plugin of its own** (3 below), beyond the VIBE FM card: the same C, with room the
     FM-1's screen lacks: explanatory text for each control and mode, a separate chord display (a piano roll of the
     voices: what moved, what held, the chart's next chord), other inputs (Serpe-like UPI patterns typed in, the
     computer keyboard, a lead sheet), the same sounds and recordings as the FM-1.
@@ -195,25 +195,25 @@ In order, each to judge by ear on the FM-1:
 3. **mvane yard as its own plugin, app and AUv3** (`core/` is already portable; YARD is plain C), the same sounds and
    takes as the FM-1, without VIBE FM.
 4. **The demo take** in the firmware: MPE chords and a wind-controller part, 1980s-demo cheesy; and takes that show
-   off MPE pitch bend (each note bent its own way), possibly as simplified MIDI files (Alex, 2026-11-22).
+   off MPE pitch bend (each note bent its own way), possibly as simplified MIDI files (2026-11-22).
    **MPE glide. Done in 0.11-dev:** each moving voice's own glide, through its note's pitch bend (SPREAD: the
    highest voice up to four times the lowest's GLIDE); next, by ear: the order (low to high, or the widest leap
    longest), the curve.
 5. **Progressions on the device** (M3, ProgGenie) and music-suite's voice leading in C.
 6. **Chord memory and pads** (M2b), **parameter locks and gestures** (M4), **a compact take** (thinned controllers).
-7. **The sound list curated**: engines dropped or folded (Alex: variety over count), which frees flash and RAM.
+7. **The sound list curated**: engines dropped or folded (asked: variety over count), which frees flash and RAM.
 8. **CPU**: a per-bus effect gate (about 15% of a light sound back while playing), the hot engine code in RAM if the
    xruns at a change of sound come back.
 9. **VIBE FM**: the converter runs again (2026-11-22), and its platform now has every call mvane yard makes: the second core's, the USB host's, the microsecond ticks. Our weak stand-ins for them were second definitions to it (it builds the app in one unit): those for the second core and the USB host's state went in 0.12.7, the last two (plat_ticks24, plat_usb_host) in 0.13.3. Next: a release with it, the hub's conversion, its result in the plugin.
-10. **Try it in the browser, from the landing page** (Alex, 2026-11-22): fm1-base's WebAssembly emulator (the host
+10. **Try it in the browser, from the landing page** (2026-11-22): fm1-base's WebAssembly emulator (the host
     build, as the VIBE route needs anyway) on the page, the panel and keys on screen, takes and sounds from the
     computer. Not installing from the browser: with the bricked-module stories around, the page points to
     **M-Flasher** (as M-VAVE did on its forum) with its backup first, and keeps the `.fwsc` a download.
-11. **Takes that loop and overdub** (Alex, 2026-11-22). **LOOP done in 0.12.2:** SEQ's K2, the take again on time
+11. **Takes that loop and overdub** (2026-11-22). **LOOP done in 0.12.2:** SEQ's K2, the take again on time
     at its end; and a take follows the KEY and SCALE while it plays (each note to the same degree). Next:
     - **Loop length**: to the beat, not to where REC was tapped (trim the tail to the last note's end, or snap it to
       the bar the first notes suggest; a tap tempo).
-    - **Overdub from a wind controller** (Alex, 2026-11-22, the Diosynth in POLY+BR: "a channel conflict"). 0.13.N:
+    - **Overdub from a wind controller** (2026-11-22, the Diosynth in POLY+BR: "a channel conflict"). 0.13.N:
       breath per channel in YARD and Clipper (a voice follows its channel's, else the latest); MIDI in moved to a
       free member channel while a recording plays, a new one each overdub (all fifteen taken: the first layer's);
       Clipper's POLY+BR no longer forced to one legato voice (its EWI rule, kept for MONO+BR).
@@ -224,7 +224,7 @@ In order, each to judge by ear on the FM-1:
       (multitimbral).
     - **The take's own scale** stored with it (the take file's header), so a take saved in C major plays in C minor
       from its first note when the scale has changed since.
-12. **The ARP** (Alex, 2026-11-22). **A basic one done in 0.12.5**: ARP tapped OFF / ON / LATCH (not a key), held
+12. **The ARP** (2026-11-22). **A basic one done in 0.12.5**: ARP tapped OFF / ON / LATCH (not a key), held
     its layer; UP, DOWN, UP-DOWN, DOWN-UP, UP+DOWN, RANDOM, AS PLAYED, CHORD; 1/4 to 1/32 with triplets; GATE;
     OCTAVES; a tempo of its own; each note on its source's MPE channel (its pressure and bend follow). Next:
     - **Its degrees from the expression**: pressure or slide choosing how far up the run goes, or which degree.
@@ -234,16 +234,16 @@ In order, each to judge by ear on the FM-1:
       same with the bass alone: a bassline engine (with multitimbral, item 2).
     - **In the scale**: steps through the scale's degrees above the held notes (not only the notes themselves).
     - **Clock**: MIDI clock in and out, tap tempo, the loop's length as the bar (item 11).
-13. **ENV and LFO, the two buttons left** (Alex, 2026-11-22: not as an envelope and an LFO, "Not in my house"):
+13. **ENV and LFO, the two buttons left** (2026-11-22: not as an envelope and an LFO, "Not in my house"):
     drawn **qurves** (as in DrawnQurve) shaping a parameter over a note or a bar; waveshapes; later wavetables for YARD.
-14. **EDIT's chord qualities editable** (Alex, 2026-11-22: EDIT on PLAY shows the black keys' qualities and SELECT
+14. **EDIT's chord qualities editable** (2026-11-22: EDIT on PLAY shows the black keys' qualities and SELECT
     steps through the type, but the qualities themselves are fixed): each black key's intervals set on the panel and
     on the page, kept as a quality set with the bank, as the scales are.
-15. **Discoverability** (Alex, 2026-11-22): done in 0.12.4, USB HOST in the title while hosting (Alex could not
+15. **Discoverability** (2026-11-22): done in 0.12.4, USB HOST in the title while hosting (the maintainer could not
     reach the FM-1 from the computer in host mode) and GLO's screen pointing to its other half (PHONES MAX); next, a
     pass over every layer's screen for what is hidden.
 
-## Alex's first session (0.1 on the FM-1, 2026-11-21)
+## The first playing session (0.1 on the FM-1, 2026-11-21)
 
 - Audio went to USB, speaker and headphones at once. Headphones mute the speaker (in hardware). The headphone
   sound had glitchy artefacts. **0.2:** the saw's anti-aliasing step used a reciprocal computed once a block, which
@@ -269,7 +269,7 @@ richer chords wanted. **0.3:** 3 to 6 upper voices plus the bass (LFO), STACK re
 converter failed on `memset`/`memcpy`/`memcmp` (see M7).
 
 **Third session (0.3 on the FM-1).** Distortion still came with velocity. In the simulator the output is clean at
-velocity 127 (energy off the chord's harmonics about -51 dB, no clipping), and Alex's recording isn't clipped either,
+velocity 127 (energy off the chord's harmonics about -51 dB, no clipping), and the maintainer's recording isn't clipped either,
 so the likely cause is the FM-1's analog output running out of headroom: 0.3 peaked at -4.5 dBFS in the worst case.
 **0.4:** about 5 dB lower (worst case -9.3 dBFS), velocity over about 8 dB of level instead of 12, a little more of it
 in brightness; pressure, slide and bend smoothed in two stages and the filter updated every 16 samples. Coral Flower's
@@ -292,7 +292,7 @@ sounds, starting with the FM-1's tried and true engines and patches (Coral Flowe
 looping take can be tried through different patches, with slide and pressure routed in each; later a minimal Vane
 (its wavetable engine first).
 
-**Sixth session (0.6: Clipper's sounds).** Works well with the Diosynth (breath). Asked, in Alex's words and
+**Sixth session (0.6: Clipper's sounds).** Works well with the Diosynth (breath). Asked, in the maintainer's words and
 order:
 - **Rethink the knobs and buttons.** Done in 0.7 ([PANEL.md](PANEL.md)); QUANT is in place, not acting yet. SEQ / HOME are not how FM-1 firmwares move through clips: SELECT does, in the
   SEQ context. In play, K1-K4 should make sense together: one page as Coral Flower's (QUANTIZE, KEY, SCALE, GLIDE),
@@ -327,22 +327,22 @@ order:
 
 **Seventh session (0.7).** Clipper's sounds: some don't play at once (a top-row key first, then the bottom rows sound);
 xruns on some; many near 50% CPU, mono ones too, where Coral Flower's VA stayed under 20% with ten voices. Drop ACID,
-NOISE, LOFI for now (done in 0.8); several of the other proposed drops Alex likes; tired of most subtractive sound,
+NOISE, LOFI for now (done in 0.8); several of the other proposed drops the maintainer likes; tired of most subtractive sound,
 some analog-style engines repetitive: HYBRID may cover JUNO and ANALOG; STRINGS good here. Be clearer about each
 sound's cost. VIBE FM saves the plugin's state; the converter failed on 0.7 (`duplicate symbol: bootguard`, Clipper's
 core.h global: renamed in 0.8, clp.o now exports clp_* only). Coral Flower's QUANT is to the scale, not in time
-(0.8, as its spec: OFF chromatic roots, BASIC degrees, FULL diatonic tones). Alex's voicing, especially for sevenths:
-3rd and 7th in the left hand, root and 5th in the right, two pairs of fifths (0.8: PAIRS). Hubs: Alex's USB-C hubs
+(0.8, as its spec: OFF chromatic roots, BASIC degrees, FULL diatonic tones). The maintainer's voicing, especially for sevenths:
+3rd and 7th in the left hand, root and 5th in the right, two pairs of fifths (0.8: PAIRS). Hubs: the maintainer's USB-C hubs
 may not pass host to device apart from a computer; further investigation.
 **0.8** also runs Clipper on both cores (fm1-base's second core, as Clipper's own split of the voices).
-Found by Alex: it was HOLD. A chord kept by HOLD across a change of sound (worst from a poly sound to a mono one)
+Found by the maintainer: it was HOLD. A chord kept by HOLD across a change of sound (worst from a poly sound to a mono one)
 was faded out by Clipper while mvane yard went on thinking it sounded, so the next chord only sent the notes that
 differed. **0.9:** a change of sound releases what sounds first and plays a held chord again on the new sound; mono
 sounds are flagged; each sound's cost is measured and tagged; Clipper's effect buses skip once long silent.
 Earlier note: the sounds that wait for a top-row key do not do it in the simulator (every sound plays from a bottom-row key
 at velocity 60 straight after a change): to find on the FM-1 (which sounds, NOTES or CHORDS, how soft the press).
 
-**How Alex plays Coral Flower** (the model for CHORDS): arbitrary keys for a succession of arbitrary chords that end up
+**How the maintainer plays Coral Flower** (the model for CHORDS): arbitrary keys for a succession of arbitrary chords that end up
 going well together; full quantization; some glide; chord types on the black keys ("top lock"), latched; HOLD on the
 top row's last key (F#5). Then a simple recorded sequence is replayed with different presets, preferably ones
 without a strong attack. Wanted beyond it: no startup chime (mvane has none), USB audio, other pitch-class sets (PCO
@@ -397,22 +397,22 @@ include. Bluetooth here means fm1-base's own stack (`ble_stack = "own"`) or none
 
 ### M2: chord mode, Coral Flower-like
 - Done in 0.2: latched types on the black keys, HOLD on F#5, pitch-class sets, CLOSE/OPEN/WIDE, bass on/off.
-- Quantization as Coral Flower's: off, basic, full (Alex uses full): chord changes land on a grid of the internal or
+- Quantization as Coral Flower's: off, basic, full (the maintainer uses full): chord changes land on a grid of the internal or
   external clock.
 - A take replayed through other sounds: presets (M6) switchable while PLAY runs.
-- **Any pitch-class set by its number**, music-suite's convention (bit 0 the root, C major 2741 = `0xAB5`; Alex's
+- **Any pitch-class set by its number**, music-suite's convention (bit 0 the root, C major 2741 = `0xAB5`; the maintainer's
   PCO is 1723, Noodling 1267): entered on the device, sent as a companion parameter, or read from the Exquis's scale
   files (`<SCALE ... m2="1" .../>`). 0.4 shows the current set's number on screen. More voicing styles
   (spread over three octaves, drop-2-and-4, bass an octave lower), strum and arpeggio from pressure or a knob.
 - Study Coral Flower's source (GPL-3.0) for what else to keep.
-- **Chord qualities combined** and **single notes** (Alex, 2026-11-22). Done in 0.10-dev, as Coral Flower's Lock:
+- **Chord qualities combined** and **single notes** (2026-11-22). Done in 0.10-dev, as Coral Flower's Lock:
   keys pressed together latch together, merged by its rule (`chord_build_qualities`, tested in `core/chords_test.c`
   and `app/tests/combos.txt`); the only latched key tapped again unlatches, and the white keys play single notes.
   Not yet: the combination kept in the settings (a new settings record), and Coral Flower's held (non-Lock) mode.
 
-### M2b: chord memory and pads (Alex, second session)
+### M2b: chord memory and pads (second session)
 - A progression made and voiced on the device (smooth voice leading, drop voicings, any style), saved, then played
-  from the **bottom row: 16 chord pads**, the octave buttons paging to more sets, like the chord-pad plugins Alex uses.
+  from the **bottom row: 16 chord pads**, the octave buttons paging to more sets, like the chord-pad plugins the maintainer uses.
   The top row varies things (inversion, spread, type, strum).
 - Pads keep their exact voicing; editing one re-voices its neighbours only on request.
 - The arpeggiator generates patterns from the pad's chord: basslines plus comping.
@@ -424,7 +424,7 @@ include. Bluetooth here means fm1-base's own stack (`ble_stack = "own"`) or none
 
 ### M2d: streamlining Clipper's engines and sounds
 
-0.6 carries 22 of Clipper's 23 engines and their 379 sounds (WAVE left out for RAM). Proposal, to agree with Alex:
+0.6 carries 22 of Clipper's 23 engines and their 379 sounds (WAVE left out for RAM). Proposal, to agree with the maintainer:
 keep the ones that suit chords, keys and leads, merge or drop the rest.
 
 | Keep | Why |
@@ -447,19 +447,19 @@ keep the ones that suit chords, keys and leads, merge or drop the rest.
 | VPS, TERRAIN, PHASE | experimental timbres; a few sounds could join a "TEXTURES" list |
 | WSEQ, VECTOR | wave sequencing, vector: interesting, heavier to drive without their editor |
 
-**Families** (0.10-dev, Alex 2026-11-22): PRESETS runs through CHORDS LIGHT, CHORDS, HITS LIGHT, HITS, LEADS,
+**Families** (0.10-dev, the maintainer 2026-11-22): PRESETS runs through CHORDS LIGHT, CHORDS, HITS LIGHT, HITS, LEADS,
 OTHER, by how each sound behaves (`make clp-bank`: held 2.5 s, sustained or not; poly or mono; Clipper's own kind
 where it is clear) and its cost; [SOUNDS.md](SOUNDS.md) lists them. Next: the curated selection within them
 (dropping engines and sounds), arpeggios for HITS.
 
-Alex, after 0.9 on the device (2026-11-22): the most interesting **light polyphonic** sounds are in WHEEL, PHASE and
+The maintainer, after 0.9 on the device (2026-11-22): the most interesting **light polyphonic** sounds are in WHEEL, PHASE and
 SAMPLE; the other light ones are mono or semi-percussive. MID covers a wide variety: favour **variety of sound** over
 the number of sounds when choosing what stays. Removing engines makes room on the device (flash, RAM).
 
 Each sound's cost on screen (its CPU, measured, as a bar or a word) would make performance clear. A curated list of sounds by kind (pads, keys, strings, bells, leads, organs, choirs, basses) on PRESETS, the rest in
 an "ALL" list, is the likely shape. Dropping engines also frees flash and RAM (WAVE could come back).
 
-### M2e: expression on every sound (Alex, 2026-11-22)
+### M2e: expression on every sound (2026-11-22)
 
 The FM-1's keys send pressure, and most sounds did not answer it. `make clp-expr` (tools/clp_expr.c) measures each
 of Clipper's sounds: a chord held with no pressure, full pressure, and slide at the top, compared by level and
@@ -485,10 +485,10 @@ EDIT value keeps every voice on one core (found on the device, 2026-11-22; `make
 The amounts (half the range) are a first guess, to judge by ear; a batch edit in the web editor (M6) could set
 them per sound.
 
-### M2f: YARD, mvane yard's own synth, elaborated (Alex, 2026-11-22)
+### M2f: YARD, mvane yard's own synth, elaborated (2026-11-22)
 
 The saw (`app/synth.c`: a band-limited saw, a key-tracked 18 dB lowpass at control rate, 12 voices, MPE, breath) plays
-a chord at about 12% of the FM-1, a third to a sixth of Clipper's sounds, and Alex finds it satisfying in context,
+a chord at about 12% of the FM-1, a third to a sixth of Clipper's sounds, and the maintainer finds it satisfying in context,
 if VA-plain on its own. Grow it while keeping it light: a second oscillator or a sub (pulse, PWM), detune, a noise
 for breath, the filter's resonance and modes, an envelope to the cutoff, expression mapped deliberately (pressure to
 level and brightness, slide to timbre), its voices on the second core (half each: about 6%), a few factory sounds
@@ -503,10 +503,10 @@ the FX layer DETUNE SUB RES PLUCK. `make yard-render` writes them to listen to: 
 more than SAW, BRASS half; mono sounds a third. SAW sounds as before (133 dB under). Next, by ear: the sounds' voicing
 and levels, a pulse or PWM, noise for breath, expression mapped deliberately.
 
-Alex on YARD's sounds (2026-11-22, cda2ed7): all light, fairly generic, doing the job; they could replace some of
+The maintainer on YARD's sounds (2026-11-22, cda2ed7): all light, fairly generic, doing the job; they could replace some of
 Clipper's.
 
-### M2g: levels and the master limiter (Alex, 2026-11-22)
+### M2g: levels and the master limiter (2026-11-22)
 
 A JAZZ ORGAN recording (e2f8b22, USB AUDIO FULL, effects off) had "noise on the line": its peaks sat at exactly
 -11.2 dBFS, Clipper's master limiter's threshold (fx.c LIM_T, 18000 in Q15), which worked all the time. Clipper's
@@ -515,10 +515,10 @@ was limited 11.5 dB (a quarter over 17 dB; mono sounds, a note, about 1 dB). **D
 master and the limiters (`make clp-trim`, gen/clp_trim.h, fx.c CLP_TRIM): 295 sounds trimmed, none limited over
 1.5 dB now. Chord sounds are 3 to 8 dB quieter on average; the ceiling is the same.
 
-Also from Alex: Clipper's default reverb sounds too metallic (FX held, SELECT changes the model); choose a warmer
+Also from the maintainer: Clipper's default reverb sounds too metallic (FX held, SELECT changes the model); choose a warmer
 default. YARD's sounds have no effects of their own: their character is different, which is interesting.
 
-### Toward the Firmware Hub (Alex, 2026-11-22)
+### Toward the Firmware Hub (2026-11-22)
 
 "Getting close to submitting." Before that:
 - **VIBE FM converts the newest release.** The hub says 0.9-beta does not ("you get 0.4"). Since 0.4 mvane yard
@@ -532,30 +532,30 @@ default. YARD's sounds have no effects of their own: their character is differen
   LEADS HRD, HITS HRD, OTHER, YARD's sounds among them.
 - **The page**: every action says what it did, in view wherever the page is scrolled.
 
-Alex on 0.10-beta (2026-11-22):
+The maintainer on 0.10-beta (2026-11-22):
 - **VIBE FM still gets 0.4.** The converter is not in the public SDK (github.com/Vibe-FM-SDK/vibe-fm-sdk: its
   `vibe-check` rejects forbidden imports, blocks over budget while loading, crashes under random events). Ask the hub
   (zven@thefirmwarehub.com, or an issue on the SDK) for the converter's log of 0.10-beta.
 - **Patch files only for YARD's sounds**: Clipper's came in 0.11-dev (below).
 - **Clipping, even on SAW.** YARD's output peaks at -10 dBFS played hard (velocity 127, full pressure, six voices):
-  nothing reaches its soft clipper (from -6 dBFS). Alex hears the same on other firmwares: the FM-1's analog stage,
+  nothing reaches its soft clipper (from -6 dBFS). The maintainer hears the same on other firmwares: the FM-1's analog stage,
   or something intermittent. Next: a USB recording of it (the digital signal: clean there means after the DAC).
 - **SUB** two octaves down (0.11).
 - **Xruns**: not at a change of sound (PK 0, SW 10); one while a file came from the computer (flash writes stop the
   audio for each sector erased). The bottom line now tells them apart (n SW, n FL).
 - **Versions**: releases 0.11, 0.12 ... 0.99 (fm1-base's identity takes two digits a part: no 0.100; then 1.0, or
-  0.99.1). CI's builds: 0.11.N+COMMIT, N the commits since the last release (Alex: so they count up).
-- **SAW's glitches are after the DAC**: Alex's USB recording is clean (peaks -10.4 dBFS, nothing flattened). The
+  0.99.1). CI's builds: 0.11.N+COMMIT, N the commits since the last release (asked: so they count up).
+- **SAW's glitches are after the DAC**: the maintainer's USB recording is clean (peaks -10.4 dBFS, nothing flattened). The
   firmware's lever is the analog level (app.h APP_GAIN: MASTER's curve, the speaker's only with USB AUDIO FULL): a
   setting to cap it, if the glitches come with level.
 
-Then, from Alex's list:
+Then, from the maintainer's list:
 - **YARD's sound itself editable. Done in 0.11-dev:** WAVE (SAW, PULSE, TRIANGLE: the pulse two band-limited saws a
   width apart), PW (pressure narrows it: PWM under the fingers), NOISE (with breath, the breath's), FILTER (LOW,
   BAND, HIGH from the same SVF); a second FX page (SELECT); HOLLOW, CLAV, FLUTE, REED, and WIND now a triangle with
   breath noise. Each at 0 leaves a sound as before (SAW bit for bit). Settings MVA8 (0.10's MVA7 read); the bank's
-  YARD entries have room (0.10's read with the four at 0). No LFO (Alex: "not in my house"): movement comes from
-  playing (pressure narrows the pulse). **Sound editing on EDIT** (Alex): EDIT follows the knobs' page, the chords'
+  YARD entries have room (0.10's read with the four at 0). No LFO (asked: "not in my house"): movement comes from
+  playing (pressure narrows the pulse). **Sound editing on EDIT**: EDIT follows the knobs' page, the chords'
   layer on PLAY, the sound's editing on SOUND (YARD's two pages now). Next: the same for Clipper's sounds (its
   engine's eight values, its envelope), once YARD's is tried on the FM-1.
 - **Clipper's sounds as patch files. Done in 0.11-dev:** a factory sound and up to 14 parameters changed over it
@@ -566,7 +566,7 @@ Then, from Alex's list:
 - **A demo take in the firmware**: a short MIDI phrase showing it off (MPE chords, glide, combined qualities, a lead),
   1980s-demo cheesy is fine, and a short wind-controller take (breath, a mono lead), maybe in the same file; in a
   slot at the first start.
-- **Multitimbral: bass, chords, lead** (Alex: not a groovebox). Coral Flower had its own sound for the bass; a third
+- **Multitimbral: bass, chords, lead** (asked: not a groovebox). Coral Flower had its own sound for the bass; a third
   for a lead. The bass could follow generative basslines, the chords get comping, the lead come from playing. A
   sound per part, a MIDI channel per part; the second core and the light (EZ) sounds make room for it.
 - **mvane yard as its own plugin and app**: a plugin (VST3, AU, CLAP), a standalone app, and an AUv3 on iPad, with
@@ -601,12 +601,12 @@ Then, from Alex's list:
   the device.
 - A web editor on WebMIDI and fm1-base's companion services: patches, takes (with MIDI export in the page), settings,
   backup. fm1-base's `web/companion` page is the starting point; Clipper's editor is the model for the UI.
-- **Patch files** (Alex, 2026-11-22: "now that we have a bunch of patches"). **YARD's, done in 0.10-dev:** a bank of
+- **Patch files** (2026-11-22: "now that we have a bunch of patches"). **YARD's, done in 0.10-dev:** a bank of
   32 user sounds in the store (OBJ_YARD, `yard.ysb`), FX and SAVE on the panel, the page's card, `yard.py sounds`,
   JSON to share (`tools/ysb.py`, `web/ysb.js`, tested against each other). Next: the plugin's side, then a Clipper
   sound as edited (its engine and preset, the parameters changed from it, the matrix, the
   macros and sends).
-- **A compact take ("efficiency mode")** (Alex, 2026-11-22): the baseline phrase is 24,164 events for 123 notes.
+- **A compact take ("efficiency mode")** (2026-11-22): the baseline phrase is 24,164 events for 123 notes.
   Dense controller streams (bend, pressure, slide every few ms) could be thinned where a straight line between kept
   points stays within a tolerance (as a line simplification), on capture or on export, keeping the gesture while
   saving most events; offered as a mode beside the exact history.
@@ -615,7 +615,7 @@ Then, from Alex's list:
   the device.
 
 ### M7: one patch, two places (the plugin)
-- Alex mostly uses **VIBE FM VST** (from TheFirmwareHub), also m1vst (FM1VST) and Virtual FM-1. VIBE FM loads
+- The maintainer mostly uses **VIBE FM VST** (from TheFirmwareHub), also m1vst (FM1VST) and Virtual FM-1. VIBE FM loads
   firmwares converted to WebAssembly: `~/Library/Application Support/VIBE FM/Firmware/` holds `clipper.wasm` and
   `coralflower.wasm` with a JSON manifest each (`"protocol": 7`, "converted (tools/fm1)"). Their exports are a
   `vibe_wasm_*` interface (init, audio, MIDI out, parameters, editor, draw, LEDs, store) and they import only
@@ -635,7 +635,7 @@ Then, from Alex's list:
   `#include "libc.c"` (felucca-bsp's). Workaround with a real chance: declare the three in felucca-bsp's
   `chip/libc.c` with `__SIZE_TYPE__ n`, which is every compiler's own `size_t` (`unsigned long` in WebAssembly,
   what the JieLi compiler expects on the device): a fix upstream (hugelton/felucca-bsp, then fm1-base's pin), or in
-  forks that mvane yard's submodules point to until then. (Forks made on Alex's OK, Enkerli/felucca-bsp and
+  forks that mvane yard's submodules point to until then. (Forks made on the maintainer's OK, Enkerli/felucca-bsp and
   Enkerli/fm1-base, then not needed: the next conversion got past the clash. They are untouched copies.)
 
 ### M8: a Vane voice
@@ -645,7 +645,7 @@ Then, from Alex's list:
 - Delay lines go in the pool, so the recorder's history and WindCore compete for the same RAM: decide the split with
   measurements.
 
-### M9: shaping a chord's spectrum (Alex, 2026-11-21)
+### M9: shaping a chord's spectrum (2026-11-21)
 - Each chord voice gets its own filter, and the filters morph together: a curve across the chord (by voice, pitch
   or register) that moves as one gesture, so the chord's overall spectrum is shaped rather than each note alone.
   Pressure, slide, a knob or a take's recorded gesture drives the morph.
@@ -656,7 +656,7 @@ Then, from Alex's list:
   out then carries the JI offsets as per-note bend), and a filter per voice whose cutoff and resonance follow a
   chord-wide morph curve.
 
-### M10: a wind controller straight into the FM-1 (Alex, 2026-11-28)
+### M10: a wind controller straight into the FM-1 (2026-11-28)
 The FM-1 hosts the Diosynth over USB (GLO, SELECT: HOST), so what the suite's Breath Router does on a computer can
 happen here. `core/wind.c` is the router's core in portable C (from music-suite `examples/breath-router/src/router.ts`,
 the same stages and tests: `make check` runs `wind_test`): dropout filter, deadzone and curve, dequantize, one or two
@@ -665,7 +665,7 @@ fingering flubs, and bend from bite or lip (rest point, deadzone, travel each wa
 14-bit bend for the synth's range). Measured on the Dio: it holds a breath value 70-80 ms, then sends 2-3 steps
 within a few ms, which is what still sounds steppy; two stages turn a burst into an S-curve for a few ms.
 
-Not wired in yet. Choices for Alex before it is:
+Not wired in yet. Choices for the maintainer before it is:
 - **Where**: between `plat_midi_in` and `bus()` in `app.c`, for one source channel (the Dio's 5), so YARD, Clipper
   and MIDI out all get the shaped breath and bend. YARD's own two 9 ms stages stay.
 - **What a take records**: the raw controller (a take replays through today's settings) or the shaped stream (it
@@ -679,7 +679,7 @@ Not wired in yet. Choices for Alex before it is:
 
 A source-level audit of 0.9-beta, its candidates ranked and checked: [OPTIMIZATION.md](OPTIMIZATION.md). Done
 in 0.10-dev: the event queue (lost events counted and repaired), the saw's coefficient tables. Next: the effect
-buffers' memory map. Alex's first readings (2026-11-22, the baseline phrase from a slot): about 9% at rest, a light
+buffers' memory map. The maintainer's first readings (2026-11-22, the baseline phrase from a slot): about 9% at rest, a light
 poly sound (SAMPLE SAW ENSEMBLE) 37-38% while it plays and 12% for a few seconds after, a heavy one (HYBRID GLASS
 PAD) 48-54%. In line with 0.9; no gain yet where Clipper plays (the saw's tables only help the saw).
 
@@ -691,13 +691,13 @@ scale). Before 1.0, map controls the way FM-1 players expect from M-VAVE's firmw
 
 ## Name
 
-**mvane yard** (Alex, 2026-11-21): "mvane" alone read like a typo for M-VAVE. Package identity unchanged then (`FM-1_17...`); `FM-1_53` from 0.12 (the hub's check: 17 is inside LOOM-8's range).
+**mvane yard** (2026-11-21): "mvane" alone read like a typo for M-VAVE. Package identity unchanged then (`FM-1_17...`); `FM-1_53` from 0.12 (the hub's check: 17 is inside LOOM-8's range).
 
-Where it comes from (Alex, 2026-11-22): first hills, terrain, textures, a landscape with a weathervane; then a
+Where it comes from (2026-11-22): first hills, terrain, textures, a landscape with a weathervane; then a
 playground, a schoolyard. This synth is meant for playful exploration, and *yard* says that. The *vane* is less tied
 to the image, yet does not disturb it.
 
-## Open questions for Alex
+## Open questions for the maintainer
 - Where to find VIBE FM's SDK or converter (TheFirmwareHub's documentation, or its author).
 - "Full" quantization in Coral Flower: to the bar, the beat, or the next chord's slot?
 - Which voicing shapes you reach for on the Exquis, to add as styles.

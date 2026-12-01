@@ -43,12 +43,12 @@ static const struct { float lo, hi, rise, fall, len, drive, gain; } ONSET[SYNTH_
 const char *const SYNTH_ONSET_NAMES[SYNTH_ONSETS] = {"OFF", "TONGUE", "CLICK", "CHIFF", "KNOCK", "PICK", "BUZZ",
                                                      "PING", "SQUEAK", "SCRATCH", "TICK"};
 
-/* YARD's own sounds (0.10, Alex 2026-11-22: the light synth to build on), first on PRESETS: TONE REL GLIDE ATTACK DECAY
+/* YARD's own sounds (0.10, the maintainer 2026-11-22: the light synth to build on), first on PRESETS: TONE REL GLIDE ATTACK DECAY
  * RES DETUNE SUB PLUCK (GLIDE, the PLAY page's, stays as it is); mono: one voice, legato, whatever PLAY says */
 /* (0.16) each one's LEVEL measured (make loud: the same ordinary phrase's loudest moment to -18 dB (-26 before the outputs went up 8 dB), as Clipper's
  * trims): they were 16 dB apart, CLAV the quietest, SAW the loudest */
 /* (0.16) each sound's LEVEL measured to one loudness on the ordinary phrase (tools/yard_loud.c: chords; a mono sound,
- * a line); (0.17.1, Alex: "halfway") the chord sounds 3 dB over it (6 half steps; CLAV 2.5 dB, at LEVEL's top), as
+ * a line); (0.17.1: "halfway") the chord sounds 3 dB over it (6 half steps; CLAV 2.5 dB, at LEVEL's top), as
  * Clipper's (tools/clp_trim.c POLY_UP_DB): a single note about 3 dB under a mono sound's, a chord about 3 dB over */
 const synth_sound_t SYNTH_SOUNDS[] = {
     {"SAW", 0, {56, 60, 30, 24, 64, 0, 0, 0, 0, [SP_LEVEL] = 54}},          /* (0.9's saw, as it was; 0.16: 6 dB down) */
@@ -77,7 +77,7 @@ static uint32_t clock_age;
 static float gain_now;
 static uint8_t mono, breath_on;          /* synth_mode */
 /* breath (CC2 / CC11), 0..1: per channel once a channel has sent it (a wind controller's notes follow their own
- * breath, an overdub's and the recording's apart: Alex 2026-11-22); a voice on a channel that never has (the panel's
+ * breath, an overdub's and the recording's apart: the maintainer 2026-11-22); a voice on a channel that never has (the panel's
  * keys with a breath controller) follows the latest from any */
 static float breath_in, ch_breath[16];
 static uint16_t ch_breathed;
@@ -181,7 +181,7 @@ static void voice_on(uint32_t ch, uint32_t note, uint32_t vel)
             break;
         }
         /* the voice that last played this note, still releasing or not: it starts again, no glide (a repeated
-         * note or chord sounded smeared, its voices gliding in from others': Alex, 2026-11-22) */
+         * note or chord sounded smeared, its voices gliding in from others': the maintainer, 2026-11-22) */
         if (!v->gate && v->used && v->note == note)
             score = -1.0f + v->level * 1e-3f;
         else
@@ -501,7 +501,7 @@ static void render_voices(uint32_t j0, uint32_t j1, float *acc)
                     v->nz = v->nz * 1664525u + 1013904223u;
                     s += nzg * ((float)(int32_t)v->nz * (1.0f / 2147483648.0f));
                 }
-                if (bk.sub > 0.0f) {     /* SUB: a square two octaves down (0.11, Alex: -24 rather than -12), its two
+                if (bk.sub > 0.0f) {     /* SUB: a square two octaves down (0.11: -24 rather than -12), its two
                                           * steps smoothed */
                     float is = inc * 0.25f, q, ts;
                     v->phsub += is;
@@ -560,7 +560,7 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     uint32_t i, handed = 0, j, busy = 0;
     /* each voice: a seven-note chord at full velocity peaks near -10 dBFS (the FM-1's output stage distorts well
-     * before digital full scale: Alex, 2026-11-21) */
+     * before digital full scale: the maintainer, 2026-11-21) */
     float gain = (float)master_q12 * (1.0f / 4096.0f) * 0.15f;   /* (0.16: 0.06 before, x 2.5 as Clipper's, clp.c) */
     if (prm[SP_LEVEL] && prm[SP_LEVEL] != 64u)  /* LEVEL: the sound's own (0 and 64: 0 dB, as before it) */
         gain *= fm_exp2f(SYNTH_LEVEL_DB(prm[SP_LEVEL]) * (1.0f / 6.0206f));

@@ -29,7 +29,7 @@ instead of its engine and preset, a change its parameter ("name", when one has t
 TIMBR, MOTN and SPACE are a HYBRID sound's M1..M4, as on the panel. Either kind may have "favourite": true (0.17:
 first in PRESETS, in FAVOURITES; SAVE held on the FM-1 marks one).
 
-Batch changes (0.17, Alex: "applying some similar FX across the board"): fx() sets the same changes on many Clipper
+Batch changes (0.17: "applying some similar FX across the board"): fx() sets the same changes on many Clipper
 sounds at once (all of them, or the favourites), each change replacing the sound's own of that parameter:
     tools/ysb.py fx IN OUT CHO=4 REV=8 SPACE=12 [--reverb HALL] [--favourites]
 (IN and OUT .json or .ysb; then tools/yard.py sounds --put OUT, or the page's Load a file, Send to the FM-1).

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Every sound's loudness under several ways of playing, beside the one its trim was made from (0.17.1; Alex:
+"""Every sound's loudness under several ways of playing, beside the one its trim was made from (0.17.1; the maintainer:
 "patches should have reasonably consistent perceived loudness under comparable playing conditions, without
 sacrificing their dynamic range or expressive response to breath control and MPE").
 

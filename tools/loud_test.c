@@ -73,7 +73,7 @@ int main(void)
             if (!step)
                 base = clp_sound_mono(s) ? l : h;
             /* (a pluck: its peaks are what is compressed; only no clipping. 0.17.1: the chord sounds nearer the
-             * ceiling, calibrated so ("halfway", then rebalanced on Alex's playing), LOUD has less to take off their
+             * ceiling, calibrated so ("halfway", then rebalanced on the maintainer's playing), LOUD has less to take off their
              * peaks: at least 1 dB a step (was 1.5); a held chord already within 3 dB of the ceiling (its peak over
              * -7 dBFS at OFF), only never quieter) */
             if (!step)

@@ -1,4 +1,4 @@
-# The ARP on a recording (0.17.1, Alex: recorded notes eligible for arpeggiation as live ones, with no double
+# The ARP on a recording (0.17.1: recorded notes eligible for arpeggiation as live ones, with no double
 # arpeggiation or stuck notes): the ARP's third page, SOURCE LIVE (as before), TAKE, BOTH. ARP open, SEQ held, PLAY:
 # the recording and the ARP together (both stop if either runs); PLAY with ARP lit: the ARP alone.
 # app/build/host/mvane-yard_host app/tests/arp_take.txt app/build/host

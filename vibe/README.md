@@ -42,7 +42,7 @@ picture, `vibe/mvane-yard-native/icon.png` (960 × 540): `tools/vibe_icon.py`.
    - **F1 F2 F3**: NOTES / CHORDS, HOLD, POLY / MONO / +BREATH. **A** the sound, **B** the scale (bright to dark).
    - MIDI and the DAW's notes as notes on their channels; QUANT FULL snaps them to the scale.
    - `vibe/chords.json` (wasmtest) plays and draws Cmaj7, C6, D6, Dmaj9 (M7 + M9), the CHORD page, NOTES.
-   - **The pads** (Alex: the recording slots), a 4 × 4 grid: rows 1–2 the eight slots (a tap goes to it; on the
+   - **The pads** (asked: the recording slots), a 4 × 4 grid: rows 1–2 the eight slots (a tap goes to it; on the
      open one, PLAY), row 3 REC (tapped, held, as the button) PLAY STOP LOOP, row 4 SAVE UNDO HOLD ARP; lit as they
      stand (the slots holding a recording dim, the open one bright, PLAY while it plays, REC while it overdubs).
      `vibe/pads.json`: kept, looped, overdubbed, undone, saved, another slot and back, all on the pads.

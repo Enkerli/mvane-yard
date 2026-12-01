@@ -1,4 +1,4 @@
-# The user's levels of factory sounds (0.17.1, Alex: tuning a factory sound's LEVEL made a copy each time, six of
+# The user's levels of factory sounds (0.17.1: tuning a factory sound's LEVEL made a copy each time, six of
 # CZ STRING): SAVE on a factory sound whose only change is its LEVEL keeps the level for it, no copy; it loads at it;
 # 0 dB again and SAVE: as measured. Another change too: a copy, as before.
 # app/build/host/mvane-yard_host app/tests/fac_level.txt app/build/host

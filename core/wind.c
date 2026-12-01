@@ -67,7 +67,7 @@ void wind_preset_diosynth(wind_cfg *c)
 {
     c->source_channel = 5, c->source = 2, c->source14 = 0, c->gate_cc = WIND_NO_GATE, c->drop_cc[0] = 11, c->n_drop = 1;
     c->dropout_ms = 0.0f, c->curve = 1.2f, c->dequantize = 1, c->attack_ms = 3.0f, c->release_ms = 5.0f;
-    c->smooth_order = 2;                 /* two stages (Alex, 2026-11-28) */
+    c->smooth_order = 2;                 /* two stages (2026-11-28) */
 }
 
 void wind_init(wind_state *s)

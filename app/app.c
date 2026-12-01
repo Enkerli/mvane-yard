@@ -255,9 +255,9 @@ static void scale_set(uint32_t num)      /* a new number: the named one it is, i
  * and SAVE. The bank: "MVYB", version 1, its size; then YB_N sounds of 32 bytes: a name (12, NUL-padded), flags (bit 0
  * used, bit 1 mono), the nine parameters (TONE REL GLIDE ATTACK DECAY RES DETUNE SUB PLUCK, 0..127), zeros */
 #define YB_MAGIC 0x4259564Du             /* "MVYB" */
-#define FL_N 112u                        /* (0.17.1, Alex: tuning factory sounds' levels made a copy of each, six of
+#define FL_N 112u                        /* (0.17.1: tuning factory sounds' levels made a copy of each, six of
                                           * CZ STRING) the factory sounds with a level of the user's own */
-#define YB_FAV 4u                        /* (0.17, Alex: "a way to identify favourites") a sound's flag, YARD's and Clipper's:
+#define YB_FAV 4u                        /* (0.17: "a way to identify favourites") a sound's flag, YARD's and Clipper's:
                                           * listed first in PRESETS, in FAVOURITES, as well as in its family */
 #define YB_N 32u
 typedef struct {
@@ -410,7 +410,7 @@ static void yard_bank_load(void)
     clp_bank_index();
     clp_house(ybank.hon, ybank.hv, ybank.hrtype);
 }
-/* PRESETS's list (0.10, Alex 2026-11-22): the families CHORDS EZ, LEADS EZ, HITS EZ, CHORDS HRD, LEADS HRD, HITS HRD,
+/* PRESETS's list (0.10, the maintainer 2026-11-22): the families CHORDS EZ, LEADS EZ, HITS EZ, CHORDS HRD, LEADS HRD, HITS HRD,
  * OTHER (clp.h), each YARD's own sounds first, then the user's, then Clipper's. An entry: PL_YARD | YARD's own,
  * PL_USER | the user's (its place in yuser), PL_CLP | Clipper's (its place in clp's list); set.sound its place here */
 #define PL_YARD 0x0000u
@@ -639,7 +639,7 @@ static void sq_recover(void)             /* main loop: after a loss, once the qu
 
 /* the engine the render plays: 0 mvane yard's synth (synth.c), 1 Clipper's (clp.c); a change silences the other first */
 static volatile uint8_t eng_want, eng_now;
-/* the render's own timing (0.10, Alex 2026-11-22: xruns that seem to come with a change of sound): each block's time
+/* the render's own timing (0.10, the maintainer 2026-11-22: xruns that seem to come with a change of sound): each block's time
  * against its budget; the worst since the latest change of sound past its first second (rt_pk), the worst in that
  * first second (rt_sw), in % of the budget. The main loop marks the change (rt_mark) */
 static volatile uint32_t rt_pk, rt_sw, rt_blocks, rt_mark_at;
@@ -812,14 +812,14 @@ static void bus(uint32_t st, uint32_t d1, uint32_t d2, uint32_t to)
 /* The ARP plays what would sound (NOTES: the keys held; CHORDS: the chord's voices; MIDI in's notes) one step at a
  * time, at its tempo and rate: each step a note of them by its mode (CHORD: all of them), for GATE of the step, over
  * OCTAVES octaves, on the channel of the note it comes from (so that note's pressure and bend shape it), at its
- * velocity. ARP tapped: on, off (as most firmwares have it, Alex 2026-11-22); held: its layer, two pages (SELECT):
+ * velocity. ARP tapped: on, off (as most firmwares have it, the maintainer 2026-11-22); held: its layer, two pages (SELECT):
  * MODE RATE GATE OCTAVES; TEMPO and LATCH (the notes kept after they are let go, until a new press after all were
  * let go). What it plays is what is recorded; a recording
  * plays back as it was, not arpeggiated */
 #define ARP_MAX 16u
 #define ARP_SEQ (ARP_MAX * 4u)
 static const char *const ARP_MODES[ARP_NMODES] = {"UP", "DOWN", "UP-DOWN", "DOWN-UP", "UP+DOWN", "RANDOM", "AS PLAYED",
-                                                 "CHORD", "SCALE"};   /* (0.16 SCALE: random over the scale, Alex) */
+                                                 "CHORD", "SCALE"};   /* (0.16 SCALE: random over the scale) */
 static const char *const ARP_RATES[6] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
 static const uint8_t ARP_DIV[6] = {1, 2, 3, 4, 6, 8};   /* steps a beat */
 static struct {
@@ -834,12 +834,12 @@ static struct {
     uint8_t rhy_i, rhy_ok, accent;       /* (which; parsed; this step's onset accented) */
     uint32_t onsets;                     /* RHYTHM's onsets since the first step (the accents carry on across loops) */
 } arp;
-/* (0.17, Alex: "if the current arp is playing at vel 127 and I lightly hit a key, the effect is more jarring than it
+/* (0.17: "if the current arp is playing at vel 127 and I lightly hit a key, the effect is more jarring than it
  * should be"; "we should probably vary velocity in arpeggiated notes") A step's velocity: VELO keeps that much of the
  * contrast between its note's velocity and the mean of the notes held (100% AS PLAYED, 0% EVEN: all at the mean; 40%
  * by default), never under ARP_VEL_MIN; FEEL (30% by default) accents the beat (its first step up, the half beat a
  * little, the others down) and adds a little randomness, as a player's hand would */
-/* (0.17.1, Alex: "recorded notes should be eligible for arpeggiation in much the same way as notes received live")
+/* (0.17.1: "recorded notes should be eligible for arpeggiation in much the same way as notes received live")
  * SOURCE, the ARP's third page: what it takes in. LIVE (as before): the keys, the chords and MIDI in; a recording
  * plays as it was. TAKE: the recording playing (its notes in the key and scale now set), the live playing direct.
  * BOTH: the two together. Kept in arp_latch's bits 1-2 (no room left in the settings record). The ARP's own steps are
@@ -847,7 +847,7 @@ static struct {
  * layer has the take as it was, not its arpeggio, and it is arpeggiated again as it plays) */
 static const char *const ARP_SOURCES[3] = {"LIVE", "TAKE", "BOTH"};
 static uint32_t arp_source(void) { return (set.arp_latch >> 1 & 3u) % 3u; }   /* (bits 1-2: RHYTHM above, 0.18) */
-/* (0.18, Alex: "Serpe-like rhythms, for the ARP mainly") RHYTHM, on the third page beside SOURCE: which of the ARP's
+/* (0.18: "Serpe-like rhythms, for the ARP mainly") RHYTHM, on the third page beside SOURCE: which of the ARP's
  * steps play, as a pattern in UPI, Serpe's notation (core/upi.h; leftmost the first step). An onset plays the next
  * note of the run (or the chord, CHORD); a rest plays nothing and lets the last note ring: GATE is then a share of the
  * time to the next onset, so a pattern's long notes are long. Accents ({100}...: per onset, carried on across loops,
@@ -1037,7 +1037,7 @@ static void arp_tick(uint32_t now)
     }
     arp_silence();                       /* (GATE 100%: legato, the last one held to here) */
     n = arp_run(idx, oct);
-    if (set.arp_mode == 8u) {            /* SCALE (0.16, Alex): a random tone of the scale, from the lowest note held up
+    if (set.arp_mode == 8u) {            /* SCALE (0.16): a random tone of the scale, from the lowest note held up
                                           * OCTAVES octaves (and its top), never the same twice in a row; on the lowest
                                           * note's channel, at its velocity */
         uint32_t lo = 0, k, c, cand[64], nc = 0, top, note;
@@ -1117,7 +1117,7 @@ static void arp_set(uint32_t on)         /* 0 off, 1 on, 2 on with LATCH */
 {
     static const char *const N[3] = {"OFF", "ON", "ON, LATCH"};
     if (!arp.on || !on) {                /* in or out: what sounds stops first (its offs would not find it) */
-        /* (0.16, Alex: "engaging the ARP stops the held chord") what is held, a chord (its key or HOLD) or keys in
+        /* (0.16: "engaging the ARP stops the held chord") what is held, a chord (its key or HOLD) or keys in
          * NOTES, is played again on the other side: into the ARP, or sounding as itself */
         arp_handover(on);
     } else if (arp.on == 2u && on != 2u)
@@ -1445,7 +1445,7 @@ void app_say(const char *a, const char *b)
 
 static int32_t out_note(int32_t n) { return clamp(n + 12 * set.octave, 0, 127); }
 
-/* MPE glide (0.11, Alex 2026-11-22): with SPREAD up (and MPE OUT on), a chord's moving voices glide each in its own
+/* MPE glide (0.11, the maintainer 2026-11-22): with SPREAD up (and MPE OUT on), a chord's moving voices glide each in its own
  * time: a new note starts on its own channel bent to the pitch of the note it takes over (the nearest left), and the
  * bend comes back to 0 over its voice's time, the lowest voice fastest, the highest slowest (GLIDE the lowest's time,
  * SPREAD how much longer the highest's: up to four times). The bend is MIDI: YARD, Clipper and an MPE synth on MPE
@@ -1867,7 +1867,7 @@ static void ov_lock(void)                /* the undo's words kept too, if they a
         take.start - (hist.head - rec_count(&hist)))
         hist.lock = ov.undo.start, hist.locked = 1;
 }
-/* (0.17, Alex: "the overdub should start right away instead of waiting for the next loop") REC while it loops: the
+/* (0.17: "the overdub should start right away instead of waiting for the next loop") REC while it loops: the
  * overdub from now. What the pass has played so far is copied into the history after the mark (rec_mark_splice), so
  * the pass captured at its end is whole, from its top. Right at the end of a pass, or with no room: from the next */
 static void ov_start_now(void)
@@ -1960,7 +1960,7 @@ static const char *sound_name(void)
 static void sound_change_hold(void)
 {
     rt_mark();
-    /* (0.16, Alex: the ARP stopped on quick turns of PRESETS) a chord whose return is still due (a turn less than
+    /* (0.16: the ARP stopped on quick turns of PRESETS) a chord whose return is still due (a turn less than
      * 40 ms after the last) counts as held too; with the ARP on, what it holds stays (only what sounds stops) */
     int keep = set.mode && (ui.chord_n || ui.resound_at) && ui.chord_key >= 0
                && (ui.hold || (ui.keys >> ui.chord_key & 1u));
@@ -2164,7 +2164,7 @@ static void clp_user_store(int fav)      /* (fav: as yard_store's) */
     app_say(fav > 0 ? "FAVOURITE" : fav < 0 ? "NOT A FAVOURITE" : "SAVED", t);
 }
 
-/* (0.17.1, Alex: tuning a factory sound's level made a copy of it each time) SAVE on a factory sound whose only change
+/* (0.17.1: tuning a factory sound's level made a copy of it each time) SAVE on a factory sound whose only change
  * is its LEVEL: the level kept for that factory sound (the bank's levels, FL_N of them), no copy; at 0 dB, the one
  * kept goes. 1 if it was that (or the list is full: said); 0, a user sound to make as before */
 static void level_text(int32_t h, char *val);
@@ -2236,8 +2236,8 @@ static const char *const QUANT_N[3] = {"OFF", "BASIC", "FULL"};
 static const char *const PLAY_N[4] = {"POLY", "MONO", "POLY+BR", "MONO+BR"};
 static int32_t layer_now(void) { return ui.held >= 0 ? ui.held : ui.latched; }
 static int clp_on(void);
-/* EDIT follows the knobs' page (Alex, 2026-11-22): on PLAY the chords' layer, on SOUND the sound's own editing. The
- * sound's layers (0.17, Alex: "the distinction between layers of FX is a bit confusing ... some envelope controls
+/* EDIT follows the knobs' page (2026-11-22): on PLAY the chords' layer, on SOUND the sound's own editing. The
+ * sound's layers (0.17: "the distinction between layers of FX is a bit confusing ... some envelope controls
  * appear in FX"), the same three for every sound, whatever its engine:
  *   EDIT (on SOUND)  the engine's own values: YARD's oscillators, filter and onset; a Clipper engine's eight
  *   ENV              the envelope: ATTACK DECAY SUSTAIN RELEASE (YARD: PLUCK for SUSTAIN, its one-knob pluck)
@@ -2292,7 +2292,7 @@ static const char *const YENV_N[4] = {"ATTACK", "DECAY", "PLUCK", "RELEASE"};
 static const char *const FX_N[2][4] = {{"DRIVE", "CHORUS", "DELAY", "REVERB"}, {"SPACE", "ROOM", "HOUSE", "-"}};
 static uint8_t fx_pg;                    /* FX's page: 0 the sends, 1 SPACE and ROOM */
 
-/* (0.17, Alex: house effects for all the factory sounds) FX's second page, K3 HOUSE: turned right, this sound's
+/* (0.17: house effects for all the factory sounds) FX's second page, K3 HOUSE: turned right, this sound's
  * CHORUS, REVERB, SPACE and ROOM go under every Clipper sound as it loads (DRIVE and DELAY as the bank has them: as
  * each sound has them, unless the page set them); left, off. Kept in the bank at once (yard.ysb: the page edits them
  * all); a user sound's own changes go over them */
@@ -2820,7 +2820,7 @@ static uint32_t midi_in_note(uint32_t st, uint32_t note, uint32_t vel)
     return m;
 }
 
-/* MIDI in while a recording plays (Alex, 2026-11-22: the Diosynth overdubbing on its one channel): what comes in on
+/* MIDI in while a recording plays (2026-11-22: the Diosynth overdubbing on its one channel): what comes in on
  * a channel the recording uses, or on channel 1 (MPE's master, whose breath, pressure and bend reach every voice),
  * goes to a member channel it does not use, highest first; so each overdub is on a channel of its own, and the
  * recording and the live part do not take each other's notes, breath or bend. None free: the first layer's channel.
@@ -2988,7 +2988,7 @@ static void input(void)
         } else if (k == B_REC)
             ui.rec_t = now ? now : 1u;
         else if (k == B_PLAY && (ui.held == B_ARP || ui.latched == B_ARP || arp.on)) {
-            /* (0.16, Alex) PLAY while the ARP is engaged (its layer open or held, or running: ARP lit): the ARP on,
+            /* (0.16) PLAY while the ARP is engaged (its layer open or held, or running: ARP lit): the ARP on,
              * off; with SEQ's layer open or held too, the recording with it (both stop if either runs, else both
              * start) */
             int seq = ui.held == B_SEQ || ui.latched == B_SEQ, on = seq ? !(arp.on || player.playing) : !arp.on;
@@ -3039,7 +3039,7 @@ static void input(void)
         }
     }
     if (ui.held >= 0 && !(btn >> ui.held & 1u)) {   /* a layer button let go: a tap opens or closes its page */
-        if (!ui.held_used)               /* (0.16, Alex: ARP as the other layers; PLAY starts and stops it) */
+        if (!ui.held_used)               /* (0.16: ARP as the other layers; PLAY starts and stops it) */
             ui.latched = ui.latched == ui.held ? -1 : ui.held;
         ui.held = -1;
         for (k = EN_K1; k < NE; k++)     /* (0.16) the knobs' labels unlit: they are another layer's now */
@@ -3440,7 +3440,7 @@ static void draw(void)
             r -= w + 8;
         }
         {                                /* the sound's measured cost (tools/clp_cost.c); the saw: LIGHT (about 12%
-                                          * on the FM-1 with a chord, under any of Clipper's: Alex 2026-11-22) */
+                                          * on the FM-1 with a chord, under any of Clipper's: the maintainer 2026-11-22) */
             w = text_w(&FONT_XS, COST_N[c & 1u]);
             if (r - w >= l) {
                 cv_text(r - w, 82, &FONT_XS, COST_N[c & 1u], C_GRAY);
@@ -3563,7 +3563,7 @@ int app_file_commit(uint32_t i, uint32_t size, uint32_t crc)
         t[10] = (char)('1' + i), t[11] = 0;
         if (take_dirty)                  /* (an unsaved take here: kept; the new one waits in its slot) */
             app_say(t, "IN: SEQ TO PLAY");
-        else {                           /* a take from the computer: its slot is the current one, PLAY plays it (Alex,
+        else {                           /* a take from the computer: its slot is the current one, PLAY plays it (the maintainer,
                                           * 2026-11-22: no more SEQ and SELECT after each transfer) */
             set.slot = (uint8_t)i;
             set_dirty = 1;

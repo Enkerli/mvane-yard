@@ -74,7 +74,7 @@ in a bend). The screen shows the mean load, not the worst block, so XR is the st
 
 ## Readings on the device
 
-Alex, 2026-11-22, the baseline phrase played from a slot (build 5f48553, with the expression slots):
+The maintainer, 2026-11-22, the baseline phrase played from a slot (build 5f48553, with the expression slots):
 
 | Sound | Engine, cost | CPU | Notes |
 | --- | --- | --- | --- |
@@ -88,7 +88,7 @@ Alex, 2026-11-22, the baseline phrase played from a slot (build 5f48553, with th
 Q rose by 344 a run: the phrase's 600 pressure messages at one instant, less the queue's 256. Quick successions of
 notes or chords raise the load most (voices starting while others release).
 
-Alex, 2026-11-22, the same phrase on ae3d64e (the second core back for every sound that splits; SAMPLE and WHEEL
+The maintainer, 2026-11-22, the same phrase on ae3d64e (the second core back for every sound that splits; SAMPLE and WHEEL
 splitting too):
 
 | Sound | CPU | Q (since power-on) |
@@ -105,17 +105,17 @@ HYBRID CLIPPER went from 33% to 25%, 80S HITS from up to 54% to about 40%: the s
 lightest sound by far (one core, no effect chain), a base to build on (roadmap). Q counts the phrase's 600 messages at
 one instant less what the render drained meanwhile (88 to 344 a run).
 
-**The effects and the CPU** (Alex, 2026-11-22: turning CHORUS off gains nothing, all four sends up costs nothing
+**The effects and the CPU** (2026-11-22: turning CHORUS off gains nothing, all four sends up costs nothing
 visible). Measured here on HYBRID CLIPPER with a chord, a block: 28.7 us with the effect buses gated off (every send
 0 for 20 s), 33.0 us with the sends just set to 0, 33.1 us with CHORUS 24, 34.4 us with all four at 127. So the buses
 cost about 15% of a light sound and their sends little more; the gate only acts after 20 s of silence. A per-bus gate
 (a bus off once its send is 0 and its tail has died, in well under a second) would give most of that 15% back while
-playing: the audit's "finer effect gate". Alex's taste, for the defaults: a little chorus (2 to 4), SPACE rather than
+playing: the audit's "finer effect gate". The maintainer's taste, for the defaults: a little chorus (2 to 4), SPACE rather than
 the REVERB send, usually no DRIVE or DELAY.
 
-**0.10's cost analysis, again** (Alex: some LIGHT sounds were close to MID or HEAVY). `make clp-cost` now plays
+**0.10's cost analysis, again** (asked: some LIGHT sounds were close to MID or HEAVY). `make clp-cost` now plays
 a chord of six with each sound's trim and expression slots, its second core's half timed apart (the FM-1 runs it
-alongside): a block's cost is about the longer half. Fit to Alex's readings: about 1.25% of the FM-1 a microsecond
+alongside): a block's cost is about the longer half. Fit to the maintainer's readings: about 1.25% of the FM-1 a microsecond
 here, plus 22%. Two tiers: EZ (15 us or less, about 40% with such a chord: 116 sounds) and HRD (221).
 
 **Xruns at a change of sound.** On this computer the block a sound loads in costs no more than its others (median
@@ -132,7 +132,7 @@ at its CUT (E6): those sounds lost the second core entirely (`tools/clp_split.c`
 on core 1 to none). Now an engine that splits takes the matrix's CUT or SHAPE, carried per voice; `make clp-split`
 (in CI) fails when any sound splits less with the slots. 185 of 337 sounds split; the rest are mono sounds (one
 voice) and the five engines Clipper keeps on one core: SAMPLE, VOICE, WHEEL, GRAIN, PHYS (72 sounds, among them the
-light polyphonic ones Alex likes). The screen shows x2 after CPU while the second core takes jobs, x1 lit when not.
+light polyphonic ones the maintainer likes). The screen shows x2 after CPU while the second core takes jobs, x1 lit when not.
 
 **SAMPLE and WHEEL on both cores** (0.10-dev). Clipper kept them on one core without saying why; their renders
 write only their own voice (SAMPLE reads its zone and the flash's data; WHEEL's bars and rotors are set by

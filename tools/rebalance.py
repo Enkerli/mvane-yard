@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Each sound's level rebalanced on playing as Alex plays (0.17.1; Alex, 2026-11-30: tuning the ARP at MASTER 100%,
+"""Each sound's level rebalanced on playing as the maintainer plays (0.17.1; the maintainer, 2026-11-30: tuning the ARP at MASTER 100%,
 "I found myself needing to adjust some of their levels, including reducing some"; his recordings: velocity a median
 57 to 63, no pressure with the ARP, single notes).
 
@@ -14,7 +14,7 @@ sound's), and the median sound stays where it is: the sounds move against each o
 is not louder. At most MAX_DB either way; a way of playing in which a sound's notes do not come to their level (a
 slow pad's ARP steps) is left out for it, and a chord sound's chords stay within CHORD_DB of the median's. A sound
 whose level is its pressure (a bowed string: PRESS_DB or more between pressure 64 and none) stays as calibrated,
-at pressure 64. The ARP steps are played an octave and two up, where Alex's ARP plays (a median note of 78). Writes app/clipper/gen/clp_trim.h (the table, each trim times its
+at pressure 64. The ARP steps are played an octave and two up, where the maintainer's ARP plays (a median note of 78). Writes app/clipper/gen/clp_trim.h (the table, each trim times its
 change) and app/synth.c (YARD's factory LEVELs); make clp-rebalance then runs clp-trim's fix (a sound limited past
 6 dB played hard comes down) and the loudness report.
   python3 tools/rebalance.py CLP_REAL.txt YARD_REAL.txt
@@ -82,7 +82,7 @@ def main(argv):
             q = table[r["engine"]][r["preset"]] * 10 ** (r["db"] / 20)
             table[r["engine"]][r["preset"]] = int(min(130000, max(1, round(q))))
     head = src[:src.index("static const uint32_t")]
-    head = head.rstrip(" */\n") + ("; then rebalanced on\n * Alex's playing (tools/rebalance.py: velocity 60, no pressure, "
+    head = head.rstrip(" */\n") + ("; then rebalanced on\n * the maintainer's playing (tools/rebalance.py: velocity 60, no pressure, "
                                    "ARP steps, single notes, chords; at most %.0f dB) */\n" % MAX_DB) \
         if "rebalanced" not in head else head
     with open(TRIM, "w") as f:

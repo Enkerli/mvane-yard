@@ -20,9 +20,9 @@ enum { SP_TONE, SP_REL, SP_GLIDE, SP_ATTACK, SP_DECAY, SP_RES, SP_DETUNE, SP_SUB
 #define SP_N_10 9u                       /* (0.10's, the first nine) */
 #define SYNTH_WAVE(v) ((v) < 43u ? 0u : (v) < 85u ? 1u : 2u)   /* 0 saw, 1 pulse, 2 triangle */
 #define SYNTH_FMODE(v) ((v) < 43u ? 0u : (v) < 85u ? 1u : 2u)  /* 0 lowpass, 1 bandpass, 2 highpass */
-/* ONSET (0.15, Alex: Vane's attack transients): a noise burst at each note's start, Vane's ten synthesised ones
+/* ONSET (0.15: Vane's attack transients): a noise burst at each note's start, Vane's ten synthesised ones
  * (Assets/transients/gen_inharmonic.py, its recipes), over the note whatever its envelope; ONSET LVL its level */
-/* LEVEL (0.16, Alex: sounds "vary widely in overall loudness"): the sound's own level, in half dB from 64 (0 dB),
+/* LEVEL (0.16: sounds "vary widely in overall loudness"): the sound's own level, in half dB from 64 (0 dB),
  * -12 to +12 dB as the panel turns it (40..88); 0, a sound from before it, is 0 dB too. The factory sounds' are
  * measured (make loud: the same ordinary phrase to -18 dB, as Clipper's trims) */
 #define SYNTH_LEVEL_DB(v) ((v) ? ((float)(v) - 64.0f) * 0.5f : 0.0f)

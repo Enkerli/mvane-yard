@@ -1,4 +1,4 @@
-# POLY COMP (0.17.2, Alex: the ARP's single notes 12 to 14 dB under his block chords, the headphones distorting on
+# POLY COMP (0.17.2: the ARP's single notes 12 to 14 dB under his block chords, the headphones distorting on
 # chords): GLO on the SOUND page, K4: OFF, HALF, FULL; a chord eased down by its number of notes (N^-a), a single
 # note as it was. app/build/host/mvane-yard_host app/tests/vcomp.txt app/build/host
 wait 600

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """The FM-1 firmware and the native VIBE FM port agree (tests/run_tests.sh runs it, so every release checks it).
 
-Alex (2026-11-24): "we need to make sure versions are in sync by the time we do a new release". Both versions come
+The maintainer (2026-11-24): "we need to make sure versions are in sync by the time we do a new release". Both versions come
 from the release's tag (release.yml, vibe/ci.sh); what can drift is what each side lists by hand:
   - the ARP's modes and rates (app/app.c, vibe/mvane-yard-native/mvane_yard.c), in the same order: a settings file
     moves between the two, its numbers mean the same;

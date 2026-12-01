@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* LOUD (0.16, Alex: headphones straight from the FM-1 too quiet, its analog stage clean and flat into a line input,
+/* LOUD (0.16: headphones straight from the FM-1 too quiet, its analog stage clean and flat into a line input,
  * weaker into headphones): an optional gentle compressor on the output, after both engines, so the average comes up
  * and the peaks stay where they were. Stereo-linked; a peak follower (1 ms attack, about 400 ms release) sets the
  * gain once a block, glided across it: OFF; +3 DB; +6 DB (below). At the ceiling the output stays at or under it. A last soft knee keeps any overshoot from clipping. It works on the render, so the USB recording
@@ -16,7 +16,7 @@ static const char *const LOUD_NAMES[LOUD_STEPS] = {"OFF", "+3 DB", "+6 DB"};
 typedef struct { float env, g; } loud_t;
 
 /* Each step: its threshold and ratio, its makeup the most that keeps a peak at the ceiling at the ceiling,
- * (ceiling - threshold) x (1 - 1 / ratio). With 11 dB or so between a held chord's peaks and its average (Alex's
+ * (ceiling - threshold) x (1 - 1 / ratio). With 11 dB or so between a held chord's peaks and its average (the maintainer's
  * recordings, 2026-11-24), the average comes up only by what the peaks go down: +3 DB, 2:1 from 12 dB under the
  * ceiling (makeup 4.5 dB: a chord about +3); +6 DB, 4:1 from 15 dB under (makeup 9 dB: about +6), quiet tails
  * and reverbs brought up most */

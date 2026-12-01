@@ -1,6 +1,6 @@
 # User testing: a newcomer with the manual and the panel
 
-A way to find what the manual and the panel leave unclear before a person trips on it (Alex, 2026-11-23: "it's
+A way to find what the manual and the panel leave unclear before a person trips on it (2026-11-23: "it's
 unclear to me how to move between global settings, how to switch the USB audio and go through poly+br"). A tester
 (a person, or a synthetic user: an agent told to know only what is written here and in the manual) gets the tasks
 below, the manual (`docs/MANUAL.md`, as the Hub links it) and the FM-1 in the host simulator, and does each task by

@@ -1,4 +1,4 @@
-# A Clipper sound's own LEVEL (0.17.1, Alex: LEVEL the same on both engines): EDIT on the SOUND page, its third page,
+# A Clipper sound's own LEVEL (0.17.1: LEVEL the same on both engines): EDIT on the SOUND page, its third page,
 # K3 (as YARD's), half a dB a turn, CC 29 (recorded); over the factory trim; each sound loads at 0 dB; SAVE keeps it
 # with the sound. app/build/host/mvane-yard_host app/tests/clp_level.txt app/build/host
 wait 600

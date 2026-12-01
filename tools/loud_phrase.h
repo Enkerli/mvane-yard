@@ -4,7 +4,7 @@
  * them, 1.5 s each; a mono sound, a line of eight notes, 0.4 s each, on one channel. Loudness: K-weighted (BS.1770's
  * two filters, at 44.1 kHz), the mean square of 400 ms blocks over 75% overlap, gated at -70 and then 10 dB under
  * that mean (as LUFS is), in dB of full scale (24 bits).
- * (0.17.1, Alex: "calibrate all patches against a common single-note reference first") lp_line: the same line of
+ * (0.17.1: "calibrate all patches against a common single-note reference first") lp_line: the same line of
  * single notes for every sound, a chord sound too, at any velocity, pressure, note length and breath (CC 2), one
  * note at a time on channel 2; lp_wmax: its loudest window of any length (150 ms: a pluck's attack) */
 #include <math.h>

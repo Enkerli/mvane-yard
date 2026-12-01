@@ -8,11 +8,11 @@
  * cal: the phrase the trims were made from (chords, or a mono sound's line), its loudest 400 ms; one: a line of single
  * notes, 0.4 s each (velocity 100, pressure 64), its loudest 400 ms; att: single notes of 125 ms, their loudest 150 ms;
  * v64, v127: one at those velocities; breath: one with CC 2 at 80 in breath mode; peak: the hardest of them, dBFS
- * (0.17.1) --real: as Alex plays (his recordings: velocity a median 57 to 63, no pressure with the ARP), for
+ * (0.17.1) --real: as the maintainer plays (his recordings: velocity a median 57 to 63, no pressure with the ARP), for
  * tools/rebalance.py (make clp-rebalance), a line a sound, tab-separated:
  *   name engine preset mono arp line chord line64
  * arp: 16 single notes as the ARP plays them (1/16 at 120 BPM, GATE 50%: 62 ms on, 63 off), velocity 60, no
- * pressure, an octave and two up (Alex's ARP: a median note of 78), the whole passage's loudness (their mean power); line: single notes of 0.4 s, velocity 64, no pressure, the loudest 400 ms;
+ * pressure, an octave and two up (the maintainer's ARP: a median note of 78), the whole passage's loudness (their mean power); line: single notes of 0.4 s, velocity 64, no pressure, the loudest 400 ms;
  * chord: the calibration phrase at velocity 64, no pressure (a mono sound: its line), the loudest 400 ms; line64:
  * line with pressure 64 (a sound whose level is its pressure: line64 well over line) */
 #include <stdio.h>

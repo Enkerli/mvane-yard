@@ -2038,7 +2038,7 @@ static void slot_step(int d)             /* SLOT: the next or previous (a record
     slot = (uint8_t)((slot + 8u + (uint32_t)d) % 8u);
     slot_load();
 }
-/* ---- the pads (Alex, 2026-11-22: the recording slots): a 4 x 4 grid, pad 0 top left
+/* ---- the pads (2026-11-22: the recording slots): a 4 x 4 grid, pad 0 top left
  *   1 2 3 4  /  5 6 7 8    the slots: a tap goes to it (a recording not saved: warned first); on the one open: PLAY
  *   REC PLAY STOP LOOP     REC as the button (tapped, held), PLAY, STOP, LOOP on / off
  *   SAVE UNDO HOLD ARP     SAVE into the slot, UNDO the last overdub (while it loops), HOLD, the ARP on / off

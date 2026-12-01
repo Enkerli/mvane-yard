@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Each Clipper sound's trim (clp.c, fx.c CLP_TRIM), by loudness (0.16; Alex: "patches vary widely in overall loudness,
+/* Each Clipper sound's trim (clp.c, fx.c CLP_TRIM), by loudness (0.16; the maintainer: "patches vary widely in overall loudness,
  * some almost inaudible, with the same MIDI"): before, the trim only kept the hardest playing under the limiter, so a
  * pluck's peaks set its level and ordinary playing came out up to 17 dB under the median sound.
  * Now: the ordinary phrase (tools/loud_phrase.h: four-note chords at velocity 100, moderate pressure; a mono sound, a
  * line) is measured at its loudest moment (400 ms, K-weighted), and the trim brings it to TARGET_DB (-18; -26 before the outputs went up 8 dB), up to +12 dB,
  * as far as the hardest playing (reduction(): velocity 127, pressure 100, chords of six) leaves the master limiter
- * working at most LIM_MAX_DB (6), the grit Alex heard at 11 dB (2026-11-22) far off. Writes app/clipper/gen/clp_trim.h
+ * working at most LIM_MAX_DB (6), the grit the maintainer heard at 11 dB (2026-11-22) far off. Writes app/clipper/gen/clp_trim.h
  * (Q15, above 32768 a boost), then plays every sound again with its trim: the spread and the limiting left.
  *   make clp-trim */
 #include <math.h>
@@ -20,14 +20,14 @@ int plat_cpu2_wait(void) { return 0; }
 static int32_t lr[512];
 static double TARGET_DB = -18.0;   /* (TARGET=, LIM= in the environment: to try others) */
 static double LIM_MAX_DB = 6.0;
-/* (0.17.1, Alex: "halfway") a chord sound is matched on chords (four notes and a bass), a mono one on a line; played
+/* (0.17.1: "halfway") a chord sound is matched on chords (four notes and a bass), a mono one on a line; played
  * a note at a time, the chord sounds came out a median 6.2 dB under (make loud-report). Halfway: the chord sounds'
  * phrase POLY_UP_DB over the target, so a single note is about 3 dB under a mono sound's and a chord about 3 dB over
  * (a static N^-a, a about 0.25: no gain riding the voices) */
 static double POLY_UP_DB = 3.0;
 static double target_of(unsigned s) { return TARGET_DB + (clp_sound_mono(s) ? 0.0 : POLY_UP_DB); }
 #define BOOST_MAX_DB 12.0
-#define HARD_PRS 100u        /* (Alex's recordings to 2026-11-22: pressure's median 31, its highest 112) */
+#define HARD_PRS 100u        /* (the maintainer's recordings to 2026-11-22: pressure's median 31, its highest 112) */
 
 static void settle(unsigned blocks)
 {
@@ -62,7 +62,7 @@ static double loud(unsigned s, int32_t q)      /* the ordinary phrase's loudest 
 
 /* dB the limiter took off, at its deepest, played hard: velocity 127 and pressure on every note, chords of six
  * struck every quarter second over a held bass, eight of them; a mono sound, eight notes. Pressure HARD_PRS, not 127:
- * Alex's playing never reaches it, and 127 made some sounds 25 dB louder than ordinary playing */
+ * The maintainer's playing never reaches it, and 127 made some sounds 25 dB louder than ordinary playing */
 static double reduction(unsigned s, int32_t q)
 {
     static const uint8_t CH[4][5] = {{52, 55, 59, 64, 67}, {57, 60, 64, 67, 72}, {53, 57, 60, 62, 65}, {55, 59, 62, 65, 67}};

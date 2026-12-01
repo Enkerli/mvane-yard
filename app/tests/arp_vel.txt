@@ -1,4 +1,4 @@
-# The ARP's velocity (0.17, Alex: a light key under a loud ARP was jarring; the steps all alike): VELO keeps 40% of
+# The ARP's velocity (0.17: a light key under a loud ARP was jarring; the steps all alike): VELO keeps 40% of
 # each note's contrast with the mean of the notes held (at least 32), FEEL (30%) accents the beat and adds a little
 # randomness. ARP's second page: K3 VELO, K4 FEEL. app/build/host/mvane-yard_host app/tests/arp_vel.txt app/build/host
 wait 600

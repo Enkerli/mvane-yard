@@ -1,4 +1,4 @@
-# House effects (0.17, Alex: "house effects for all factory sounds"): FX's second page, K3 HOUSE right, and this
+# House effects (0.17: "house effects for all factory sounds"): FX's second page, K3 HOUSE right, and this
 # sound's CHORUS, REVERB, SPACE and ROOM go under every Clipper sound as it loads; a user sound's own changes over
 # them; kept in the bank across a restart; HOUSE left: off. app/build/host/mvane-yard_host app/tests/house.txt app/build/host
 wait 600

@@ -144,7 +144,7 @@ static uint32_t cpu1_ticks(void) { return 0; }
 #include "voice.c"
 #include "slicer.c"
 /* (mvane yard) each sound's trim (Q15, 32768 none): Clipper's levels suit a few notes, mvane yard's chords are six
- * (a bass and five), and the master limiter worked 11 dB on the median chord sound, audible as grit (Alex,
+ * (a bass and five), and the master limiter worked 11 dB on the median chord sound, audible as grit (the maintainer,
  * 2026-11-22). tools/clp_trim.c measures each sound (0.16: by loudness, its ordinary playing to one level, the
  * hardest held to 6 dB of limiting; above 32768 a boost) and writes gen/clp_trim.h. clp_load sets it */
 static int32_t clp_trim = 32768;
@@ -209,7 +209,7 @@ static const uint8_t CLP_EXPR[NENGINES][40];
 /* pressure's, slide's destination, by engine (N_ENGNAME). An engine whose voices split between the cores (voice.c
  * vs_ok) takes the matrix's CUT or SHAPE, which each voice carries: a slot on one of its EDIT values (E1..E8) would
  * write the part's values for each voice's call, which voice.c renders on this core after the other's (no split:
- * HYBRID GLASS PAD from about 50% to 78% on the FM-1, Alex 2026-11-22). The others take an EDIT value, free there */
+ * HYBRID GLASS PAD from about 50% to 78% on the FM-1, the maintainer 2026-11-22). The others take an EDIT value, free there */
 static const uint8_t CLP_EXPR_DST[NENGINES][2] = {
     {MT_CUT, MT_CUT},       /* ANALOG   (splits) */
     {MT_CUT, MT_SHAPE},     /* DIGITAL  (splits) */
@@ -361,7 +361,7 @@ void clp_init(void)
 }
 
 /* the sounds' order. As made: the engines in an order for chords (Clipper's sounds within each), also the order a
- * settings record from before 0.10 counts by (clp_sound_old_key). Banked (the default, Alex 2026-11-22): by family,
+ * settings record from before 0.10 counts by (clp_sound_old_key). Banked (the default, the maintainer 2026-11-22): by family,
  * as each sound behaves (tools/clp_bank.c, gen/clp_bank.h): CHORDS LIGHT, CHORDS (poly, sustained), HITS LIGHT, HITS
  * (poly, short), LEADS (mono, sustained: a wind controller's), OTHER (mono and short, Clipper's FX); within one, by
  * Clipper's kind (its ui.c BANK[], gen/clp_kind.h: pads, organs, keys, stabs, plucks, leads, basses), then as made */
@@ -382,7 +382,7 @@ static const uint8_t CLP_FAM[NENGINES][40];
 static const uint8_t CLP_COST[NENGINES][40];
 #endif
 static const char *const CLP_KIND_N[CK_NONE + 1] = {"BASS", "KEYS", "ORGAN", "PAD", "LEAD", "PLUCK", "STAB", "FX", ""};
-/* the families PRESETS runs through (Alex, 2026-11-22): the light ones first, by use, then the same for the heavy;
+/* the families PRESETS runs through (2026-11-22): the light ones first, by use, then the same for the heavy;
  * EZ and HRD say the load, not the sound's size */
 static const char *const CLP_FAM_N[7] = {"CHORDS EZ", "LEADS EZ", "HITS EZ", "CHORDS HRD", "LEADS HRD", "HITS HRD",
                                          "OTHER"};
@@ -419,7 +419,7 @@ static void clp_order(void)
                                     1 /* DIGITAL */, 7 /* WHEEL */, 2 /* PHASE */, 5 /* VOICE */, ENGI_MACRO,
                                     ENGI_PHYS, 6 /* TRIO */, ENGI_VPS, ENGI_TERRAIN, ENGI_WAVE, ENGI_WSEQ,
                                     ENGI_VECTOR, ENGI_GRAIN, 4 /* SAMPLE */};
-    /* (left out, Alex 2026-11-21: ACID, NOISE, LOFI; their code stays, out of the list) */
+    /* (left out, the maintainer 2026-11-21: ACID, NOISE, LOFI; their code stays, out of the list) */
     static uint32_t rk[CLP_NSOUNDS];
     uint32_t k, e, p, i, j;
     clp_n = 0;
@@ -749,7 +749,7 @@ void clp_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     for (b = 0; b + CTL <= n; b += CTL) {        /* Clipper's blocks (audio.c audio_block): Q15 -> 24-bit */
         uint32_t i;
         mix_block(lr + 2u * b, CTL);
-        for (i = 0; i < 2u * CTL; i++) {         /* (0.16, Alex: sustained sounds too quiet in a room) x 2.5 (+8 dB)
+        for (i = 0; i < 2u * CTL; i++) {         /* (0.16: sustained sounds too quiet in a room) x 2.5 (+8 dB)
                                                   * after the limiter, not into it: the ceiling about -3 dBFS, was
                                                   * -11; YARD the same (synth.c), so the two stay matched */
             int32_t v = lr[2u * b + i] * 320;

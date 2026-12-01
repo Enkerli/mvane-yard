@@ -279,7 +279,7 @@ if the headphones distort at the top of MASTER, lower PHONES MAX (GLO on the SOU
 or N^-0.5 (FULL: five notes -7 dB, about what five notes add over one). A single note, a mono sound: untouched. It
 follows the number of notes held, never the level: velocity, pressure, breath and the envelopes answer as before. Down
 at once when notes are added, back up only as the ones let go die away (a chord's tails never swell). On the FM-1's
-headphone output, which distorts on loud chords well before USB or a line input does (Alex, with a MiniFuse 2): FULL
+headphone output, which distorts on loud chords well before USB or a line input does (with a MiniFuse 2): FULL
 leaves chords clean at a MASTER where the ARP is loud enough. OFF by default, kept with SAVE (in LOUD's byte);
 natively, the DAW parameter Poly comp.
 
@@ -339,10 +339,10 @@ LEVEL (dB) sets it on many sounds at once (favourites only, if ticked); 0 brings
 
 **Loudness, measured** (`make loud-report`, `build/desktop/loud_report.md`): every sound played several ways beside
 the phrase its trim was made from: single notes, short notes (the attack), velocity 64 and 127, breath. As of 0.17.1:
-the chord sounds (polyphonic) are calibrated **halfway** (Alex's choice, 0.17.1): on their chords 3 dB over a mono
+the chord sounds (polyphonic) are calibrated **halfway** (the maintainer's choice, 0.17.1): on their chords 3 dB over a mono
 sound on its line, so a single note of theirs is a median 3.4 dB under a mono sound's (6.2 before) and a chord about
 3 dB over; within a family single notes spread 2 to 5 dB. A static offset (no gain riding the number of voices);
-velocity (a median 6 dB from 64 to 127) and breath answer as before. Then **rebalanced on how Alex plays**
+velocity (a median 6 dB from 64 to 127) and breath answer as before. Then **rebalanced on how the maintainer plays**
 (`make clp-rebalance`, 0.17.1: his recordings, velocity a median 57 to 63, no pressure with the ARP, its notes a
 median of F#5): each sound moved by the median of its distances from the others in ARP steps, single notes and
 chords at velocity 60 and no pressure, up to 9 dB (a slow pad's ARP steps left out; a chord sound's chords kept

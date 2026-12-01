@@ -216,7 +216,7 @@ export function fromJson(d, names) {            // the lists -> yard.ysb's bytes
   return out;
 }
 
-// (0.17, Alex: "applying some similar FX across the board") the same changes on many Clipper sounds: values
+// (0.17: "applying some similar FX across the board") the same changes on many Clipper sounds: values
 // {label or #id: value} (CHO, REV, DLY, DST, SPACE, or any of a sound's parameters), each replacing that parameter's
 // change or added; reverb a model's name, or null (as each has it); favourites: only those. A sound that would pass
 // OV changes keeps its own. -> {done, skipped: [{name, why}]}; as tools/ysb.py fx

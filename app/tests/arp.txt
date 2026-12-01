@@ -1,5 +1,5 @@
 # The ARP (0.12): its layer, held or tapped open (0.16), MODE RATE GATE OCTAVES, SELECT to TEMPO LATCH; PLAY in
-# the layer turns it on, off (0.16, Alex; before, a tap of ARP did). It plays
+# the layer turns it on, off (0.16; before, a tap of ARP did). It plays
 # what would sound, a step at a time. app/build/host/mvane-yard_host app/tests/arp.txt app/build/host
 wait 600
 spin ALGO -1
@@ -142,7 +142,7 @@ wait 20
 expect arp 0
 expect playing 0
 tap ARP
-# (0.16, Alex: "engaging the ARP stops the held chord") CHORDS: a chord held with HOLD goes into the ARP when it
+# (0.16: "engaging the ARP stops the held chord") CHORDS: a chord held with HOLD goes into the ARP when it
 # starts, and sounds again as a chord when it stops
 press ARP
 spin K1 2

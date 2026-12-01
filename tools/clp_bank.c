@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* mvane yard's families of Clipper's sounds, by how each behaves (Alex, 2026-11-22): a chord held 2.5 s (a mono sound:
+/* mvane yard's families of Clipper's sounds, by how each behaves (2026-11-22): a chord held 2.5 s (a mono sound:
  * one note), its level over the last half second against its peak: sustained if within 15 dB; Clipper's own kind
  * (gen/clp_kind.h) decides where it is clear (PAD, ORGAN hold; PLUCK, STAB are short; FX). Then
  *   CHORDS  polyphonic, sustained (pads, strings, organs, keys that hold): for chords

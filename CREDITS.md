@@ -5,7 +5,7 @@ mvane yard stands on other people's firmware for the M-VAVE FM-1, and on their i
 ## Coral Flower
 
 [Coral Flower](https://github.com/FicusFicusov/CoralFlower) by FicusFicusov (GPL-3.0), a fork of ChoralRoot FM-1 by
-Quixotic7, itself after Felucca, is the instrument mvane yard's chord mode grew from. Alex plays it by pressing keys
+Quixotic7, itself after Felucca, is the instrument mvane yard's chord mode grew from. The maintainer plays it by pressing keys
 for successions of chords that go well together, then replays a sequence through other sounds, and mvane yard was
 asked to keep that joy. What comes from it:
 
@@ -47,11 +47,11 @@ strings by Emilie Gillet, MIT), the PHASE engine's waveforms (CrispyZebra by Leo
 - The FM-1 Firmware Hub (TheFirmwareHub) and its VIBE FM plugin, which runs mvane yard in a DAW.
 - `zvenson/fm1-build`, the shared release builder.
 
-## Alex's own
+## The maintainer's own
 
-The harmony and voice-leading ideas come from Alex's [music-suite](https://github.com/Enkerli/music-suite) and
-ProgGenie (see [docs/CONTEXT.md](docs/CONTEXT.md)); Alex's pitch-class sets PCO and Noodling come from their Exquis
-layouts; the PAIRS voicing (3rd and 7th under root and 5th) is how Alex voices sevenths.
+The harmony and voice-leading ideas come from the [music-suite](https://github.com/Enkerli/music-suite) and
+ProgGenie (see [docs/CONTEXT.md](docs/CONTEXT.md)); the maintainer's pitch-class sets PCO and Noodling come from their Exquis
+layouts; the PAIRS voicing (3rd and 7th under root and 5th) is how the maintainer voices sevenths.
 
 ## Fonts and words
 

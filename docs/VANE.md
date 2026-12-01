@@ -1,6 +1,6 @@
 # Toward Vane on mvane yard: what fits, and where (2026-11-23)
 
-Alex asked for "basic Vane" next (wavetables, attack transients), then waveguides, and WindCore if it can be adapted:
+The maintainer asked for "basic Vane" next (wavetables, attack transients), then waveguides, and WindCore if it can be adapted:
 this is the feasibility assessment, from measurements on a desktop computer (a Mac) and the FM-1's figures as the CI
 build reports them.
 The order it suggests is in [ROADMAP.md](ROADMAP.md) ("Next, sorted").
@@ -12,7 +12,7 @@ The order it suggests is in [ROADMAP.md](ROADMAP.md) ("Next, sorted").
 | Flash for code and tables | the app image 414,932 B of about 581 KB: **about 166 KB free** | the `.wasm` is 1.4 MB; no practical limit |
 | RAM, `.data` + `.bss` | 85,056 B of 98,304: **about 13 KB free** | up to 64 MB |
 | RAM, the pool (big buffers) | 326,736 B of 344,064: **about 17 KB free**; the history takes 128 KB of it | |
-| CPU | one YARD voice about 2% of a core (a six-voice chord about 12%, Alex's reading); the second core runs half the voices | a six-note chord on Clipper's heaviest sounds about 1% in Node on a desktop Mac; the VIBE's own figure to come |
+| CPU | one YARD voice about 2% of a core (a six-voice chord about 12%, the maintainer's reading); the second core runs half the voices | a six-note chord on Clipper's heaviest sounds about 1% in Node on a desktop Mac; the VIBE's own figure to come |
 
 The FM-1's limit is **memory before CPU**: anything with buffers (a waveguide's delay lines, a wavetable's levels) needs
 pool RAM that is spoken for. The way to free it is known (OPTIMIZATION.md): a configurable history (64 KB instead of
@@ -34,7 +34,7 @@ Vane's transient layer has two kinds of sample:
   Hub's line to `"CC0: Versilian Studios (VSCO-2-CE, VCSL)"`, which it accepts. Natively they cost nothing that matters.
 
 **Proposal:** YARD gets an ATTACK layer (the type and its level, pitched or not), the synthesised kinds first on both,
-the recorded ones natively, and on the FM-1 only if Alex wants them there.
+the recorded ones natively, and on the FM-1 only if the maintainer wants them there.
 
 ## Wavetables: natively first, then a compact FM-1 version
 

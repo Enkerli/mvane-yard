@@ -145,7 +145,7 @@ loud-report:   # (0.17.1) every sound under several ways of playing beside its c
 	python3 tools/loud_report.py $(B)/clp_report.txt $(B)/yard_report.txt > $(B)/loud_report.md
 	sed -n '/## The spread/,/## Expression/p' $(B)/loud_report.md
 
-clp-rebalance:   # (0.17.1) every sound's level on Alex's playing (tools/rebalance.py), then clp-trim's fix, then the report
+clp-rebalance:   # (0.17.1) every sound's level on the maintainer's playing (tools/rebalance.py), then clp-trim's fix, then the report
 	@mkdir -p $(B)
 	$(CC) -O2 -std=gnu99 -w -DPLAT_HOST -Iapp/clipper -Iapp/clipper/src -Iapp/clipper/gen -Iapp/clipper/hal tools/clp_loud.c -o $(B)/clp_loud -lm
 	$(CC) -O2 -std=c99 -w -Ibase/include tools/yard_loud.c -o $(B)/yard_loud -lm

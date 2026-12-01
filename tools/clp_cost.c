@@ -3,7 +3,7 @@
  * and five voices; a mono sound, a note), its trim and expression slots in place, the second core's half of the
  * voices timed apart (a job run while this core waits, as the FM-1 runs it alongside): the block's cost on the FM-1
  * is about the longer of the two halves. Then app/clipper/gen/clp_cost.h, a tier for each: 0 EZ, 1 HRD (over
- * CLP_EZ_US, about 40% of the FM-1 with such a chord: Alex's readings, 2026-11-22, fit at 1.25% a microsecond here
+ * CLP_EZ_US, about 40% of the FM-1 with such a chord: the maintainer's readings, 2026-11-22, fit at 1.25% a microsecond here
  * plus 22%). Prints each sound's figures, and the engines ranked.
  *   make clp-cost */
 #include <stdio.h>

@@ -28,11 +28,11 @@ void clp_select(uint32_t i);
  * reverb's model (-1: as it is); clp_changes: what differs now from the factory sound as it loaded (the macros and
  * sends first), at most max; the reverb's model now; a parameter's label (an EDIT value: engine's); P_COUNT */
 #define CLP_OV_MAX 14u
-/* (0.17, Alex: "house effects for all factory sounds") the same sends and SPACE under every sound as it loads: v the
+/* (0.17: "house effects for all factory sounds") the same sends and SPACE under every sound as it loads: v the
  * DRIVE CHORUS DELAY REVERB sends and SPACE (0..127; 0xFF: as each sound has it), rtype the reverb's model (-1: as it
  * is); on 0: none. They count as the sound's own (clp_changes leaves them out); a user sound's changes go over them */
 void clp_house(int on, const uint8_t v[5], int32_t rtype);
-/* (0.17.1, Alex: "expose LEVEL consistently across both engines") the sound's own LEVEL, over its factory trim (so
+/* (0.17.1: "expose LEVEL consistently across both engines") the sound's own LEVEL, over its factory trim (so
  * the trims can be measured again without losing it): half a dB a step, -36 (-18 dB) to +23 (+11.5 dB), 0 as each
  * sound loads. CC 29 sets it as YARD's LEVEL (64: 0 dB; 0, as YARD's from before it: 0 dB); a user sound keeps it as
  * the change CLP_ID_LEVEL (an id past Clipper's parameters: an earlier firmware leaves it out) */

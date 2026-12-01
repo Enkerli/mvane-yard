@@ -37,7 +37,7 @@ SCALES = [
     ("AUGMENTED", [0, 3, 4, 7, 8, 11]), ("MESSIAEN 3", [0, 2, 3, 4, 6, 7, 8, 10, 11]),
     ("MESSIAEN 4", [0, 1, 2, 5, 6, 7, 8, 11]), ("MESSIAEN 5", [0, 1, 5, 6, 7, 11]), ("MESSIAEN 6", [0, 2, 4, 5, 6, 8, 10, 11]),
     ("MESSIAEN 7", [0, 1, 2, 3, 5, 6, 7, 8, 9, 11]),
-    # Alex's, and the whole
+    # The maintainer's, and the whole
     ("PCO", [0, 1, 3, 4, 5, 7, 9, 10]), ("NOODLING", [0, 1, 4, 5, 6, 7, 10]), ("CHROMATIC", list(range(12))),
 ]
 

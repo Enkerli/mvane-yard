@@ -3,8 +3,8 @@
 
 #include "port.h"
 
-/* bright to dark (Alex, 2026-11-22): the diatonic modes, Lydian to Locrian (MAJOR, Ionian, the default); the
- * pentatonics; the blues; the other minors; the symmetric scales; Alex's own; the chromatic. Each a pitch-class set's
+/* bright to dark (2026-11-22): the diatonic modes, Lydian to Locrian (MAJOR, Ionian, the default); the
+ * pentatonics; the blues; the other minors; the symmetric scales; the maintainer's own; the chromatic. Each a pitch-class set's
  * number, bit 0 the tonic (music-suite's: C major 2741) */
 const chord_scale CHORD_SCALES[] = {
     {"LYDIAN", 2773u},     /* 0 2 4 6 7 9 11 */
@@ -25,8 +25,8 @@ const chord_scale CHORD_SCALES[] = {
     {"OCT H-W", 1755u},    /* half-whole: 0 1 3 4 6 7 9 10 */
     {"OCT W-H", 2925u},    /* whole-half: 0 2 3 5 6 8 9 11 */
     {"AUGMENTED", 2457u},  /* 0 3 4 7 8 11 */
-    {"PCO", 1723u},        /* Alex's pentatonic-compatible octatonic: 0 1 3 4 5 7 9 10 */
-    {"NOODLING", 1267u},   /* Alex's: 0 1 4 5 6 7 10 */
+    {"PCO", 1723u},        /* the maintainer's pentatonic-compatible octatonic: 0 1 3 4 5 7 9 10 */
+    {"NOODLING", 1267u},   /* the maintainer's: 0 1 4 5 6 7 10 */
     {"CHROMATIC", 4095u},
 };
 const unsigned CHORD_NSCALES = sizeof CHORD_SCALES / sizeof CHORD_SCALES[0];

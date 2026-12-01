@@ -222,7 +222,7 @@ for p in (os.path.join(here, "..", "docs", "media", "panel-map.svg"), os.path.jo
         f.write(svg)
 print(f"panel-map.svg: {W} x {H}")
 
-# ---- the cheat sheet (Alex, 2026-11-23: the map's top part, on the landing page): the knob pages and the layers in
+# ---- the cheat sheet (2026-11-23: the map's top part, on the landing page): the knob pages and the layers in
 # one accessible table, written into web/index.html (between its cheat markers) and web/cheatsheet.html (the Hub's
 # cheat link); the errands as tasks, their answers hidden, on a page of their own (web/tasks.html) ----
 def cell_html(c):                         # the name, then its values in small print

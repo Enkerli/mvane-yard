@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* POLY COMP, voice-count compensation (0.17.2, Alex: the ARP's single notes at MASTER 100% 12 to 14 dB under his
+/* POLY COMP, voice-count compensation (0.17.2: the ARP's single notes at MASTER 100% 12 to 14 dB under his
  * block chords on the same sound, so the headphones distort on chords when the ARP is loud enough): the engines'
  * output eased down as more notes are held, by N^-a (N the voices with their gate open): HALF a = 0.25 (five notes
  * -3.5 dB), FULL a = 0.5 (five notes -7 dB, about what five notes add over one). A single note, an ARP's step, a

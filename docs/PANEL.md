@@ -3,7 +3,7 @@
 *Kept for its reasoning; much of it was built, and some has moved since. What each control does now:
 [MANUAL.md](MANUAL.md) ("Controls") and the [cheat sheet](https://enkerli.github.io/mvane-yard/cheatsheet.html).*
 
-0.6's panel grew one control at a time (see [MANUAL.md](MANUAL.md)). Alex's notes after 0.6: SEQ / HOME are not how
+0.6's panel grew one control at a time (see [MANUAL.md](MANUAL.md)). The maintainer's notes after 0.6: SEQ / HOME are not how
 FM-1 firmwares move through clips (SELECT does, in the SEQ context); in play, K1 to K4 should make sense together,
 one page as Coral Flower's (QUANTIZE, KEY, SCALE, GLIDE), another for the synth's macros. This proposal follows the
 FM-1's habits (M-VAVE's firmware, Clipper, Coral Flower): PRESETS is the sound, SELECT moves through whatever the

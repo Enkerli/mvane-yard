@@ -11,7 +11,7 @@
   --bg: #f6f5f1; --card: #ffffff; --ink: #1d1f1e; --dim: #6a6f6c; --line: #dedbd3; --accent: #2f8f78;
   --accent-ink: #ffffff; --note: #2f8f78; --note-hi: #e08a3c; --err: #b3412e; --roll: #f1efe9;
 }
-/* light by default (Alex); dark on request, the footer's switch */
+/* light by default; dark on request, the footer's switch */
 :root[data-theme="dark"] {
   --bg: #141615; --card: #1d201f; --ink: #e9ebe8; --dim: #9aa19d; --line: #333836; --accent: #5ec2a8;
   --accent-ink: #0d1110; --note: #5ec2a8; --note-hi: #f0a35e; --err: #ef7a64; --roll: #171a19;
@@ -481,7 +481,7 @@ $("getAll").onclick = async () => {               // the recordings, and a word 
     await readTakeFromDevice();
   } catch (e) { say(`Couldn't read the recordings: ${e.message}`, true); }
 };
-// (0.16, Alex) one button: connect if need be, then everything in one ZIP: the recordings, your sounds and scales,
+// (0.16) one button: connect if need be, then everything in one ZIP: the recordings, your sounds and scales,
 // the settings, each in the form the page sends back
 $("backup").onclick = async () => {
   try {
@@ -814,7 +814,7 @@ $("yPut").onchange = async (e) => {
   } catch (err) { say(`Couldn't read ${f.name}: ${err.message}`, true); }
 };
 
-// (0.17, Alex) the same effects on many sounds at once (ysb.js fx, as tools/ysb.py fx and yard.py sounds --fx)
+// (0.17) the same effects on many sounds at once (ysb.js fx, as tools/ysb.py fx and yard.py sounds --fx)
 function fillRooms() {
   if (!clpNames || $("bROOM").options.length > 1) return;
   for (const r of clpNames.reverb.names) $("bROOM").append(Object.assign(document.createElement("option"), { value: r, textContent: r }));

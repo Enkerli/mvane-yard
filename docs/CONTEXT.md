@@ -1,6 +1,6 @@
-# Where mvane yard fits: Alex's Music Suite
+# Where mvane yard fits: the Music Suite
 
-mvane yard is one instrument in a family of Alex's music tools that share ideas, conventions and, where they can,
+mvane yard is one instrument in a family of music tools that share ideas, conventions and, where they can,
 code.
 
 ## The family
@@ -14,7 +14,7 @@ code.
 
 ## The name
 
-*Yard*, as Alex tells it: first hills, terrain, textures, a landscape with a weathervane; then a playground, a
+*Yard*, as the maintainer tells it: first hills, terrain, textures, a landscape with a weathervane; then a playground, a
 schoolyard. mvane yard is meant for playful exploration. The *vane* sits less inside the image, without disturbing it.
 
 ## Shared conventions
