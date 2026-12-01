@@ -3,13 +3,20 @@
  * steps. Each rule names the JS it follows; core/upi_test.c checks the two agree. No allocation, no floating point,
  * no recursion deeper than a combination's upi_terms (one level) and Bjorklund's build (bounded by the steps). */
 #include "upi.h"
-#include <string.h>
+#include "port.h"                       /* (no libc on the FM-1: mvane_copy, mvane_zero) */
 
 typedef struct {
     uint32_t n;
     uint8_t s[UPI_MAX];
 } upi_steps_t;
 
+static uint32_t upi_strlen(const char *s)
+{
+    uint32_t n = 0;
+    while (s[n])
+        n++;
+    return n;
+}
 static int upi_lower(int c) { return c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c; }
 static int upi_is_space(int c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
 static int upi_is_digit(int c) { return c >= '0' && c <= '9'; }
@@ -63,7 +70,7 @@ static void upi_rotate_right(upi_steps_t *o, int32_t by)
     r = (uint32_t)(((by % (int32_t)n) + (int32_t)n) % (int32_t)n);
     for (i = 0; i < n; i++)
         t[i] = o->s[(i + n - r) % n];
-    memcpy(o->s, t, n);
+    mvane_copy(o->s, t, n);
 }
 static void upi_euclid(uint32_t k, uint32_t n, int32_t rot, upi_steps_t *o)
 {
@@ -74,7 +81,7 @@ static void upi_euclid(uint32_t k, uint32_t n, int32_t rot, upi_steps_t *o)
         k = n;
     if (!k) {
         o->n = n;
-        memset(o->s, 0, n);
+        mvane_zero(o->s, n);
         return;
     }
     divisor = n - k;
@@ -103,7 +110,7 @@ static void upi_polygon(uint32_t k, uint32_t off, uint32_t n, upi_steps_t *o)
 {
     uint32_t i;
     o->n = n;
-    memset(o->s, 0, n);
+    mvane_zero(o->s, n);
     for (i = 0; i < k; i++)
         o->s[((i * n + k / 2u) / k % n + off) % n] = 1;
 }
@@ -320,7 +327,7 @@ static int upi_combine(upi_span_t t, upi_steps_t *o, int *handled)
             upi_terms[i].k = k, upi_terms[i].off = off;
         }
         o->n = L;
-        memset(o->s, 0, L);
+        mvane_zero(o->s, L);
         for (i = 0; i < nt; i++) {
             upi_steps_t p;
             upi_polygon(upi_terms[i].k, (uint32_t)(((upi_terms[i].off % (int32_t)L) + (int32_t)L) % (int32_t)L), L, &p);
@@ -355,13 +362,13 @@ static int upi_combine(upi_span_t t, upi_steps_t *o, int *handled)
             upi_polygon(tm->k, (uint32_t)(((tm->off % (int32_t)L) + (int32_t)L) % (int32_t)L), L, &p);
         else {
             p.n = L;
-            memset(p.s, 0, L);
+            mvane_zero(p.s, L);
             for (j = 0; j < tm->st.n; j++)
                 if (tm->st.s[j])
                     p.s[(j * L + tm->st.n / 2u) / tm->st.n % L] = 1;   /* round(j * L / n): L a multiple of n, exact */
         }
         if (!i) {
-            *o = p;
+            mvane_copy(o, &p, (unsigned)sizeof p);
             continue;
         }
         for (j = 0; j < L; j++)
@@ -396,7 +403,7 @@ static int upi_parse_term(upi_span_t t, upi_steps_t *o)
     }
     for (i = 0; i < sizeof SH / sizeof SH[0]; i++)
         if (upi_eq_ci(t, SH[i].name)) {
-            t.p = SH[i].upi, t.n = (uint32_t)strlen(SH[i].upi);
+            t.p = SH[i].upi, t.n = upi_strlen(SH[i].upi);
             break;
         }
     r.p = t.p, r.e = t.p + t.n;
@@ -510,7 +517,7 @@ not_morse:
         if (w < 1u || w > UPI_MAX)
             return -1;
         o->n = w;
-        memset(o->s, 0, w);
+        mvane_zero(o->s, w);
         for (i = 0; i < nd; i++) {        /* digit i (leftmost first) holds steps 4i..4i+3, its low bit first */
             uint32_t d = (uint32_t)upi_digit_val(t.p[2u + i], 16), b;
             for (b = 0; b < 4u; b++)
@@ -533,7 +540,7 @@ not_morse:
         if (w < 1u || w > UPI_MAX)
             return -1;
         o->n = w;
-        memset(o->s, 0, w);
+        mvane_zero(o->s, w);
         for (i = 0; i < nd; i++) {
             uint32_t d = (uint32_t)upi_digit_val(t.p[1u + i], 8), b;
             for (b = 0; b < 3u; b++)
@@ -592,7 +599,7 @@ not_morse:
         if (!upi_rd_end(&r) || len < 1u || len > UPI_MAX)
             return -1;
         o->n = len;
-        memset(o->s, 0, len);
+        mvane_zero(o->s, len);
         for (i = 0; i < ni; i++)
             if (idx[i] < len)
                 o->s[idx[i]] = 1;
@@ -617,11 +624,11 @@ not_morse:
 
 int upi_parse(const char *text, upi_pattern *p)
 {
-    upi_span_t t = {text ? text : "", text ? (uint32_t)strlen(text) : 0u};
+    upi_span_t t = {text ? text : "", text ? upi_strlen(text) : 0u};
     upi_steps_t st;
     uint32_t i, an = 0;
     uint32_t acc = 0;
-    memset(p, 0, sizeof *p);
+    mvane_zero(p, sizeof *p);
     p->n = 1;
     t = upi_trim(t);
     if (t.n && t.p[0] == '{') {          /* {1010}: the accents, per onset; anything but 0 and 1 ignored */
