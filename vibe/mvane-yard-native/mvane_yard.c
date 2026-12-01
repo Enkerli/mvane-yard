@@ -1237,7 +1237,7 @@ static void settings_load(void)          /* (the defaults are set; a good record
     page = rec.page ? PG_SOUND : PG_PLAY;
     slot = (uint8_t)(rec.slot & 7u), loop_on = (uint8_t)(rec.loop != 0);
     if (rec.arp_bpm >= 40u && rec.arp_bpm <= 240u && rec.arp_mode < ARP_NMODES && rec.arp_rate < 6u && rec.arp_gate >= 5u
-        && rec.arp_gate <= 100u && rec.arp_oct >= 1u && rec.arp_oct <= 4u && rec.arp_latch <= 5u) {   /* (the ARP's: as the FM-1 left them) */
+        && rec.arp_gate <= 100u && rec.arp_oct >= 1u && rec.arp_oct <= 4u && (rec.arp_latch >> 1 & 3u) <= 2u) {   /* (the ARP's: as the FM-1 left them; bits 3-7 its RHYTHM, 0.18) */
         set.arp_mode = rec.arp_mode, set.arp_rate = rec.arp_rate, set.arp_gate = rec.arp_gate, set.arp_oct = rec.arp_oct;
         set.arp_bpm = rec.arp_bpm, set.arp_latch = (uint8_t)(rec.arp_latch & 1u);   /* (bits 1-2: the FM-1's SOURCE, 0.17.1) */
     }

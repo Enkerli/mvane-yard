@@ -137,7 +137,11 @@ measured several ways (`make loud-report`). Next, by ear first:
 
 **A few sessions each**
 9. **The ARP, tweaked** (Alex): its degrees from the expression (pressure or slide: how far up the run, which
-   degree), rhythms that are not even (lengths, rests, accents; Serpe-like notation for a pattern as text), steps of
+   degree), rhythms that are not even (lengths, rests, accents; Serpe-like notation for a pattern as text: **begun in
+   0.18**: RHYTHM, the layer's third page beside SOURCE, eighteen patterns in UPI parsed on the device by
+   `core/upi.c`, checked against the suite's JS engine (`tools/gen_upi_vectors.mjs`, 99 cases); rests ring, GATE
+   spans to the next onset, accents precess. Next: the page's own rhythms typed as text (a bank entry, as the user's
+   scales); the native port's RHYTHM; per-onset lengths, `LS()`; maybe a step of two notes), steps of
    two or three notes and the full chord on chosen steps (comping), steps through the scale's degrees above the held
    notes; and **a RANDOM mode in the current scale** (SCALE, done in 0.16, unweighted), each degree weighted (the root most, then the fifth, the third,
    and so on: a histogram of degree frequency, a default from the corpus, editable on the page), a run never leaving

@@ -108,7 +108,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | **FX**, a YARD sound | none yet (YARD has no effects) | | | | |
 | **SEL**: SCALE | thousands (0 to 4) | hundreds | tens | units (at most 4095) | the named list, then yours; SAVE keeps the number in your list |
 | **SEQ**: RECORDINGS | SLOT (1 to 8) | LOOP (OFF, ON) | | | the slot |
-| **ARP** (PLAY while ARP is lit: the ARP on, off) | MODE / TEMPO / SOURCE | RATE / LATCH / - | GATE / VELO / - | OCTAVES / FEEL / - | the next page (three) |
+| **ARP** (PLAY while ARP is lit: the ARP on, off) | MODE / TEMPO / SOURCE | RATE / LATCH / RHYTHM | GATE / VELO / - | OCTAVES / FEEL / - | the next page (three) |
 
 ### Buttons and encoders
 
@@ -222,6 +222,34 @@ once; when the recording stops, its notes leave the ARP (LATCH too). Only the st
 overdub under TAKE keeps the recording's own notes and what you add, not the arpeggio, so it is arpeggiated afresh
 as it plays (and a note you overdub joins it on the next pass). Its settings are kept with SAVE;
 ON and LATCH are not (it starts off).
+
+**RHYTHM** (0.18, the third page, K2, beside SOURCE): which of the ARP's steps play. The step is still RATE, so at
+1/16 an eight-step pattern is half a bar. An onset plays the next note (or the chord, in CHORD); a rest plays nothing
+and lets the last note ring, and GATE is then a share of the time to the next onset, so a pattern's long notes are
+long. Accents lift a step's velocity halfway to 127; they count onsets, carrying on across loops, so ACCENT 3 IN 8
+moves its accent round the bar. On that page the screen shows the pattern: X an onset, > accented, . a rest. The
+rhythms are written in UPI, the notation of Serpe, the suite's rhythm explorer (leftmost the first step):
+
+| RHYTHM | UPI | What it is |
+|---|---|---|
+| EVEN | | every step (as before 0.18) |
+| TRESILLO | `E(3,8)` | `X..X..X.` |
+| CINQUILLO | `E(5,8)` | `X.XX.XX.` |
+| SON CLAVE | `[0,3,6,10,12]:16` | the 3-2 son clave |
+| RUMBA CLAVE | `[0,3,7,10,12]:16` | the 3-2 rumba clave |
+| BOSSA | `[0,3,6,10,13]:16` | the bossa nova clave |
+| BEMBE | `E(7,12)` | the bembé bell, in twelve |
+| E 5 OF 16, E 7 OF 16, E 9 OF 16 | `E(5,16)` ... | Euclidean, over a bar of sixteenths |
+| 3+3+2 | `A(3,3,2)` | eight grouped 3+3+2 |
+| AKSAK 2+2+3, AKSAK 2+2+2+3 | `A(2,2,3)`, `A(2,2,2,3)` | sevens and nines, as in Balkan and Turkish meters |
+| 3 OVER 4 | `P(3,0)+P(4,0)` | three against four, in twelve |
+| ACCENT 3 IN 8 | `{100}11111111` | every step, every third accented |
+| ACCENT 5 IN 16 | `{10000}E(12,16)` | twelve of sixteen, every fifth accented |
+| SHUFFLE | `101` | long, short (best at 1/8T) |
+| SOS | `M:sos` | Morse, for fun |
+
+Your own rhythms, typed on the page in the same notation, are next: the firmware already reads it all
+(`core/upi.h`). RHYTHM is kept with SAVE.
 
 ### MPE, wind controllers, MIDI in
 

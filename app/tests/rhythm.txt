@@ -1,0 +1,117 @@
+# RHYTHM (0.18): on the ARP's third page (K2, beside SOURCE), a pattern in UPI (Serpe's notation) over its steps. An onset plays the next
+# note, a rest plays nothing and lets the last ring (GATE: a share of the time to the next onset); accents lift the
+# velocity halfway to 127. app/build/host/mvane-yard_host app/tests/rhythm.txt app/build/host
+wait 600
+spin ALGO -1
+tap ARP
+tap PLAY
+tap ARP
+wait 20
+expect arp 1
+# RHYTHM, beside SOURCE: SELECT back from the first page reaches the third; K2 one on: TRESILLO (E(3,8), 10010010)
+press ARP
+spin SELECT -1
+spin K2 1
+wait 30
+shot rhythm.png
+expect arp_rhy 1
+# SOURCE (K1) and back keeps RHYTHM (they share a settings byte)
+spin K1 1
+expect arp_src 1
+expect arp_rhy 1
+spin K1 -1
+expect arp_src 0
+expect arp_rhy 1
+release ARP
+wait 20
+# UP at 1/16, 120 BPM: a step each 125 ms from 12 ms after the first key; GATE 50% of three steps (187 ms)
+key 7 down 100
+key 11 down 100
+wait 20
+expect arp_note 60
+expect arp_snd 1
+# the second step, a rest: nothing new, C still ringing
+wait 125
+expect arp_snd 1
+expect arp_note 60
+# past its gate (199 ms): silent through the third step, a rest too
+wait 80
+expect arp_snd 0
+# the fourth step (387 ms): an onset, E
+wait 170
+expect arp_note 64
+expect arp_snd 1
+# the seventh (762 ms): C again
+wait 375
+expect arp_note 60
+key 7 up
+key 11 up
+wait 200
+expect arp_snd 0
+# ACCENT 3 IN 8 ({100}11111111): every step, every third onset accented. VELO EVEN and FEEL OFF first (the second
+# page, K3 K4), so a step is the mean (100) and an accented one halfway to 127 (114)
+press ARP
+spin SELECT -1
+spin K3 -4
+spin K4 -3
+spin SELECT 1
+spin K2 1
+spin K2 1
+spin K2 1
+spin K2 1
+spin K2 1
+spin K2 1
+spin K2 1
+spin K2 1
+spin K2 1
+spin K2 1
+spin K2 1
+spin K2 1
+spin K2 1
+wait 30
+shot rhythm_accent.png
+release ARP
+wait 20
+key 7 down 100
+wait 20
+expect arp_vel 114
+wait 125
+expect arp_vel 100
+wait 125
+expect arp_vel 100
+wait 125
+expect arp_vel 114
+key 7 up
+wait 200
+# back to EVEN (K2 all the way down): every step plays
+press ARP
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+release ARP
+wait 20
+key 7 down 100
+key 11 down 100
+wait 20
+expect arp_note 60
+wait 125
+expect arp_note 64
+wait 125
+expect arp_note 60
+key 7 up
+key 11 up
+wait 200
+expect arp_rhy 0

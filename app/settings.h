@@ -41,7 +41,8 @@ typedef struct {
     uint8_t loop;                        /* 1: the take plays again from its start at its end (SEQ's LOOP) */
     uint8_t arp_mode, arp_rate, arp_gate, arp_oct;   /* the ARP's (ARP held): ARP_MODES, ARP_RATES, 5..100 %, 1..4 */
     uint8_t arp_bpm;                     /* its tempo, 40..240 (below 40: a record from before it, the defaults) */
-    uint8_t arp_latch;                   /* 1: ARP on keeps the notes let go (its LATCH, the layer's second page) */
+    uint8_t arp_latch;                   /* bit 0: ARP on keeps the notes let go (its LATCH, the layer's second page);
+                                          * bits 1-2 (0.17.1): its SOURCE; bits 3-7 (0.18): its RHYTHM (app.c ARP_RHYTHMS) */
     uint8_t onset, onset_lvl;            /* (0.15) YARD's ONSET and ONSET LVL (its p[]'s fourteenth and fifteenth) */
     uint8_t level;                       /* (0.16) YARD's LEVEL (its p[]'s sixteenth; 0: from before it, 0 dB) */
     uint8_t loud;                        /* (0.16) LOUD, the output's compressor: 0 OFF, 1 +3 DB, 2 +6 DB (app/loud.h), in

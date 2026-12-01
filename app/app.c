@@ -26,6 +26,7 @@
 #include "fastmath.h"
 #include "chords.c"
 #include "rec.c"
+#include "upi.c"                         /* (0.18) UPI, Serpe's rhythm notation: the ARP's RHYTHM */
 #include "synth.h"
 #include "clp.h"
 typedef char app_block_fits_synth[APP_BLOCK <= SYNTH_BLOCK ? 1 : -1];   /* synth_render's buffer holds a block */
@@ -35,6 +36,7 @@ typedef char app_block_fits_synth[APP_BLOCK <= SYNTH_BLOCK ? 1 : -1];   /* synth
 #define PHRASE_GAP_MS 3000u              /* REC tap: what followed the last silence this long */
 #define SLEEP_MS 4000u                   /* the history sleeps: a longer pause is kept as this long */
 #define ARP_NMODES 9u                    /* the ARP's modes (ARP_MODES) */
+static uint32_t arp_nrhy(void);          /* (0.18: RHYTHM's list, below with the ARP) */
 #define HOLD_KEY 25u                     /* F#5, the last black key */
 
 /* ---------------------------------------------------------------- settings --- */
@@ -171,7 +173,8 @@ static void settings_load(void)
     if (set.arp_bpm < 40u || set.arp_bpm > 240u || set.arp_mode >= ARP_NMODES || set.arp_rate > 5u || set.arp_gate < 5u
         || set.arp_gate > 100u || set.arp_oct < 1u || set.arp_oct > 4u)   /* (before the ARP: its defaults) */
         set.arp_mode = 0, set.arp_rate = 3, set.arp_gate = 50, set.arp_oct = 1, set.arp_bpm = 120;
-    if (set.arp_latch > 5u || (set.arp_latch >> 1) > 2u)   /* (bit 0 LATCH; bits 1-2, 0.17.1: SOURCE, 0..2) */
+    if ((set.arp_latch >> 1 & 3u) > 2u || (uint32_t)set.arp_latch >> 3 >= arp_nrhy())   /* (bit 0 LATCH; bits 1-2,
+                                          * 0.17.1: SOURCE, 0..2; bits 3-7, 0.18: RHYTHM) */
         set.arp_latch = 0;
     if (!(set.pcs & 0x8000u)) {          /* (before 0.12: the named scale's set, in 0.11's list) */
         static const uint16_t OLD[8] = {2741, 1453, 1709, 2477, 661, 1723, 1267, 2925};
@@ -839,6 +842,9 @@ static struct {
     uint8_t snd_n, snd_note[ARP_SEQ], snd_ch[ARP_SEQ], snd_take[ARP_SEQ];   /* sounding now (CHORD: several) */
     uint32_t next_ms, off_ms, rnd, vrnd, step;   /* (vrnd: FEEL's, apart from RANDOM's; step: steps since the first) */
     int32_t pos, dir;                    /* where in the run, and which way (the bouncing modes) */
+    upi_pattern rhy;                     /* (0.18) RHYTHM's pattern, parsed from ARP_RHYTHMS[rhy_i] */
+    uint8_t rhy_i, rhy_ok, accent;       /* (which; parsed; this step's onset accented) */
+    uint32_t onsets;                     /* RHYTHM's onsets since the first step (the accents carry on across loops) */
 } arp;
 /* (0.17, Alex: "if the current arp is playing at vel 127 and I lightly hit a key, the effect is more jarring than it
  * should be"; "we should probably vary velocity in arpeggiated notes") A step's velocity: VELO keeps that much of the
@@ -852,7 +858,47 @@ static struct {
  * recorded only from live notes: a step from the recording is not (the recording keeps its notes, so an overdub's
  * layer has the take as it was, not its arpeggio, and it is arpeggiated again as it plays) */
 static const char *const ARP_SOURCES[3] = {"LIVE", "TAKE", "BOTH"};
-static uint32_t arp_source(void) { return (set.arp_latch >> 1) % 3u; }
+static uint32_t arp_source(void) { return (set.arp_latch >> 1 & 3u) % 3u; }   /* (bits 1-2: RHYTHM above, 0.18) */
+/* (0.18, Alex: "Serpe-like rhythms, for the ARP mainly") RHYTHM, on the third page beside SOURCE: which of the ARP's
+ * steps play, as a pattern in UPI, Serpe's notation (core/upi.h; leftmost the first step). An onset plays the next
+ * note of the run (or the chord, CHORD); a rest plays nothing and lets the last note ring: GATE is then a share of the
+ * time to the next onset, so a pattern's long notes are long. Accents ({100}...: per onset, carried on across loops,
+ * so 3 over 8 onsets precesses) lift the velocity halfway to 127. The step is still RATE: at 1/16, E(3,8) is the
+ * tresillo over half a bar. EVEN: every step, as before. Kept in arp_latch's bits 3-7; the list is in the firmware
+ * for now, the page's own rhythms next */
+static const struct {
+    const char *name, *upi;
+} ARP_RHYTHMS[] = {{"EVEN", ""},
+                   {"TRESILLO", "E(3,8)"},
+                   {"CINQUILLO", "E(5,8)"},
+                   {"SON CLAVE", "[0,3,6,10,12]:16"},
+                   {"RUMBA CLAVE", "[0,3,7,10,12]:16"},
+                   {"BOSSA", "[0,3,6,10,13]:16"},
+                   {"BEMBE", "E(7,12)"},
+                   {"E 5 OF 16", "E(5,16)"},
+                   {"E 7 OF 16", "E(7,16)"},
+                   {"E 9 OF 16", "E(9,16)"},
+                   {"3+3+2", "A(3,3,2)"},
+                   {"AKSAK 2+2+3", "A(2,2,3)"},
+                   {"AKSAK 2+2+2+3", "A(2,2,2,3)"},
+                   {"3 OVER 4", "P(3,0)+P(4,0)"},
+                   {"ACCENT 3 IN 8", "{100}11111111"},
+                   {"ACCENT 5 IN 16", "{10000}E(12,16)"},
+                   {"SHUFFLE", "101"},
+                   {"SOS", "M:sos"}};
+#define ARP_NRHY (sizeof ARP_RHYTHMS / sizeof ARP_RHYTHMS[0])
+typedef char arp_rhythms_fit[ARP_NRHY <= 32u ? 1 : -1];   /* (five bits) */
+static uint32_t arp_nrhy(void) { return (uint32_t)ARP_NRHY; }
+static uint32_t arp_rhy(void) { return ((uint32_t)set.arp_latch >> 3) % ARP_NRHY; }
+static void arp_rhythm(void)             /* RHYTHM's pattern, when the choice changed */
+{
+    uint32_t i = arp_rhy();
+    if (arp.rhy_ok && arp.rhy_i == i)
+        return;
+    arp.rhy_i = (uint8_t)i, arp.rhy_ok = 1;
+    if (!ARP_RHYTHMS[i].upi[0] || upi_parse(ARP_RHYTHMS[i].upi, &arp.rhy) != 0)
+        arp.rhy.n = 0;                   /* EVEN (or not understood: as EVEN) */
+}
 static int arp_latch_on(void) { return set.arp_latch & 1u; }
 static int arp_wants(uint32_t to)        /* a note from here goes into the ARP (when it is on) */
 {
@@ -877,6 +923,8 @@ static uint32_t arp_velocity(uint32_t k)
         v += ((int32_t)((arp.vrnd >> 16) % 21u) - 10) * (int32_t)feel / 100;
     }
     v = v < ARP_VEL_MIN ? ARP_VEL_MIN : v > 127 ? 127 : v;
+    if (arp.accent)                      /* (0.18) RHYTHM's accent: halfway to 127 */
+        v += (127 - v + 1) / 2;
     arp_last_vel = (uint8_t)v;
     return (uint32_t)v;
 }
@@ -918,7 +966,7 @@ static int arp_take(uint32_t st, uint32_t d1, uint32_t d2, uint32_t to)
         arp.vel[i] = (uint8_t)d2, arp.down[i] = 1, arp.held++;
         if (arp.n == 1u && !arp.snd_n) { /* the first note: a step at once (12 ms on: the rest of a chord pressed
                                           * together joins it), from the start of the run */
-            arp.next_ms = plat_ms() + 12u, arp.pos = -1, arp.dir = 1, arp.step = 0;
+            arp.next_ms = plat_ms() + 12u, arp.pos = -1, arp.dir = 1, arp.step = 0, arp.onsets = 0;
         }
     } else if (i < arp.n) {
         if (arp.down[i])
@@ -973,7 +1021,7 @@ static void arp_tick(uint32_t now)
 {
     uint8_t idx[ARP_SEQ];
     int8_t oct[ARP_SEQ];
-    uint32_t n, step, i;
+    uint32_t n, step, i, ioi;
     if (arp.snd_n && (int32_t)(now - arp.off_ms) >= 0 && set.arp_gate < 100u)
         arp_silence();
     if (!arp.on || !arp.n) {
@@ -986,6 +1034,19 @@ static void arp_tick(uint32_t now)
     step = 60000u / set.arp_bpm / ARP_DIV[set.arp_rate % 6u];
     if ((int32_t)(now - arp.next_ms) > (int32_t)step)   /* (late by more than a step: from now) */
         arp.next_ms = now;
+    arp_rhythm();
+    ioi = 1;
+    arp.accent = 0;
+    if (arp.rhy.n) {                     /* (0.18) RHYTHM: a rest plays nothing, the last note rings on */
+        uint32_t s = arp.step % arp.rhy.n;
+        if (!upi_onset(&arp.rhy, s)) {
+            arp.next_ms += step;
+            arp.step++;
+            return;
+        }
+        ioi = upi_ioi(&arp.rhy, s);
+        arp.accent = (uint8_t)upi_accent(&arp.rhy, arp.onsets++);
+    }
     arp_silence();                       /* (GATE 100%: legato, the last one held to here) */
     n = arp_run(idx, oct);
     if (set.arp_mode == 8u) {            /* SCALE (0.16, Alex): a random tone of the scale, from the lowest note held up
@@ -1056,7 +1117,7 @@ static void arp_tick(uint32_t now)
             arp.snd_note[0] = (uint8_t)note, arp.snd_ch[0] = arp.ch[k], arp.snd_take[0] = arp.take[k], arp.snd_n = 1;
         }
     }
-    arp.off_ms = arp.next_ms + step * set.arp_gate / 100u;
+    arp.off_ms = arp.next_ms + step * ioi * set.arp_gate / 100u;   /* (RHYTHM: GATE of the time to the next onset) */
     arp.next_ms += step;
     arp.step++;
 }
@@ -2407,11 +2468,13 @@ static void knob_info(uint32_t i, const char **label, char *val)
             text_cat(val, set.mpe_out ? "ON" : "OFF");
         else
             int_text(BEND_RANGES[set.bend & 3u], val);
-    } else if (l == B_ARP && arp_pg == 2u) {   /* ARP's third page (0.17.1): SOURCE */
-        static const char *const N[4] = {"SOURCE", "-", "-", "-"};
+    } else if (l == B_ARP && arp_pg == 2u) {   /* ARP's third page (0.17.1): SOURCE; (0.18) RHYTHM */
+        static const char *const N[4] = {"SOURCE", "RHYTHM", "-", "-"};
         *label = N[i];
         if (i == 0)
             text_cat(val, ARP_SOURCES[arp_source()]);
+        else if (i == 1)
+            text_cat(val, ARP_RHYTHMS[arp_rhy()].name);
     } else if (l == B_ARP && arp_pg) {   /* ARP's second page: TEMPO LATCH */
         static const char *const N[4] = {"TEMPO", "LATCH", "VELO", "FEEL"};
         *label = N[i];
@@ -2598,10 +2661,13 @@ static void knob_turn(uint32_t i, int32_t e)
         if (i == 0) {
             uint32_t src = (uint32_t)clamp((int32_t)arp_source() + d, 0, 2);
             if (src != arp_source()) {
-                set.arp_latch = (uint8_t)((set.arp_latch & 1u) | src << 1);
+                set.arp_latch = (uint8_t)((set.arp_latch & ~6u) | src << 1);   /* (its two bits only: RHYTHM above) */
                 if (arp.on)
                     arp_handover(arp.on);
             }
+        } else if (i == 1) {             /* (0.18) RHYTHM: the list, not wrapping */
+            int32_t r = clamp((int32_t)arp_rhy() + d, 0, (int32_t)ARP_NRHY - 1);
+            set.arp_latch = (uint8_t)((set.arp_latch & 7u) | (uint32_t)r << 3);
         }
         set_dirty = 1;
     } else if (l == B_ARP && arp_pg) {
@@ -2728,7 +2794,7 @@ static void select_turn(int32_t e)       /* SELECT: what the context lists */
     } else if (l == B_SEQ)
         slot_step(d);
     else if (l == B_ARP) {               /* ARP: its other page */
-        static const char *const PG[3] = {"MODE RATE GATE OCTAVES", "TEMPO LATCH VELO FEEL", "SOURCE"};
+        static const char *const PG[3] = {"MODE RATE GATE OCTAVES", "TEMPO LATCH VELO FEEL", "SOURCE RHYTHM"};
         arp_pg = (uint8_t)((arp_pg + 3u + (uint32_t)d) % 3u);
         app_say("ARP", PG[arp_pg]);
         ui.redraw = 1;
@@ -3132,12 +3198,27 @@ static void draw(void)
     } else if (lay == B_ARP) {           /* ARP: its modes, the one set lit; the tempo; on / latch */
         int32_t x = 10;
         char bp[32];
-        for (i = 0; i < ARP_NMODES; i++) {   /* (SCALE, the ninth: at the end of the first row) */
-            uint32_t m = i < 4u ? i : i == 4u ? 8u : i - 1u;
-            x = cv_text(x, i < 5u ? 2 : 18, &FONT_XS, ARP_MODES[m], m == set.arp_mode ? C_WHITE : C_GRAY) + 8;
-            if (i == 4u)
-                x = 10;
-        }
+        if (arp_pg == 2u) {              /* (0.18) RHYTHM: its name and UPI, then its steps (X onset, > accented, . rest) */
+            char pat[UPI_MAX + 1u];
+            uint32_t k, c = 0, ons = 0;
+            arp_rhythm();
+            cv_text(10, 2, &FONT_XS, ARP_RHYTHMS[arp_rhy()].name, C_WHITE);
+            if (ARP_RHYTHMS[arp_rhy()].upi[0])
+                cv_text(120, 2, &FONT_XS, ARP_RHYTHMS[arp_rhy()].upi, C_GRAY);
+            for (k = 0; k < arp.rhy.n && k < 40u; k++) {
+                int o = upi_onset(&arp.rhy, k);
+                pat[c++] = !o ? '.' : upi_accent(&arp.rhy, ons) ? '>' : 'X';
+                ons += (uint32_t)o;
+            }
+            pat[c] = 0;
+            cv_text(10, 18, &FONT_XS, arp.rhy.n ? pat : "EVERY STEP", C_GRAY);
+        } else
+            for (i = 0; i < ARP_NMODES; i++) {   /* (SCALE, the ninth: at the end of the first row) */
+                uint32_t m = i < 4u ? i : i == 4u ? 8u : i - 1u;
+                x = cv_text(x, i < 5u ? 2 : 18, &FONT_XS, ARP_MODES[m], m == set.arp_mode ? C_WHITE : C_GRAY) + 8;
+                if (i == 4u)
+                    x = 10;
+            }
         bp[0] = 0;
         text_cat(bp, arp.on ? "ARP ON" : "ARP OFF");
         text_cat(bp, arp_latch_on() ? ", LATCH" : "");
@@ -3154,7 +3235,7 @@ static void draw(void)
         text_cat(bp, " BPM");
         cv_text(10, 32, &FONT_S, bp, arp.on ? C_HI : C_GRAY);
         cv_text(10, 50, &FONT_XS, arp_pg == 2u ? "SELECT: MODE, RATE ...   PLAY: ON, OFF"
-                                  : arp_pg ? "SELECT: SOURCE   PLAY: ON, OFF" : "SELECT: TEMPO, LATCH, VELO   PLAY: ON, OFF",
+                                  : arp_pg ? "SELECT: SOURCE, RHYTHM   PLAY: ON, OFF" : "SELECT: TEMPO, LATCH, VELO   PLAY: ON, OFF",
                 C_GRAY);
     } else if (lay == B_GLO) {           /* SETTINGS / MORE: where the other half is, and the USB port */
         int h = plat_usb_host_state();
@@ -3668,6 +3749,10 @@ int app_expect(const char *what, int *got)
             *got += arp.note[k];
     } else if (!strcmp(what, "arp_vel"))   /* (0.17) the last step's velocity */
         *got = arp_last_vel;
+    else if (!strcmp(what, "arp_rhy"))   /* (0.18) RHYTHM: its place in the list (0 EVEN) */
+        *got = (int)arp_rhy();
+    else if (!strcmp(what, "arp_src"))   /* (0.17.1) SOURCE: 0 LIVE, 1 TAKE, 2 BOTH */
+        *got = (int)arp_source();
     else if (!strcmp(what, "arp_note"))  /* the last it played */
         *got = arp.snd_n ? arp.snd_note[0] : -1;
     else if (!strcmp(what, "pcs_named")) /* the scale has a name (the list's, the user's, or a known one) */

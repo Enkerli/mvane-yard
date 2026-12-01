@@ -3,11 +3,12 @@ CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -Wsign-compare
 B = build/desktop
 .PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names
-check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test
+check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test $(B)/upi_test
 	$(B)/harmony_demo
 	$(B)/rec_test
 	$(B)/chords_test
 	$(B)/wind_test
+	$(B)/upi_test
 
 $(B)/harmony_demo: core/harmony.c core/harmony.h core/demo.c
 	@mkdir -p $(B)
@@ -16,6 +17,10 @@ $(B)/harmony_demo: core/harmony.c core/harmony.h core/demo.c
 $(B)/rec_test: core/rec.c core/rec.h core/rec_test.c
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) core/rec.c core/rec_test.c -o $@
+
+$(B)/upi_test: core/upi.c core/upi.h core/upi_vectors.h core/upi_test.c
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) core/upi.c core/upi_test.c -o $@
 
 $(B)/chords_test: core/chords.c core/chords.h core/port.h core/chords_test.c
 	@mkdir -p $(B)
