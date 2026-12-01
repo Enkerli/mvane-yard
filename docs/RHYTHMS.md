@@ -1,6 +1,6 @@
 # Your own rhythms: the mechanism and the playflow (a proposal, 2026-12-01)
 
-**Status: to decide, not built.** 0.18 gave the ARP RHYTHM: eighteen patterns in the firmware, written in UPI (Serpe's
+**Status: decided in part (below), not built.** 0.18 gave the ARP RHYTHM: eighteen patterns in the firmware, written in UPI (Serpe's
 notation) and parsed on the device by `core/upi.c`. This is how any rhythm could get there, as any pitch-class set
 already does. It follows the scales' path on purpose, so nothing new has to be learnt.
 
@@ -25,13 +25,21 @@ already does. It follows the scales' path on purpose, so nothing new has to be l
 - **Sending:** Send to the FM-1 with the sounds and scales; rhythms are in the ZIP too. `tools/yard.py rhythms` does
   the same from the command line.
 
-### 2. Made on the panel, while playing
+### 2. Changed on the panel, while playing: the same for every notation
 - **The list:** RHYTHM (the ARP's third page, K2) lists the eighteen, then yours.
-- **On the spot:** K3 ONSETS and K4 STEPS, both unused there now, make a Euclidean pattern on the spot.
-  - Turning either makes the current rhythm `E(onsets,steps)`, starting from what it was (TRESILLO: 3 and 8).
-  - The screen shows the steps as they change, so you hear and see Euclid's distribution move.
-- **Keeping one:** SAVE on that page keeps the current rhythm in your list as its text (`E(5,13)`), as SEL and SAVE
-  keep a scale. The page names it afterwards.
+- **Two transforms, whatever the rhythm is written in:** Euclidean, a polygon, digits, hex, an onset list, Morse,
+  additive, a combination. They act on its steps, not on its notation:
+  - **K3 ROTATE**, 0 to steps-1: the pattern turned, its first step later in the bar (Serpe's rotate).
+  - **K4 ONSETS**, 1 to steps: thinned or filled by Barlow's indispensability. Removing takes out the weakest onsets
+    first, keeping the downbeat; adding fills in the strongest rests first. This is Serpe's Barlow transform. So
+    TRESILLO at 5 onsets keeps its three and adds the two strongest places, and SOS thins to its strongest dots.
+  - The screen shows the steps as they change.
+- **Kept with SAVE:** on that page, SAVE keeps the current rhythm in your list as its text with the two values
+  (`E(3,8)`, rotate 2, onsets 5). Until then a change applies to the rhythm playing and is not kept, since the
+  settings have no room for it. The page names it afterwards, and its table has the same two fields.
+- **One engine:** the page previews with the suite's own functions (`rotate`, `barlowTransform` in packages/upi), and
+  the device ports them to C with test vectors from them, as `core/upi.c` was. Barlow's table is integer arithmetic,
+  so the two agree exactly.
 
 ### 3. Later: from what you played
 The history already holds every note with its time. Let RHYTHM take the last phrase's onsets, quantized to RATE, as
@@ -40,23 +48,25 @@ a pattern: you play a rhythm on one key, and the arpeggiator plays it with any n
 the fact".
 
 ## Storage
-- **In the bank** (version 5, "MVRB"): 14 rhythms of a name (12 bytes) and the text (20 characters) is 456 bytes. The
-  bank is 3368 of 3840 bytes now, so this leaves 16.
+- **In the bank** (version 5, "MVRB"): 14 rhythms of a name (12 bytes), the text (18 characters), ROTATE and ONSETS
+  (a byte each, 0: as written) is 456 bytes. The bank is 3368 of 3840 bytes now, so this leaves 16.
 - **Text, not the parsed steps** (which would take 28 bytes each):
   - the screen shows the notation;
   - the page edits what was written;
   - the ZIP stays readable.
-  Twenty characters cover every built-in (the longest, `[0,3,6,10,12]:16`, is 16).
+  Eighteen characters cover every built-in (the longest, `[0,3,6,10,12]:16`, is 16).
 - **The choice:** bits 3 to 7 of the settings' `arp_latch` byte, 32 places: 18 built-ins and 14 of yours. More would
   need a new settings record (its own migration) or fewer built-ins.
 
-## Open questions
-1. **Euclid on the panel:** where does a rotation go? The page has K1 SOURCE, K2 RHYTHM, K3 ONSETS, K4 STEPS. Options:
-   - SELECT turned while K2 is touched;
-   - a fourth page;
-   - SOURCE moved to the second page's last knob, if FEEL can share.
-2. **Text or steps in the bank?** Text is proposed.
-3. **Fourteen of yours:** is that enough, or is it worth a settings migration for more?
-4. **Rhythm from playing:** in this round, or after?
-5. **Beyond the ARP:** should a rhythm also gate CHORDS without the ARP? The ARP's CHORD mode already comps with a
-   rhythm.
+## Decided (2026-12-01)
+1. **The panel's mechanism:** the same for every notation, not Euclid's alone. Hence ROTATE and ONSETS above.
+2. **The bank:** text, not steps.
+3. **Fourteen of yours** is enough.
+4. **Rhythm from playing:** after this round.
+5. **Beyond the ARP:** not for now.
+
+## Still open
+1. **K4:** ONSETS (density, by Barlow) as above, or LENGTH (the pattern re-gridded to N steps, Serpe's `;N`, its
+   shape kept)? ONSETS is the more musical of the two; LENGTH can wait for a page of its own.
+2. **Whether a change before SAVE should survive** a power cycle. It would need room in the settings: a new record,
+   or the two values kept in the bank as "the current one".
