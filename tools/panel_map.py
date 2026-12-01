@@ -4,8 +4,7 @@
 
 The FM-1's panel as fm1-base's emulator lays it out (web/emu/index.html fm1Panel), each control named by what it does
 in mvane yard; below it the two knob pages, the layers (a button held, or tapped open), and the usual errands. Made
-for Alex's question (2026-11-23): "it's unclear to me how to move between global settings, how to switch the USB audio
-and go through poly+br". Run after a control changes:  python3 tools/panel_map.py
+so that how to move between the settings, switch the USB audio or reach POLY+BR is clear at a glance. Run after a control changes:  python3 tools/panel_map.py
 """
 import os
 from xml.sax.saxutils import escape
@@ -174,7 +173,8 @@ row("FX", [["DRIVE / SPACE", "SPACE: more reverb,", "delay and width"], ["CHORUS
 row("SEL", [["thousands", "0 to 4"], ["hundreds"], ["tens"], ["units"], ["the named list;", "SAVE: keep the", "number in yours"]],
     "SCALE: its number", CORAL)
 row("SEQ", [["SLOT", "1 to 8"], ["LOOP", "ON OFF"], [], [], ["the slot"]], "RECORDINGS", CORAL)
-row("ARP", [["MODE / TEMPO / SOURCE", "SOURCE: LIVE TAKE BOTH"], ["RATE / LATCH"], ["GATE / VELO", "VELO: contrast kept"], ["OCTAVES / FEEL", "FEEL: accents"], ["the next page", "(three)"]],
+row("ARP", [["MODE / TEMPO / SOURCE", "SOURCE: LIVE TAKE BOTH"], ["RATE / LATCH / RHYTHM", "RHYTHM: TRESILLO,", "CLAVES, AKSAK ..."],
+           ["GATE / VELO / -", "VELO: contrast kept"], ["OCTAVES / FEEL / -", "FEEL: accents"], ["the next page (three);", "left: the one before"]],
     "lit: PLAY on, off", CORAL)
 
 section("Errands")
@@ -200,6 +200,8 @@ ERR = [   # (the errand's name, the task as a user test asks it, the answer)
      "tap ARP - K2 RATE to 1/16 - SELECT, K2 LATCH ON - PLAY (the ARP on) - tap ARP"),
     ("Edit and keep a sound", "Make CLAV 3 dB quieter and keep it as your own.",
      "PRESETS to CLAV - HOME to SOUND - tap EDIT - SELECT to page 3/3 - K3 LEVEL down 6 steps - SAVE - tap EDIT"),
+    ("A rhythm for the arpeggiator", "Make the arpeggiator play a tresillo, then every step again.",
+     "tap ARP - SELECT left (the third page) - K2 RHYTHM to TRESILLO - PLAY (the ARP on) - K2 back to EVEN - tap ARP"),
     ("Everything off", "Silence every note at once.", "OCT- and OCT+ together"),
 ]
 for a, _, b in ERR:
@@ -208,7 +210,7 @@ for a, _, b in ERR:
     t(300, y + 20, b, 13, TXT)
     y += 36
 y += 10
-t(W / 2, y, "mvane yard 0.17 - tools/panel_map.py", 11, SOFT, 500, "middle", True)
+t(W / 2, y, "mvane yard 0.18 - tools/panel_map.py", 11, SOFT, 500, "middle", True)
 H = y + 20
 
 svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
@@ -237,6 +239,25 @@ for title, sub, rows in HT:
     for name, rsub, cells in rows:
         head_ = escape(name or "") + (f'<span class="sub">{escape(rsub)}</span>' if rsub else "")
         body.append(f'<tr><th scope="row">{head_}</th>' + "".join(f"<td>{cell_html(c)}</td>" for c in cells) + "</tr>")
+# the buttons and encoders, tapped, held and together: the cheat sheet's second table (app.c's button loop)
+BUTTONS = [
+    ("Keys", "NOTES: notes, each on its own MPE channel with its pressure. CHORDS: white keys the scale's degrees, black "
+             "keys the chord's quality, latched (several together combine); F#5 is HOLD."),
+    ("ALGORITHM", "NOTES (left) or CHORDS (right)."),
+    ("PRESETS", "The sound, by family (a fast turn: the next family)."),
+    ("SELECT", "What the open layer lists; on the pages, the next or previous family's first sound."),
+    ("MASTER", "The volume (GLO on SOUND, PHONES MAX: its top)."),
+    ("HOME", "The knobs' page, PLAY or SOUND (lit). With GLO or EDIT open: their other half."),
+    ("FX, SEL, ENV, EDIT, GLO, SEQ, ARP", "Layers: hold and turn, or tap to open and tap to close. The screen names the open one."),
+    ("LFO", "Nothing yet."),
+    ("OCT- / OCT+", "The octave, -2 to +2. Both together: panic, everything off."),
+    ("REC", "Tap: keep the last phrase (since the last 3 s of silence). Hold: keep the whole history. "
+            "While a recording loops: tap, overdub from now (again: stop at the pass's end); hold, undo the last layer."),
+    ("PLAY", "Play or stop the recording. While ARP is lit (its layer open or held, or running): the ARP on, off. "
+             "With SEQ open or held too: both together."),
+    ("SAVE", "The settings, and the recording into its slot (stop it first). With SEL open: the scale into your list. "
+             "With EDIT on SOUND, ENV or FX open: the sound (held a moment: a favourite too, or no longer)."),
+]
 CHEAT_CSS = """.cheat { overflow-x: auto; }
 .cheat table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.3; }
 .cheat th, .cheat td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
@@ -245,11 +266,16 @@ CHEAT_CSS = """.cheat { overflow-x: auto; }
 .cheat tbody th[scope=row] { color: var(--accent); min-width: 7em; }
 .cheat tr.grp th { background: var(--bg); font-size: 15px; padding-top: 10px; }
 .cheat .sub { display: block; color: var(--dim); font-weight: 400; font-size: 11.5px; }
-.cheat .n { color: var(--dim); }"""
+.cheat .n { color: var(--dim); }
+.cheat + .cheat { margin-top: 14px; }"""
 frag = ('<div class="cheat"><table><caption class="sr">mvane yard\'s controls: what K1 to K4 and SELECT do on each '
         'page and in each layer</caption><thead><tr><th scope="col">Where</th><th scope="col">K1</th>'
         '<th scope="col">K2</th><th scope="col">K3</th><th scope="col">K4</th><th scope="col">SELECT</th></tr></thead>'
-        "<tbody>" + "".join(body) + "</tbody></table></div>")
+        "<tbody>" + "".join(body) + "</tbody></table></div>"
+        '<div class="cheat"><table><caption class="sr">mvane yard\'s buttons and encoders: what each does, tapped, held '
+        'and with others</caption><thead><tr><th scope="col">Control</th><th scope="col">Does</th></tr></thead><tbody>'
+        + "".join(f'<tr><th scope="row">{escape(n)}</th><td>{escape(d)}</td></tr>' for n, d in BUTTONS)
+        + "</tbody></table></div>")
 
 web = os.path.join(here, "..", "web")
 ip = os.path.join(web, "index.html")
@@ -287,7 +313,7 @@ LINKS = ('<p><a href="./">mvane yard</a> · <a href="cheatsheet.html">the cheat 
          '<a href="tasks.html">try it: tasks</a> · <a href="panel-map.svg">the panel map</a> · '
          '<a href="https://github.com/Enkerli/mvane-yard/blob/main/docs/MANUAL.md">the manual</a></p>')
 with open(os.path.join(web, "cheatsheet.html"), "w") as f:
-    f.write(HEAD.format(title="mvane yard cheat sheet", desc="What K1 to K4 and SELECT do on each page and layer of mvane yard on the M-VAVE FM-1.", css=CHEAT_CSS)
+    f.write(HEAD.format(title="mvane yard cheat sheet", desc="What K1 to K4, SELECT and each button do on each page and layer of mvane yard on the M-VAVE FM-1.", css=CHEAT_CSS)
             + "<h1>mvane yard: the cheat sheet</h1><p>HOME switches the knobs' two pages (lit: SOUND). A layer: hold its "
               "button and turn, or tap it open and tap it closed; EDIT and GLO follow the page. While ARP is lit (open, or "
               "running), PLAY turns the ARP on and off.</p>\n" + frag + LINKS + "</main></body></html>\n")

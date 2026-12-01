@@ -2,15 +2,23 @@
 
 A custom firmware for the M-VAVE FM-1, on [fm1-base](https://github.com/charlesvestal/fm1-base). See
 [docs/MANUAL.md](docs/MANUAL.md) for how to play it, [docs/ROADMAP.md](docs/ROADMAP.md) for where it is going,
-[docs/CONTEXT.md](docs/CONTEXT.md) for how it fits with Alex's Music Suite (music-suite, Vane, ProgGenie), and
+[docs/CONTEXT.md](docs/CONTEXT.md) for how it fits with the [Music Suite](https://github.com/Enkerli/music-suite) (Vane, ProgGenie, Serpe), and
 [CREDITS.md](CREDITS.md) for whose work it builds on: Coral Flower's chord mode, Clipper's synth, fm1-base.
 
-**0.4:** a 12-voice synth (band-limited saw, key-tracked lowpass from dark to bright) that plays MPE, notes or
-chords from any of eight pitch-class sets with a separate bass and smooth voice leading, MPE out over USB, duplex USB
-audio (from fm1-base), and a recorder that is always on: play, then decide to keep it. The history sleeps when you
-stop, so waiting costs nothing.
+**What it is (0.18):** a lead, bass and chord instrument for the FM-1.
+- **Pitch:** notes, or chords from any pitch-class set (all 4096; the named scales first, then up to 16 of yours) on the
+  white keys, their qualities latched and combined on the black keys as on Coral Flower, over a separate bass with
+  smooth voice leading.
+- **Sound:** YARD, mvane yard's own light synth (13 sounds), and Clipper's 337 factory sounds, with your own versions
+  of both, effects and house effects; MPE in and out over USB; breath from a wind controller.
+- **The arpeggiator:** nine modes, VELO and FEEL, SOURCE (live, the recording, or both) and RHYTHM: patterns written in
+  UPI, the notation of the suite's rhythm explorer, Serpe.
+- **A recorder that is always on:** play, then decide to keep it. Eight slots, looped, overdubbed, moved to another
+  key or scale as they play, out as MIDI. The history sleeps when you stop, so waiting costs nothing.
+- **USB:** duplex audio and MIDI (from fm1-base); host to a USB MIDI device (a Diosynth).
 
-The controls, page by page and layer by layer: [docs/MANUAL.md](docs/MANUAL.md).
+The controls, page by page and layer by layer: [docs/MANUAL.md](docs/MANUAL.md), or the one-page
+[cheat sheet](https://enkerli.github.io/mvane-yard/cheatsheet.html).
 
 MIDI in (USB, TRS) plays the synth with MPE: per-note pitch bend (bend range by RPN), slide (CC74 on a member
 channel), channel and poly pressure. It goes into the history too.
@@ -35,12 +43,13 @@ keeps a channel a note. In the VIBE FM plugin the take stays in memory (no flash
 
 | Path | What |
 | --- | --- |
-| `core/` | Portable C99, no platform calls: `chords` (pitch-class sets, chord types, voicing styles, names), `harmony` (whole-loop voice leading, for ProgGenie), `rec` (history, capture, player, take files). Shared by the firmware, the tools and a future plugin |
-| `app/` | The firmware app: `app.c` (panel, bus, recorder, chords), `synth.c` (the voice, at -O2), `fm1.toml`, the host-simulator tests |
+| `core/` | Portable C99, no platform calls and no C library: `chords` (pitch-class sets, chord types, voicing styles, names), `harmony` (whole-loop voice leading, for ProgGenie), `rec` (history, capture, player, take files), `upi` (Serpe's rhythm notation, for the ARP's RHYTHM), `wind` (the Breath Router's core, shared with Flue). Shared by the firmware, the native port and the tools |
+| `app/` | The firmware app: `app.c` (panel, bus, recorder, chords, arpeggiator), `synth.c` (YARD, at -O2), `clipper/` (Clipper's synth, vendored), `fm1.toml`, the host-simulator tests |
 | `base/` | fm1-base, a git submodule pinned at 565fafe (with felucca-bsp inside) |
-| `tools/` | `yard.py` (take and settings over USB), `mvt2mid.py` (take to MIDI), their tests |
-| `web/` | The page: take as MIDI, MIDI as the take, settings (`take.js` converts; `lib/companion.js` and `fm1ports.js` are fm1-base's, MPL-2.0) |
-| `docs/` | The roadmap; the earlier starter notes (platform bring-up, recording design, Vane feasibility) |
+| `tools/` | `yard.py` (takes, settings, sounds and scales over USB), `mvt2mid.py` (take to MIDI), `panel_map.py` (the panel map, the cheat sheet, the tasks), measuring and calibration tools, their tests |
+| `web/` | The page: takes as MIDI, MIDI as a take, sounds, scales, settings, the cheat sheet (`take.js` and `ysb.js` convert; `lib/companion.js` and `fm1ports.js` are fm1-base's, MPL-2.0) |
+| `vibe/` | The native port for the VIBE FM (its own UI, the same synth and recorder) |
+| `docs/` | The manual, the roadmap, the sounds, loudness and optimisation notes, the Vane feasibility study, the earlier starter notes |
 
 ## Build and test
 
@@ -54,9 +63,9 @@ The host build needs Python 3 with Pillow and FriBiDi (`brew install fribidi` on
 
 The JieLi toolchain only runs on Linux x86-64. Three ways to get the `.fwsc`:
 
-1. **GitHub Actions** (`.github/workflows/build.yml`): every push builds it; download `mvane-yard-0.11.N+COMMIT` from the run (N counts the commits since the last release, so builds go up one by one; the version is the file's name and what the screen and the page show).
+1. **GitHub Actions** (`.github/workflows/build.yml`): every push builds it; download `mvane-yard-X.Y.N+COMMIT` from the run (N counts the commits since the last release, so builds go up one by one; the version is the file's name and what the screen and the page show).
 2. **A Linux x86-64 PC:** `base/tools/setup_toolchain.sh --only uv,python,jieli,ac79-sdk`, then `./build.sh`.
-3. **This Mac, in a container:** install Docker or Podman; `base/tools/build.py` runs the toolchain in the pinned
+3. **A Mac, in a container:** install Docker or Podman; `base/tools/build.py` runs the toolchain in the pinned
    image by itself.
 
 Install with M-Flasher (it backs up first) or M-Patcher, or `python3 base/tools/fm1_install.py app/build/mvane-yard.fwsc`. Back up the current firmware

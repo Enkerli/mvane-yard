@@ -1,7 +1,8 @@
-# mvane yard manual (0.17)
+# mvane yard manual (0.18)
 
 mvane yard is a performance firmware for the M-VAVE FM-1, on [The Firmware Hub](https://thefirmwarehub.com/). Play
-notes or chords from any of 4096 scales, through YARD (mvane yard's own synth, 13 sounds) or Clipper's 337 factory
+notes or chords from any pitch-class set (all 4096: the familiar scales, and sets
+no one calls a scale), through YARD (mvane yard's own synth, 13 sounds) or Clipper's 337 factory
 sounds, with MPE and breath, while a recorder keeps everything you play: keep a phrase after the fact, loop it,
 overdub it, move it to another key or scale, save it in one of eight slots, take it to your computer as MIDI.
 
@@ -190,8 +191,10 @@ on SEL's layer, set a number and SAVE. The page names, renumbers and removes the
 number.
 
 **Known names**: dial a number and the screen names it when it is a known scale, listed or not (HIRAJOSHI 397,
-PERSIAN 2419, the bebop scales, Messiaen's modes ...: about 60). All 4096 are on
-[Ian Ring's list](https://ianring.com/musictheory/scales/), by the same numbers. The page's scale editor: tick a
+PERSIAN 2419, the bebop scales, Messiaen's modes ...: about 60). Every set, all 4096, is on
+[Ian Ring's list](https://ianring.com/musictheory/scales/), by the same numbers. Only some of them are scales:
+2048 contain the key note (mvane yard always adds it), and of those 1490 have no gap wider than a major third,
+Ian Ring's rule for a scale. The others work too: chords and runs from a set with wide gaps. The page's scale editor: tick a
 scale's notes, pick a known scale, or type its number.
 
 ### ARP

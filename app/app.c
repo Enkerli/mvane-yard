@@ -1,25 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* mvane yard 0.4. Everything played becomes MIDI-like events on one bus, which feeds the synth (synth.c), USB-MIDI out
- * (MPE, lower zone) and the always-on history (core/rec). REC captures from the history after the fact, PLAY
- * replays the take through the same bus, SAVE keeps it in the flash, and the companion services give it to a
- * computer as take.mvt (tools/mvt2mid.py makes a MIDI file of it).
+/* mvane yard. Everything played becomes MIDI-like events on one bus, which feeds the synths (synth.c's YARD,
+ * clipper/'s Clipper), USB-MIDI out (MPE, lower zone) and the always-on history (core/rec). REC captures from the
+ * history after the fact, PLAY replays the take through the same bus, SAVE keeps it in the flash, and the companion
+ * services give it to a computer as take.mvt (tools/mvt2mid.py makes a MIDI file of it).
  *
- *   keys       NOTES: notes, each on its own MPE channel with its pressure.
- *              CHORDS: white keys are the scale's degrees (up the keyboard, higher voicings); black keys pick the
- *              chord type and stay latched (9, 7, TRIAD, ADD9, SUS, 6/9, QUARTAL, 11, FIFTHS, V/); the last black
- *              key (F#5) is HOLD. A separate bass, smooth voice leading, common tones held, moving voices glide
- *   ALGO       NOTES / CHORDS    PRESETS the sound (mvane yard's saw, then Clipper's 407)
- *   SELECT     the next family's sound      SEL  SCALE: K1..K4 the pitch-class set's number's digits, SELECT the named
- *              scales (PLAY page: QUANT KEY SCALE GLIDE). QUANT FULL: MIDI in's notes snapped to the scale too
- *   FX         voicing: CLOSE / OPEN / WIDE        LFO   upper voices: 3 .. 6      EDIT  bass on / off
- *   ENV        black keys: types from the scale (STACK 7 TRIAD ADD9 SUS 6/9 QUARTAL 11 FIFTHS V/) or fixed
- *              qualities, as Coral Flower's (M6 M7 M9 S2 S4 m6 m7 m9 M m)
- *   GLO        SETTINGS (PLAY, USB AUDIO, MPE OUT, BEND); on SOUND: MORE (PHONES MAX, SPREAD)
- *   ARP        its layer (held, or tapped open): MODE RATE GATE OCTAVES, SELECT TEMPO LATCH; PLAY in it: on, off
- *   K1 tone    K2 release    K3 glide    K4 attack (CC74, CC72, CC5, CC73 on the master channel: recorded, replayed)
- *   OCT- OCT+  octave        REC  tap: capture the last phrase; hold: capture the whole history
- *   PLAY       play / stop the take                    SAVE  the settings and the take into its slot
- *   SEQ, HOME  the next, the previous of eight take slots (an unsaved take: a warning first)
+ * What each control does, page by page and layer by layer, is in docs/MANUAL.md ("Controls") and on the cheat sheet
+ * (web/cheatsheet.html, made by tools/panel_map.py with the panel map and the tasks); knob_info, knob_turn and
+ * select_turn below are where the knobs' meanings live, the button loop in app_frame the buttons'. Change those and
+ * the two documents together.
  *
  * MIDI in (USB, TRS) plays the synth with MPE (per-note bend, slide, pressure) and goes into the history.
  * Part of the unity build (base/device/unity.c, base/host/plat_host.c), after the platform. */

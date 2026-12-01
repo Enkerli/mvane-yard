@@ -1,7 +1,8 @@
 # Toward Vane on mvane yard: what fits, and where (2026-11-23)
 
 Alex asked for "basic Vane" next (wavetables, attack transients), then waveguides, and WindCore if it can be adapted:
-this is the feasibility assessment, from measurements on this Mac and the FM-1's figures as the CI build reports them.
+this is the feasibility assessment, from measurements on a desktop computer (a Mac) and the FM-1's figures as the CI
+build reports them.
 The order it suggests is in [ROADMAP.md](ROADMAP.md) ("Next, sorted").
 
 ## What there is to spend
@@ -11,7 +12,7 @@ The order it suggests is in [ROADMAP.md](ROADMAP.md) ("Next, sorted").
 | Flash for code and tables | the app image 414,932 B of about 581 KB: **about 166 KB free** | the `.wasm` is 1.4 MB; no practical limit |
 | RAM, `.data` + `.bss` | 85,056 B of 98,304: **about 13 KB free** | up to 64 MB |
 | RAM, the pool (big buffers) | 326,736 B of 344,064: **about 17 KB free**; the history takes 128 KB of it | |
-| CPU | one YARD voice about 2% of a core (a six-voice chord about 12%, Alex's reading); the second core runs half the voices | a six-note chord on Clipper's heaviest sounds about 1% in Node on this Mac; the VIBE's own figure to come |
+| CPU | one YARD voice about 2% of a core (a six-voice chord about 12%, Alex's reading); the second core runs half the voices | a six-note chord on Clipper's heaviest sounds about 1% in Node on a desktop Mac; the VIBE's own figure to come |
 
 The FM-1's limit is **memory before CPU**: anything with buffers (a waveguide's delay lines, a wavetable's levels) needs
 pool RAM that is spoken for. The way to free it is known (OPTIMIZATION.md): a configurable history (64 KB instead of
@@ -55,7 +56,7 @@ WindCore (`Vane/WindCore/WindCore.h`, about 680 lines of C++, public since 2026-
 with an exact flow solve each step (a square root, an exponential), a cone with four fractional taps, a mouthpiece
 chamber, tone-hole and body filters, at twice the sample rate (`kOS = 2`), its delay positions in double precision.
 
-- **Measured** on this Mac, 200 seconds of a held note at 44.1 kHz: WindCore 1.13 s, one YARD voice about 0.053 s.
+- **Measured** on a desktop computer (a Mac), 200 seconds of a held note at 44.1 kHz: WindCore 1.13 s, one YARD voice about 0.053 s.
   **One WindCore voice costs about as much as 21 YARD voices.**
 - **On the FM-1** that is roughly 40% of a core, before porting it the way YARD is written: single precision (the
   FM-1's FPU has no double; doubles there run in software, many times slower), the fast maths YARD uses instead of
