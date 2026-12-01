@@ -1,6 +1,7 @@
 # Your own rhythms: the mechanism and the playflow (a proposal, 2026-12-01)
 
-**Status: decided in part (below), not built.** 0.18 gave the ARP RHYTHM: eighteen patterns in the firmware, written in UPI (Serpe's
+**Status:** ROTATE and ONSETS are built (0.18: K3 and K4 beside RHYTHM, kept with SAVE in the settings' 0.18
+record). Your own rhythms are not built yet: see "Storage". 0.18 gave the ARP RHYTHM: eighteen patterns in the firmware, written in UPI (Serpe's
 notation) and parsed on the device by `core/upi.c`. This is how any rhythm could get there, as any pitch-class set
 already does. It follows the scales' path on purpose, so nothing new has to be learnt.
 
@@ -48,15 +49,18 @@ a pattern: you play a rhythm on one key, and the arpeggiator plays it with any n
 the fact".
 
 ## Storage
-- **In the bank** (version 5, "MVRB"): 14 rhythms of a name (12 bytes), the text (18 characters), ROTATE and ONSETS
-  (a byte each, 0: as written) is 456 bytes. The bank is 3368 of 3840 bytes now, so this leaves 16.
-- **Text, not the parsed steps** (which would take 28 bytes each):
-  - the screen shows the notation;
-  - the page edits what was written;
-  - the ZIP stays readable.
-  Eighteen characters cover every built-in (the longest, `[0,3,6,10,12]:16`, is 16).
-- **The choice:** bits 3 to 7 of the settings' `arp_latch` byte, 32 places: 18 built-ins and 14 of yours. More would
-  need a new settings record (its own migration) or fewer built-ins.
+**The bank is nearly full.** Since 0.17.1 it also holds your levels of factory sounds (344 bytes), so it is 3712 of
+its 3840 bytes, leaving 128. Fourteen rhythms of a name (12 bytes), the text (18 characters), ROTATE and ONSETS
+need 456 bytes. The options:
+
+| Where | Cost | |
+|---|---|---|
+| **The settings record** (proposed) | It grows from 56 to about 512 bytes (of 3840) | Its 0.18 version is already in place. SAVE keeps it, and the page reads and writes the settings file already (Download, Restore). The rhythms then travel with the settings, not with the sounds and scales. |
+| A store object of its own | Two 4 KB sectors taken from the recordings' area (about 3% of it) | The cleanest split, but a recording stored at the end of the area would have to move first. |
+| What fits in the bank's 128 bytes | Six rhythms with text and no names | Not what was decided (fourteen). |
+
+**The choice of rhythm** stays in bits 3 to 7 of the settings' `arp_latch` byte: 32 places, 18 built-ins and 14 of
+yours. **ROTATE and ONSETS** are in the 0.18 settings record (`arp_rot`, `arp_ons`).
 
 ## Decided (2026-12-01)
 1. **The panel's mechanism:** the same for every notation, not Euclid's alone. Hence ROTATE and ONSETS above.

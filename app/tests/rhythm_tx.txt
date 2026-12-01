@@ -1,0 +1,57 @@
+# RHYTHM's ROTATE (K3) and ONSETS (K4), 0.18: the same on whatever the rhythm is written in, ONSETS first (Barlow's
+# indispensability), then ROTATE; kept with SAVE, through a restart. Expected steps from the suite's rotate and
+# barlowTransform (arp_steps: the steps as binary digits, step 0 first, a leading 0 dropped).
+# app/build/host/mvane-yard_host app/tests/rhythm_tx.txt app/build/host
+wait 600
+spin ALGO -1
+press ARP
+spin SELECT -1
+spin K2 1
+expect arp_rhy 1
+expect arp_steps 10010010
+expect arp_onsets 3
+# ROTATE one step: 01001001
+spin K3 1
+expect arp_rot 1
+expect arp_steps 1001001
+# ONSETS to five (TRESILLO's three and the two strongest rests), then rotated: 11001101
+spin K4 1
+spin K4 1
+expect arp_ons 5
+expect arp_onsets 5
+expect arp_steps 11001101
+wait 30
+shot rhythm_tx.png
+# back to three: as written again (ONSETS 0)
+spin K4 -1
+spin K4 -1
+expect arp_ons 0
+expect arp_steps 1001001
+spin K4 1
+spin K4 1
+release ARP
+# SAVE, a restart: RHYTHM, ROTATE and ONSETS as they were
+tap SAVE
+wait 200
+reboot
+wait 600
+expect arp_rhy 1
+expect arp_rot 1
+expect arp_ons 5
+expect arp_steps 11001101
+# another RHYTHM starts as written
+press ARP
+spin SELECT -1
+spin K2 1
+expect arp_rhy 2
+expect arp_rot 0
+expect arp_ons 0
+release ARP
+# a 0.17 settings record (MVA:, 52 bytes; RHYTHM TRESILLO in it): read and moved on, ROTATE and ONSETS 0
+settings_17
+reboot
+wait 600
+expect arp_rhy 1
+expect arp_rot 0
+expect arp_ons 0
+expect arp_steps 10010010

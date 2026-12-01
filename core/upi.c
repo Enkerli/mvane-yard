@@ -4,6 +4,7 @@
  * no recursion deeper than a combination's upi_terms (one level) and Bjorklund's build (bounded by the steps). */
 #include "upi.h"
 #include "port.h"                       /* (no libc on the FM-1: mvane_copy, mvane_zero) */
+#include "upi_barlow.h"                 /* (Barlow's ranks, made from the suite's weights) */
 
 typedef struct {
     uint32_t n;
@@ -668,3 +669,44 @@ uint32_t upi_ioi(const upi_pattern *p, uint32_t step)
             return d;
     return p->n;
 }
+
+/* ── ONSETS and ROTATE (rhythm.js barlowTransform's dilute and concentrate, with their defaults; upi.js rotate) ── */
+static uint32_t upi_rank(uint32_t n, uint32_t i) { return UPI_BARLOW_RANK[n * (n - 1u) / 2u + i]; }
+void upi_transform(upi_pattern *p, uint32_t onsets, uint32_t rotate)
+{
+    uint32_t n = p->n, cur = upi_onsets(p), i, j, m = 0;
+    uint8_t pos[UPI_MAX];
+    if (!n)
+        return;
+    if (onsets && onsets != cur) {
+        int fill = onsets > cur;
+        for (i = 0; i < n; i++)          /* the onsets (thinning) or the rests (filling), in step order */
+            if ((uint32_t)(p->on >> i & 1u) != (uint32_t)fill)
+                pos[m++] = (uint8_t)i;
+        for (i = 1; i < m; i++) {        /* a stable insertion sort, as the JS's sort (stable) */
+            uint8_t v = pos[i];
+            for (j = i; j > 0; j--) {
+                uint32_t a = pos[j - 1u], b = v;
+                int after;               /* a after b? */
+                if (fill)                /* the strongest first */
+                    after = upi_rank(n, a) < upi_rank(n, b);
+                else if ((a == 0u) != (b == 0u))   /* thinning: the downbeat last */
+                    after = a == 0u;
+                else                     /* the weakest first */
+                    after = upi_rank(n, a) > upi_rank(n, b);
+                if (!after)
+                    break;
+                pos[j] = pos[j - 1u];
+            }
+            pos[j] = v;
+        }
+        for (i = 0, j = fill ? onsets - cur : cur - onsets; i < m && i < j; i++)
+            p->on = fill ? p->on | (uint64_t)1u << pos[i] : p->on & ~((uint64_t)1u << pos[i]);
+    }
+    rotate %= n;
+    if (rotate) {
+        uint64_t mask = n == 64u ? ~(uint64_t)0 : ((uint64_t)1u << n) - 1u;
+        p->on = ((p->on << rotate) | (p->on >> (n - rotate))) & mask;
+    }
+}
+

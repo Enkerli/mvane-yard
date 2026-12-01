@@ -6,9 +6,10 @@
 #include <stdint.h>
 #include "synth.h"
 
-#define SET_MAGIC 0x4D56413Au            /* "MVA:" (0.11: SPREAD, and room for more); MVA9 (PHONES MAX, 0.11-beta), MVA8
-                                          * (YARD's thirteen, a 0.11 build), 0.10's MVA7 and 0.9's MVA6 are read and
-                                          * moved on */
+#define SET_MAGIC 0x4D56413Bu            /* "MVA;" (0.18: RHYTHM's ROTATE and ONSETS, 56 bytes); "MVA:" (0.11 to 0.17, 52
+                                          * bytes), MVA9 (PHONES MAX, 0.11-beta), MVA8 (YARD's thirteen, a 0.11 build),
+                                          * 0.10's MVA7 and 0.9's MVA6 are read and moved on */
+#define SET_MAGIC_17 0x4D56413Au         /* "MVA:": 0.11 to 0.17's record, the first 52 bytes of this one */
 #define SET_MAGIC_11B 0x4D564139u
 #define SET_MAGIC_11 0x4D564138u
 #define SET_MAGIC_10 0x4D564137u
@@ -50,7 +51,11 @@ typedef struct {
     uint8_t arp_vel;                     /* (0.17) the ARP's velocity: VELO (the contrast kept) in the high nibble, FEEL
                                           * (accents, a little randomness) in the low; each 0 its default, 1..11 0..100% in
                                           * 10% steps (the last of the room: a record from before reads as the defaults) */
+    uint8_t arp_rot, arp_ons;            /* (0.18, MVA;) RHYTHM's ROTATE (steps) and ONSETS (0: as written), the ARP's
+                                          * third page (docs/RHYTHMS.md): kept with SAVE, as the rhythm itself is */
+    uint8_t spare[2];                    /* (0.18) zeros, for what comes next */
 } settings_t;
-typedef char settings_same_size[sizeof(settings_t) == 52u ? 1 : -1];   /* (MVA: as 0.11 wrote it: pcs took room) */
+typedef char settings_same_size[sizeof(settings_t) == 56u ? 1 : -1];   /* (MVA;: 0.18; MVA:, 0.11 to 0.17: 52) */
+#define SETTINGS_17_SIZE 52u             /* (MVA:'s record: this one without arp_rot, arp_ons, spare) */
 
 #endif

@@ -1200,6 +1200,11 @@ static void settings_load(void)          /* (the defaults are set; a good record
 {
     uint32_t i, bad = 0;
     int n = vibe_store_read("settings", &rec, (int)sizeof rec);
+    if (n == (int)SETTINGS_17_SIZE && rec.magic == SET_MAGIC_17) {   /* (0.18) 0.11 to 0.17's record: grown, ROTATE and
+                                                                    * ONSETS 0 (the FM-1's RHYTHM; not played here yet) */
+        rec.magic = SET_MAGIC, rec.arp_rot = 0, rec.arp_ons = 0, rec.spare[0] = rec.spare[1] = 0;
+        n = (int)sizeof rec;
+    }
     if (n != (int)sizeof rec || rec.magic != SET_MAGIC) {
         memset(&rec, 0, sizeof rec);     /* (none, or an older FM-1's: the FM-1's first-start values for its own) */
         rec.usb_full = 1, rec.mpe_out = 1, rec.bend = 2, rec.phones = 20;

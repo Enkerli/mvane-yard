@@ -18,7 +18,7 @@ $(B)/rec_test: core/rec.c core/rec.h core/rec_test.c
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) core/rec.c core/rec_test.c -o $@
 
-$(B)/upi_test: core/upi.c core/upi.h core/upi_vectors.h core/upi_test.c
+$(B)/upi_test: core/upi.c core/upi.h core/upi_vectors.h core/upi_barlow.h core/upi_test.c
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) core/upi.c core/upi_test.c -o $@
 

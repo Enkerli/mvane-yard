@@ -60,6 +60,15 @@ jobs:
           app/build/host/mvane-yard_host app/tests/dub_ch.txt app/build/host | tee -a host.log
           app/build/host/mvane-yard_host app/tests/breath.txt app/build/host | tee -a host.log
           app/build/host/mvane-yard_host app/tests/onset.txt app/build/host | tee -a host.log
+          app/build/host/mvane-yard_host app/tests/arp_vel.txt app/build/host | tee -a host.log
+          app/build/host/mvane-yard_host app/tests/rhythm.txt app/build/host | tee -a host.log
+          app/build/host/mvane-yard_host app/tests/rhythm_tx.txt app/build/host | tee -a host.log
+          app/build/host/mvane-yard_host app/tests/arp_take.txt app/build/host | tee -a host.log
+          app/build/host/mvane-yard_host app/tests/house.txt app/build/host | tee -a host.log
+          app/build/host/mvane-yard_host app/tests/clp_level.txt app/build/host | tee -a host.log
+          app/build/host/mvane-yard_host app/tests/fac_level.txt app/build/host | tee -a host.log
+          app/build/host/mvane-yard_host app/tests/vcomp.txt app/build/host | tee -a host.log
+          app/build/host/mvane-yard_host app/tests/loud_out.txt app/build/host | tee -a host.log
           ! grep -q '^FAIL' host.log
 
       - name: File transfer checks (the take as MIDI, a MIDI file in; the page's conversions)

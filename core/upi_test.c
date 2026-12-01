@@ -46,6 +46,25 @@ int main(void)
             fails++;
         }
     }
+    {                                    /* ONSETS then ROTATE, against the suite's barlowTransform and rotate */
+        unsigned t, nt = sizeof UPI_TX_VECTORS / sizeof UPI_TX_VECTORS[0];
+        for (t = 0; t < nt; t++) {
+            upi_pattern p;
+            char got[UPI_MAX + 1];
+            unsigned k;
+            upi_parse(UPI_TX_VECTORS[t].text, &p);
+            upi_transform(&p, (uint32_t)UPI_TX_VECTORS[t].onsets, (uint32_t)UPI_TX_VECTORS[t].rotate);
+            for (k = 0; k < p.n; k++)
+                got[k] = (char)('0' + (int)(p.on >> k & 1u));
+            got[p.n] = 0;
+            if (strcmp(got, UPI_TX_VECTORS[t].steps)) {
+                printf("FAIL %-18s onsets %d rotate %d: %s, expected %s\n", UPI_TX_VECTORS[t].text,
+                       UPI_TX_VECTORS[t].onsets, UPI_TX_VECTORS[t].rotate, got, UPI_TX_VECTORS[t].steps);
+                fails++;
+            }
+        }
+        n += nt;
+    }
     printf("upi_test: %u cases, %u failed\n", n, fails);
     return fails != 0;
 }

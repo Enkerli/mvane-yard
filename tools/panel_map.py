@@ -174,7 +174,7 @@ row("SEL", [["thousands", "0 to 4"], ["hundreds"], ["tens"], ["units"], ["the na
     "SCALE: its number", CORAL)
 row("SEQ", [["SLOT", "1 to 8"], ["LOOP", "ON OFF"], [], [], ["the slot"]], "RECORDINGS", CORAL)
 row("ARP", [["MODE / TEMPO / SOURCE", "SOURCE: LIVE TAKE BOTH"], ["RATE / LATCH / RHYTHM", "RHYTHM: TRESILLO,", "CLAVES, AKSAK ..."],
-           ["GATE / VELO / -", "VELO: contrast kept"], ["OCTAVES / FEEL / -", "FEEL: accents"], ["the next page (three);", "left: the one before"]],
+           ["GATE / VELO / ROTATE", "VELO: contrast kept", "ROTATE: the rhythm turned"], ["OCTAVES / FEEL / ONSETS", "FEEL: accents", "ONSETS: thinned, filled"], ["the next page (three);", "left: the one before"]],
     "lit: PLAY on, off", CORAL)
 
 section("Errands")

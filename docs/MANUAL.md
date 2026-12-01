@@ -109,7 +109,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | **FX**, a YARD sound | none yet (YARD has no effects) | | | | |
 | **SEL**: SCALE | thousands (0 to 4) | hundreds | tens | units (at most 4095) | the named list, then yours; SAVE keeps the number in your list |
 | **SEQ**: RECORDINGS | SLOT (1 to 8) | LOOP (OFF, ON) | | | the slot |
-| **ARP** (PLAY while ARP is lit: the ARP on, off) | MODE / TEMPO / SOURCE | RATE / LATCH / RHYTHM | GATE / VELO / - | OCTAVES / FEEL / - | the next page (three) |
+| **ARP** (PLAY while ARP is lit: the ARP on, off) | MODE / TEMPO / SOURCE | RATE / LATCH / RHYTHM | GATE / VELO / ROTATE | OCTAVES / FEEL / ONSETS | the next page (three) |
 
 ### Buttons and encoders
 
@@ -251,8 +251,16 @@ rhythms are written in UPI, the notation of Serpe, the suite's rhythm explorer (
 | SHUFFLE | `101` | long, short (best at 1/8T) |
 | SOS | `M:sos` | Morse, for fun |
 
-Your own rhythms, typed on the page in the same notation, are next: the firmware already reads it all
-(`core/upi.h`). RHYTHM is kept with SAVE.
+**ROTATE** (K3) and **ONSETS** (K4), beside RHYTHM, change any of them, whatever it is written in:
+- **ROTATE** turns the pattern by steps: at 1, the tresillo `X..X..X.` becomes `.X..X..X`.
+- **ONSETS** thins it or fills it, by how strong each step is in its bar (Barlow's indispensability, as in Serpe).
+  Fewer onsets: the weakest go first, the downbeat last. More: the strongest rests fill first. The tresillo at five
+  keeps its three and adds the two strongest places.
+- **Order:** ONSETS acts first, then ROTATE, and the screen shows the result as you turn. A new RHYTHM starts as
+  written.
+
+RHYTHM, ROTATE and ONSETS are kept with SAVE. Your own rhythms, typed on the page in the same notation, are next:
+the firmware already reads it all (`core/upi.h`).
 
 ### MPE, wind controllers, MIDI in
 

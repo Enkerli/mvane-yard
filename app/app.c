@@ -102,6 +102,7 @@ static void settings_defaults(void)
     set.loop = 0;
     set.arp_mode = 0, set.arp_rate = 3, set.arp_gate = 50, set.arp_oct = 1, set.arp_bpm = 120;
     set.arp_vel = 0;
+    set.arp_rot = 0, set.arp_ons = 0, set.spare[0] = set.spare[1] = 0;   /* (0.18) RHYTHM as written */
 }
 
 static void settings_load(void)
@@ -109,6 +110,7 @@ static void settings_load(void)
     uint32_t i, bad = 0;
     union {
         settings_t now;
+        uint8_t v17[SETTINGS_17_SIZE];   /* (MVA:, 0.11 to 0.17: this record's first 52 bytes) */
         settings_11b_t v11b;
         settings_11_t v11;
         settings_10_t v10;
@@ -117,7 +119,11 @@ static void settings_load(void)
     int n = plat_store_load(OBJ_SETTINGS, &r, sizeof r);
     if (n == (int)sizeof r.now && r.now.magic == SET_MAGIC)
         set = r.now;
-    else if (n == (int)sizeof r.v11b && r.v11b.magic == SET_MAGIC_11B) {   /* 0.11-beta's: SPREAD 0 */
+    else if (n == (int)SETTINGS_17_SIZE && r.now.magic == SET_MAGIC_17) {   /* 0.11 to 0.17's: ROTATE and ONSETS 0 */
+        settings_defaults();
+        mvane_copy(&set, r.v17, SETTINGS_17_SIZE);
+        set.magic = SET_MAGIC, set.arp_rot = 0, set.arp_ons = 0, set.spare[0] = set.spare[1] = 0;
+    } else if (n == (int)sizeof r.v11b && r.v11b.magic == SET_MAGIC_11B) {   /* 0.11-beta's: SPREAD 0 */
         settings_defaults();
         mvane_copy(&set, &r.v11b, sizeof r.v11b);
         set.magic = SET_MAGIC, set.spread = 0, set.pcs = 0, set.loop = 0;
@@ -164,6 +170,8 @@ static void settings_load(void)
     if ((set.arp_latch >> 1 & 3u) > 2u || (uint32_t)set.arp_latch >> 3 >= arp_nrhy())   /* (bit 0 LATCH; bits 1-2,
                                           * 0.17.1: SOURCE, 0..2; bits 3-7, 0.18: RHYTHM) */
         set.arp_latch = 0;
+    if (set.arp_rot >= UPI_MAX || set.arp_ons > UPI_MAX)   /* (0.18) ROTATE and ONSETS: within a pattern's 64 steps */
+        set.arp_rot = 0, set.arp_ons = 0;
     if (!(set.pcs & 0x8000u)) {          /* (before 0.12: the named scale's set, in 0.11's list) */
         static const uint16_t OLD[8] = {2741, 1453, 1709, 2477, 661, 1723, 1267, 2925};
         set.pcs = (uint16_t)(0x8000u | OLD[set.scale % 8u]);
@@ -832,6 +840,7 @@ static struct {
     int32_t pos, dir;                    /* where in the run, and which way (the bouncing modes) */
     upi_pattern rhy;                     /* (0.18) RHYTHM's pattern, parsed from ARP_RHYTHMS[rhy_i] */
     uint8_t rhy_i, rhy_ok, accent;       /* (which; parsed; this step's onset accented) */
+    uint8_t rhy_rot, rhy_ons;            /* (the ROTATE and ONSETS it was made with) */
     uint32_t onsets;                     /* RHYTHM's onsets since the first step (the accents carry on across loops) */
 } arp;
 /* (0.17: "if the current arp is playing at vel 127 and I lightly hit a key, the effect is more jarring than it
@@ -878,14 +887,18 @@ static const struct {
 typedef char arp_rhythms_fit[ARP_NRHY <= 32u ? 1 : -1];   /* (five bits) */
 static uint32_t arp_nrhy(void) { return (uint32_t)ARP_NRHY; }
 static uint32_t arp_rhy(void) { return ((uint32_t)set.arp_latch >> 3) % ARP_NRHY; }
-static void arp_rhythm(void)             /* RHYTHM's pattern, when the choice changed */
+static uint32_t arp_rhy_written;         /* (0.18) the rhythm's onsets as written, before ONSETS */
+static void arp_rhythm(void)             /* RHYTHM's pattern, when the choice, ROTATE or ONSETS changed */
 {
     uint32_t i = arp_rhy();
-    if (arp.rhy_ok && arp.rhy_i == i)
+    if (arp.rhy_ok && arp.rhy_i == i && arp.rhy_rot == set.arp_rot && arp.rhy_ons == set.arp_ons)
         return;
-    arp.rhy_i = (uint8_t)i, arp.rhy_ok = 1;
+    arp.rhy_i = (uint8_t)i, arp.rhy_ok = 1, arp.rhy_rot = set.arp_rot, arp.rhy_ons = set.arp_ons;
     if (!ARP_RHYTHMS[i].upi[0] || upi_parse(ARP_RHYTHMS[i].upi, &arp.rhy) != 0)
         arp.rhy.n = 0;                   /* EVEN (or not understood: as EVEN) */
+    arp_rhy_written = arp.rhy.n ? upi_onsets(&arp.rhy) : 0u;
+    if (arp.rhy.n)                       /* (0.18) ONSETS, then ROTATE: the same for every notation (core/upi.h) */
+        upi_transform(&arp.rhy, set.arp_ons, set.arp_rot);
 }
 static int arp_latch_on(void) { return set.arp_latch & 1u; }
 static int arp_wants(uint32_t to)        /* a note from here goes into the ARP (when it is on) */
@@ -1297,6 +1310,7 @@ static int take_save(void)               /* the RAM take into the current slot *
 void app_init(void)
 {
     settings_load();
+    arp_pg = 0;                          /* (the ARP layer opens on its first page; the host's reboot keeps statics) */
     phones_apply();
     sq_forget();
     set_p_get(knob);                     /* (the settings' YARD values, ONSET's two with them) */
@@ -2457,12 +2471,26 @@ static void knob_info(uint32_t i, const char **label, char *val)
         else
             int_text(BEND_RANGES[set.bend & 3u], val);
     } else if (l == B_ARP && arp_pg == 2u) {   /* ARP's third page (0.17.1): SOURCE; (0.18) RHYTHM */
-        static const char *const N[4] = {"SOURCE", "RHYTHM", "-", "-"};
+        static const char *const N[4] = {"SOURCE", "RHYTHM", "ROTATE", "ONSETS"};
         *label = N[i];
+        arp_rhythm();
         if (i == 0)
             text_cat(val, ARP_SOURCES[arp_source()]);
         else if (i == 1)
             text_cat(val, ARP_RHYTHMS[arp_rhy()].name);
+        else if (!arp.rhy.n)             /* (EVEN: nothing to turn) */
+            text_cat(val, "-");
+        else if (i == 2)                 /* (0.18) ROTATE: steps */
+            int_text((int32_t)set.arp_rot, val);
+        else {                           /* ONSETS: how many of the steps */
+            int_text((int32_t)upi_onsets(&arp.rhy), val);
+            text_cat(val, " OF ");
+            {
+                char n[6];
+                int_text((int32_t)arp.rhy.n, n);
+                text_cat(val, n);
+            }
+        }
     } else if (l == B_ARP && arp_pg) {   /* ARP's second page: TEMPO LATCH */
         static const char *const N[4] = {"TEMPO", "LATCH", "VELO", "FEEL"};
         *label = N[i];
@@ -2653,9 +2681,19 @@ static void knob_turn(uint32_t i, int32_t e)
                 if (arp.on)
                     arp_handover(arp.on);
             }
-        } else if (i == 1) {             /* (0.18) RHYTHM: the list, not wrapping */
+        } else if (i == 1) {             /* (0.18) RHYTHM: the list, not wrapping; a new one as written */
             int32_t r = clamp((int32_t)arp_rhy() + d, 0, (int32_t)ARP_NRHY - 1);
+            if ((uint32_t)r != arp_rhy())
+                set.arp_rot = 0, set.arp_ons = 0;
             set.arp_latch = (uint8_t)((set.arp_latch & 7u) | (uint32_t)r << 3);
+        } else {                         /* (0.18) ROTATE, ONSETS: on whatever the rhythm is written in */
+            arp_rhythm();
+            if (arp.rhy.n && i == 2)     /* ROTATE: round the pattern */
+                set.arp_rot = (uint8_t)((set.arp_rot + arp.rhy.n + (uint32_t)d) % arp.rhy.n);
+            else if (arp.rhy.n) {        /* ONSETS: 1 to its steps; as written again: 0 */
+                int32_t k = clamp((int32_t)upi_onsets(&arp.rhy) + d, 1, (int32_t)arp.rhy.n);
+                set.arp_ons = (uint8_t)((uint32_t)k == arp_rhy_written ? 0u : (uint32_t)k);
+            }
         }
         set_dirty = 1;
     } else if (l == B_ARP && arp_pg) {
@@ -3680,6 +3718,13 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         printf(plat_store_save(OBJ_SETTINGS, &o, sizeof o) ? "fail\n" : "ok\n");
         return 1;
     }
+    if (!strcmp(cmd, "settings_17")) {   /* (0.18) a 0.17 record (MVA:, 52 bytes): these settings, RHYTHM TRESILLO, then
+                                          * reboot: RHYTHM kept, ROTATE and ONSETS 0 */
+        settings_t o = set;
+        o.magic = SET_MAGIC_17, o.arp_latch = (uint8_t)((o.arp_latch & 7u) | 1u << 3);
+        printf(plat_store_save(OBJ_SETTINGS, &o, SETTINGS_17_SIZE) ? "fail\n" : "ok\n");
+        return 1;
+    }
     if (!strcmp(cmd, "settings_09")) {   /* a 0.9 settings record (MVA6) stored, as 0.9 saved it: then reboot */
         settings_09_t o;
         uint32_t i;
@@ -3739,6 +3784,19 @@ int app_expect(const char *what, int *got)
         *got = arp_last_vel;
     else if (!strcmp(what, "arp_rhy"))   /* (0.18) RHYTHM: its place in the list (0 EVEN) */
         *got = (int)arp_rhy();
+    else if (!strcmp(what, "arp_rot"))   /* (0.18) RHYTHM's ROTATE */
+        *got = set.arp_rot;
+    else if (!strcmp(what, "arp_ons"))   /* (0.18) RHYTHM's ONSETS (0: as written) */
+        *got = set.arp_ons;
+    else if (!strcmp(what, "arp_steps")) {   /* (0.18) the pattern the ARP plays, transformed, as steps in binary
+                                              * read left to right as a number: step 0 the highest digit (9 steps at most) */
+        uint32_t k, v = 0;
+        arp_rhythm();
+        for (k = 0; k < arp.rhy.n && k < 9u; k++)
+            v = v * 10u + (uint32_t)upi_onset(&arp.rhy, k);
+        *got = (int)v;
+    } else if (!strcmp(what, "arp_onsets"))   /* (0.18) its onsets */
+        *got = (int)(arp_rhythm(), upi_onsets(&arp.rhy));
     else if (!strcmp(what, "arp_src"))   /* (0.17.1) SOURCE: 0 LIVE, 1 TAKE, 2 BOTH */
         *got = (int)arp_source();
     else if (!strcmp(what, "arp_note"))  /* the last it played */

@@ -40,6 +40,11 @@ static inline int upi_onset(const upi_pattern *p, uint32_t step) { return (int)(
 uint32_t upi_onsets(const upi_pattern *p);
 /* steps from `step` (an onset) to the next onset, cyclically: 1..n */
 uint32_t upi_ioi(const upi_pattern *p, uint32_t step);
+/* The panel's transforms, the same whatever the notation (docs/RHYTHMS.md): ONSETS first, toward that many onsets by
+ * Barlow's indispensability (fewer: the weakest go first, the downbeat last; more: the strongest rests fill first; 0:
+ * as written), then ROTATE, to the right by that many steps (step 0 moves to step r). As the suite's barlowTransform
+ * and rotate (packages/upi), checked against them in core/upi_test.c. Accents stay per onset. */
+void upi_transform(upi_pattern *p, uint32_t onsets, uint32_t rotate);
 /* the k-th onset (counting from 0 and across loops) accented? */
 static inline int upi_accent(const upi_pattern *p, uint32_t k) { return p->acc_n ? (int)(p->acc >> (k % p->acc_n) & 1u) : 0; }
 
