@@ -26,7 +26,7 @@ jobs:
       - name: The page only (no tests, no local emulator)
         run: |
           mkdir site
-          cp -R web/index.html web/take.js web/ysb.js web/zip.js web/scale_names.json web/clp_names.json web/fm1ports.js web/panel-map.svg web/cheatsheet.html web/tasks.html web/lib site/
+          cp -R web/index.html web/take.js web/ysb.js web/zip.js web/rhythms.js web/scale_names.json web/clp_names.json web/fm1ports.js web/panel-map.svg web/cheatsheet.html web/tasks.html web/lib site/
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9   # v5.0.0 (upload-artifact v7, Node 24)
         with:
           path: site

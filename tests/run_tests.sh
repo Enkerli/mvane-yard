@@ -40,4 +40,5 @@ python3 tools/yard_test.py
 node web/take_test.mjs
 node web/ysb_test.mjs
 node web/zip_test.mjs
+node web/rhythms_test.mjs
 echo "run_tests: all checks passed"

@@ -275,8 +275,10 @@ RHYTHM, ROTATE and ONSETS are kept with SAVE.
   settings: RHYTHM lists them after STEPS). Choosing one of yours brings its values back; SAVE on it again keeps
   its new values in its place; the same rhythm and values kept twice: the one already there is chosen.
 
-The page will name your rhythms and take new ones typed in the same notation; the firmware already reads it all
-(`core/upi.h`).
+**On the page** (Your rhythms): your fourteen, named, typed or changed in the same notation, each with its steps as
+the FM-1 will play them (each loop, when it moves), and checked as the FM-1 reads it: what it can't play (random,
+Barlow's `B()`, `;N`, `LS()`, `*N`) is refused there, with why. Send writes them into the settings file; the rest of
+the settings stay as they are. The page needs the settings in 0.18's form: SAVE once on the FM-1 after updating.
 
 ### MPE, wind controllers, MIDI in
 

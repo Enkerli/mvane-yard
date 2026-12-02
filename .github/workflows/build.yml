@@ -78,6 +78,7 @@ jobs:
           node web/take_test.mjs
           node web/ysb_test.mjs
           node web/zip_test.mjs
+          node web/rhythms_test.mjs
 
       - name: The FM-1 package (its version, X.Y.N+COMMIT, on its screen, the page and the file's name)
         run: |

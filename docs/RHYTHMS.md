@@ -2,8 +2,9 @@
 
 **Status (2026-12-02):** built in 0.18: ROTATE and ONSETS (beside RHYTHM); the RHYTHM layer (the LFO button) with
 STEPS (four hex digits), SHORT, LONG, ROT BY and ONS TO (progressive, as Serpe's); progressive text (`%N`, `>N`,
-`B>N W>N E>N D>N`); your rhythms (14) in the settings record (MVA<, 512 bytes), kept with SAVE on the layer. Next:
-the page's rhythm table, the saving fixes (D below), changes on the downbeat. 0.18 gave the ARP RHYTHM: eighteen patterns in the firmware, written in UPI (Serpe's
+`B>N W>N E>N D>N`); your rhythms (14) in the settings record (MVA<, 512 bytes), kept with SAVE on the layer; the
+page's Your rhythms (named, typed, previewed loop by loop with the suite's own engine, checked against the
+firmware's reading in web/rhythms_test.mjs). Next: the saving fixes (D below), changes on the downbeat. 0.18 gave the ARP RHYTHM: eighteen patterns in the firmware, written in UPI (Serpe's
 notation) and parsed on the device by `core/upi.c`. This is how any rhythm could get there, as any pitch-class set
 already does. It follows the scales' path on purpose, so nothing new has to be learnt.
 
