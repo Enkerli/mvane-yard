@@ -1,4 +1,4 @@
-// Copied from music-suite packages/upi/src/upi.js at 9ea9ae6 (CC0-1.0) by tools/sync_upi.sh: do not edit here.
+// Copied from music-suite packages/upi/src/upi.js at 383725d (CC0-1.0) by tools/sync_upi.sh: do not edit here.
 /**
  * Serpe — UPI engine. Parses the Universal Pattern Input notation and
  * provides the generators + transforms. Framework-agnostic, no DOM.

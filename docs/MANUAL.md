@@ -284,8 +284,10 @@ one after the firmware's 18 in the list), as UPI text, so everything below appli
   others); these set their lengths in steps, on any rhythm (AS WRITTEN: as they are). AKSAK 2+2+3 at 3 and 4 is
   3 3 4; at 4 and 3 it is 4 4 3, long shorter than short. They act first, then ONSETS and ROTATE.
 - **ROT BY** and **ONS TO**: progressive, as in Serpe. Each loop the rhythm turns ROT BY steps more; or moves one
-  onset toward ONS TO, by Barlow's ranking, and starts again from the rhythm as shaped once it gets there. Your
-  own rhythms can also be written that way: `E(3,8)%1` turns a step a loop, `E(1,8)>8` grows an onset a loop.
+  onset toward ONS TO and starts again from the rhythm as shaped once it gets there. Onsets come and go the way the
+  rhythm was made: a Euclidean one by Euclid, a Barlow one by Barlow, Wolrab's by Wolrab; anything else (hex, a
+  clave, Morse) by Barlow's ranking. Your own rhythms can also be written that way: `E(3,8)%1` turns a step a loop,
+  `E(1,8)>8` grows an onset a loop by Euclid, `E(1,8)B>8` by Barlow (a letter before `>` chooses: B W E D).
 - **SAVE**, with the layer open: the rhythm playing, with all its values, kept in **your list** (up to 14, in the
   settings: RHYTHM lists them after STEPS). Choosing one of yours brings its values back; SAVE on it again keeps
   its new values in its place; the same rhythm and values kept twice: the one already there is chosen.

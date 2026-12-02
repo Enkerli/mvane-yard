@@ -86,7 +86,8 @@ ${sl.join("\n")}
 // Progressive (Serpe's: the suite's progressiveAt), triggers 1 to 12: transform >N (B W E D), offset %N and +N
 const pg = [];
 for (const t of ["E(1,8)>8", "E(3,8)>1", "E(1,8)W>5", "E(2,8)E>6", "E(5,8)D>2", "E(3,8)%1", "E(3,8)%-2", "E(3,8)+3",
-  "{100}E(8,16)>4", "tresillo%2", "A(2,2,3)>5", "0xDADA%4", "E(4,4)>4", "abe>2"]) {
+  "{100}E(8,16)>4", "tresillo%2", "A(2,2,3)>5", "0xDADA%4", "E(4,4)>4", "abe>2", "E(1,8)B>8", "B(1,17)>17",
+  "W(1,13)>13", "D(1,9)>9", "E(8,8)>1", "E(3,8)+E(1,8)>6", "{100}E(1,8)>8", "P(3,0,4)>9"]) {
   const d = parseProgressive(t);
   const seq = [];
   for (let n = 1; n <= 12; n++) seq.push(progressiveAt(d, n, { parseBase: parseUPI }).steps.join(""));

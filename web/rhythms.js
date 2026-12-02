@@ -3,7 +3,7 @@
 // checked as the FM-1 will read it (core/upi.c, the subset of UPI it plays) and previewed with the suite's own engine
 // (web/lib/upi, the reference core/upi.c is tested against). Pure functions: web/rhythms_test.mjs checks them.
 import { parseUPI, rotate, barlowTransform, shortLong } from "./lib/upi/upi.js";
-import { parseProgressive, progressiveAt } from "./lib/upi/progressive.js";
+import { parseProgressive, progressiveAt, defaultTransformer } from "./lib/upi/progressive.js";
 
 export const MAGIC = 0x4d56413d;                     // "MVA=": the 0.18 record, 532 bytes ("MVA<", 512: a build before)
 export const MAGIC_512 = 0x4d56413c;
@@ -81,7 +81,7 @@ export function preview(e, loops = 4) {
   let base = shortLong(c.steps, e.shrt || 0, e.lng || 0);
   if (e.ons) base = barlowTransform(base, Math.min(e.ons, base.length));
   base = rotate(base, e.rot || 0);
-  const desc = c.prog || (e.pons ? { kind: "transform", base: "", type: "b", target: e.pons } : null);
+  const desc = c.prog || (e.pons ? { kind: "transform", base: "", type: defaultTransformer(e.text), target: e.pons } : null);
   const out = [];
   let onset = 0;
   for (let k = 0; k < loops; k++) {

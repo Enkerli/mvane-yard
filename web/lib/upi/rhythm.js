@@ -1,4 +1,4 @@
-// Copied from music-suite packages/upi/src/rhythm.js at 9ea9ae6 (CC0-1.0) by tools/sync_upi.sh: do not edit here.
+// Copied from music-suite packages/upi/src/rhythm.js at 383725d (CC0-1.0) by tools/sync_upi.sh: do not edit here.
 /**
  * Serpe — canonical rhythm algorithms, ported verbatim from @enkerli/theory
  * (music-suite packages/theory/src/rhythm.ts), which is the suite's reference

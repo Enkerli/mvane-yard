@@ -51,8 +51,10 @@ void upi_transform(upi_pattern *p, uint32_t onsets, uint32_t rotate);
 void upi_short_long(upi_pattern *p, uint32_t shrt, uint32_t lng);
 
 /* Progressive notation (Serpe's, the suite's progressive.js): a rhythm that changes each time it comes round.
- *   base>N  baseB>N  baseW>N  baseE>N  baseD>N   one onset a trigger toward N (Barlow, Wolrab, Euclidean, its
- *                                                complement), back to the base after reaching N
+ *   base>N  baseB>N  baseW>N  baseE>N  baseD>N   one onset a trigger toward N (Barlow, Wolrab, Euclidean, Dilcue),
+ *                                                back to the base after reaching N; with no letter, the base's own
+ *                                                generator (E(1,8)>8 Euclid, B() Barlow, W() Wolrab, D() Dilcue),
+ *                                                Barlow for any other base (2026-12-02, as Serpe and the suite)
  *   base%N  base+N                               turned N steps a trigger
  * Trigger 1 is the base as written. base*N (lengthening, random) is not here: an error. */
 typedef struct {
@@ -60,6 +62,8 @@ typedef struct {
     char type;                           /* the transform's: 'b' 'w' 'e' 'd' */
     int16_t n;                           /* its target, or the offset's step */
 } upi_prog;
+/* a bare '>''s transformer for this base (s[0..n)): its own generator's letter if a single E() B() W() D(), else 'b' */
+char upi_default_transformer(const char *s, uint32_t n);
 /* the text, its progressive tail apart: the base into *p, the tail into *g (kind 0: none). 0: ok; -1: not understood */
 int upi_parse_prog(const char *text, upi_pattern *p, upi_prog *g);
 /* the next trigger's pattern from this one's (cur, at trigger k), toward k + 1; base: trigger 1's */

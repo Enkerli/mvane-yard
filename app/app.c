@@ -1084,8 +1084,13 @@ static void arp_rhythm(void)             /* RHYTHM's pattern, when the choice or
         upi_transform(&arp.rbase, set.arp_ons, set.arp_rot);
     } else
         arp_rhy_written = 0;
-    if (!arp.rg.kind && set.rhy_pons)    /* (the layer's ONS TO, when the text has no progression of its own) */
-        arp.rg.kind = 1, arp.rg.type = 'b', arp.rg.n = (int16_t)set.rhy_pons;
+    if (!arp.rg.kind && set.rhy_pons) {  /* (the layer's ONS TO, when the text has no progression of its own: as a bare
+                                          * '>' on that text, by the base's own generator, 2026-12-02) */
+        uint32_t k;
+        for (k = 0; t[k]; k++)
+            ;
+        arp.rg.kind = 1, arp.rg.type = upi_default_transformer(t, k), arp.rg.n = (int16_t)set.rhy_pons;
+    }
     if (!arp.on || !arp.n)               /* (nothing playing: at once; playing: at the pattern's next start, arp_tick) */
         arp_rhythm_adopt();
 }

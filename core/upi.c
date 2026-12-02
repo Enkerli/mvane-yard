@@ -797,6 +797,35 @@ static int upi_tail_int(const char *s, uint32_t from, uint32_t to, int sign_ok, 
     *v = neg ? -x : x;
     return any && from == to;
 }
+char upi_default_transformer(const char *s, uint32_t n)
+{
+    uint32_t i, b = 0, e = n;
+    int depth = 0, c;
+    while (b < e && upi_is_space(s[b]))
+        b++;
+    while (e > b && upi_is_space(s[e - 1u]))
+        e--;
+    if (b < e && s[b] == '{') {          /* (after an accent prefix) */
+        for (i = b; i < e && s[i] != '}'; i++)
+            ;
+        if (i < e)
+            for (b = i + 1u; b < e && upi_is_space(s[b]); b++)
+                ;
+    }
+    if (e - b < 4u || s[b + 1u] != '(' || s[e - 1u] != ')')
+        return 'b';
+    for (i = b; i < e; i++) {
+        if (s[i] == '(')
+            depth++;
+        else if (s[i] == ')') {
+            if (--depth == 0 && i != e - 1u)
+                return 'b';              /* (more than one call: a combination) */
+        } else if (!depth && (s[i] == '+' || s[i] == '-'))
+            return 'b';
+    }
+    c = upi_lower(s[b]);
+    return (char)(c == 'e' || c == 'b' || c == 'w' || c == 'd' ? c : 'b');
+}
 int upi_parse_prog(const char *text, upi_pattern *p, upi_prog *g)
 {
     char buf[96];
@@ -814,7 +843,7 @@ int upi_parse_prog(const char *text, upi_pattern *p, upi_prog *g)
             break;
     if (i > b && upi_tail_int(text, i, e, 0, &v)) {
         uint32_t m = i - 1u, k;
-        char t = 'b';
+        char t = 0;
         while (m > b && upi_is_space(text[m - 1u]))
             m--;
         if (m > b) {
@@ -822,6 +851,8 @@ int upi_parse_prog(const char *text, upi_pattern *p, upi_prog *g)
             if (c == 'b' || c == 'w' || c == 'e' || c == 'd')
                 t = (char)c, m--;
         }
+        if (!t)                          /* (no letter: the base's own generator, 2026-12-02) */
+            t = upi_default_transformer(text + b, m - b);
         for (k = b; k < m && upi_is_space(text[k]); k++)
             ;
         if (k < m) {                     /* (a base before it) */
@@ -868,13 +899,14 @@ void upi_prog_next(const upi_prog *g, const upi_pattern *base, upi_pattern *cur,
             return;
         }
         nx = t > c ? c + 1u : c - 1u;
-        if (g->type == 'e' || g->type == 'd') {   /* Euclidean (its "complement": E(n - next, n), as rhythm.js has it) */
+        if (g->type == 'e' || g->type == 'd') {   /* Euclidean; Dilcue: D(next, n), the complement of E(n - next, n)
+                                                   * (Serpe's PatternUtils antiMode; progressive.js since 2026-12-02) */
             upi_steps_t st;
             uint32_t i;
             upi_euclid(g->type == 'e' ? nx : (nn >= nx ? nn - nx : 0u), nn, 0, &st);
             cur->on = 0;
             for (i = 0; i < nn; i++)
-                if (st.s[i])
+                if ((st.s[i] != 0) == (g->type == 'e'))
                     cur->on |= (uint64_t)1u << i;
         } else
             upi_barlow_to(cur, nx, g->type == 'w');

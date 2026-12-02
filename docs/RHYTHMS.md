@@ -92,7 +92,8 @@ or 4 4 3 when long is shorter than short); 3+3+2 was the tresillo again (replace
    not mid-bar. This is small, and probably first.
 2. **Progressive, as Serpe has it** (the suite's `progressive.js`): a rhythm that changes each time it comes round.
    - `E(3,8)%1` rotates one step a loop.
-   - `E(1,8)>8` gains an onset a loop, by Barlow, up to eight.
+   - `E(1,8)>8` gains an onset a loop, up to eight: by Euclid, as the base is Euclidean (with no letter before `>`,
+     the base's own generator: Serpe's convention since 2026-12-02; `E(1,8)B>8` by Barlow).
    - On the panel, ROTATE and ONSETS could take "a step each loop" values. In your list it would simply be the
      text, and the page previews it loop by loop.
 3. **Chains:** a list of your rhythms, each for N loops, then the next, like a setlist of patterns (TRESILLO 2,

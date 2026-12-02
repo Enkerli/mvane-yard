@@ -49,8 +49,8 @@ int main(int argc, char **argv)
         out(&base);
         upi_short_long(&base, (uint32_t)sh, (uint32_t)lg);   /* as app.c arp_rhythm */
         upi_transform(&base, (uint32_t)ons, (uint32_t)rot);
-        if (!g.kind && pons)
-            g.kind = 1, g.type = 'b', g.n = (int16_t)pons;
+        if (!g.kind && pons)             /* (ONS TO: a bare '>' on the text, as app.c) */
+            g.kind = 1, g.type = upi_default_transformer(f[0], (uint32_t)strlen(f[0])), g.n = (int16_t)pons;
         cur = base;
         for (k = 0; k < 4u; k++) {   /* as app.c arp_rhythm_loop */
             if (k && g.kind)

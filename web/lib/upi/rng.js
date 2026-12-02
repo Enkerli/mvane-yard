@@ -1,4 +1,4 @@
-// Copied from music-suite packages/upi/src/rng.js at 9ea9ae6 (CC0-1.0) by tools/sync_upi.sh: do not edit here.
+// Copied from music-suite packages/upi/src/rng.js at 383725d (CC0-1.0) by tools/sync_upi.sh: do not edit here.
 /**
  * mulberry32 — the suite's one seeded PRNG.
  *
