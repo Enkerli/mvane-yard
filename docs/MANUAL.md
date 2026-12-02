@@ -110,6 +110,12 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | **SEL**: SCALE | thousands (0 to 4) | hundreds | tens | units (at most 4095) | the named list, then yours; SAVE keeps the number in your list |
 | **SEQ**: RECORDINGS | SLOT (1 to 8) | LOOP (OFF, ON) | | | the slot |
 | **ARP** (PLAY while ARP is lit: the ARP on, off) | MODE / TEMPO / SOURCE | RATE / LATCH / RHYTHM | GATE / VELO / ROTATE | OCTAVES / FEEL / ONSETS | the next page (three) |
+| **LFO**: RHYTHM, STEPS (0.18; six pages) | STEPS 1-4 (a hex digit: beat 1) | STEPS 5-8 (beat 2) | STEPS 9-12 (beat 3) | STEPS 13-16 (beat 4) | the next page (left: the one before); SAVE keeps the rhythm in your list |
+| **LFO**: EUCLID | ONSETS | STEPS (1 to 64) | ROTATE | | the next page |
+| **LFO**: BARLOW | ONSETS | STEPS (1 to 64) | WOLRAB (OFF, ON) | | the next page |
+| **LFO**: MORSE | WORD (SOS, CQ, OM ... RUMBA) | SHORT (1 to 8 steps) | LONG (1 to 8 steps) | | the next page |
+| **LFO**: AKSAK | PART 1 (EMPTY, SHORT, SHORT SHORT, LONG, LONG SHORT, SHORT LONG, LONG LONG) | PART 2 | PART 3 | PART 4 | the next page |
+| **LFO**: SHAPE (any rhythm) | SHORT (the short gaps, in steps; AS WRITTEN) | LONG (the long gaps) | ROT BY (a turn each loop; OFF) | ONS TO (an onset each loop toward it; OFF) | the next page |
 
 ### Buttons and encoders
 
@@ -126,7 +132,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | **SAVE** | The settings, and a recording not yet saved into its slot (playing: at its end); the screen says what it kept. A recording also saves itself once you rest (nothing playing, 4 s without a note), since a flash write pauses the sound. With SEL open: the scale into your list. With EDIT on the SOUND page, ENV or FX open: the sound (held a moment: as a favourite too, or no longer one) |
 | **ARP** | Its layer, as the others; lit while open or running (PLAY then: the arpeggiator on, off) |
 | **FX, SEL, ENV, EDIT, GLO, SEQ, ARP** | Their layers (above) |
-| **LFO** | The RHYTHM layer (0.18): STEPS; SHORT, LONG, ROT BY, ONS TO; SAVE in it keeps the rhythm in your list |
+| **LFO** | The RHYTHM layer (0.18), as the other layers: STEPS, EUCLID, BARLOW, MORSE and AKSAK make a rhythm of its own; SHAPE shapes any rhythm; SAVE in it keeps the rhythm playing in your list (14) |
 
 ## Playing
 

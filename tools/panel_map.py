@@ -173,9 +173,16 @@ row("FX", [["DRIVE / SPACE", "SPACE: more reverb,", "delay and width"], ["CHORUS
 row("SEL", [["thousands", "0 to 4"], ["hundreds"], ["tens"], ["units"], ["the named list;", "SAVE: keep the", "number in yours"]],
     "SCALE: its number", CORAL)
 row("SEQ", [["SLOT", "1 to 8"], ["LOOP", "ON OFF"], [], [], ["the slot"]], "RECORDINGS", CORAL)
-row("LFO", [["HEX 1-4 / ONSETS ...", "pages: STEPS EUCLID", "BARLOW MORSE AKSAK"], ["HEX 5-8 / STEPS ...", "SHAPE: SHORT LONG", "ROT BY ONS TO"],
-           ["HEX 9-12 / ROTATE ..."], ["HEX 13-16 / ..."],
-           ["the next page (six);", "SAVE: keep the", "rhythm in yours"]], "RHYTHM", CORAL)
+row("LFO: STEPS", [["STEPS 1-4", "a hex digit:", "beat 1"], ["STEPS 5-8", "beat 2"], ["STEPS 9-12", "beat 3"], ["STEPS 13-16", "beat 4"],
+                  ["the next page (six);", "SAVE: keep the", "rhythm in yours"]], "RHYTHM: 0xDADA", CORAL)
+row("LFO: EUCLID", [["ONSETS"], ["STEPS", "1 to 64"], ["ROTATE"], [], ["the next page"]], "E(5,13,2)", CORAL)
+row("LFO: BARLOW", [["ONSETS"], ["STEPS", "1 to 64"], ["WOLRAB", "OFF ON"], [], ["the next page"]], "B(5,16), W(5,16)", CORAL)
+row("LFO: MORSE", [["WORD", "SOS CQ SAMBA ..."], ["SHORT", "1 to 8 steps"], ["LONG", "1 to 8 steps"], [], ["the next page"]],
+    "D:1,2 SOS", CORAL)
+row("LFO: AKSAK", [["PART 1", "EMPTY SHORT ...", "LONG LONG"], ["PART 2"], ["PART 3"], ["PART 4", "an empty part", "lengthens the last"],
+                   ["the next page"]], "D:2,3 ..-", CORAL)
+row("LFO: SHAPE", [["SHORT", "the short gaps,", "steps"], ["LONG", "the long gaps"], ["ROT BY", "a turn each loop"],
+                   ["ONS TO", "an onset each loop", "toward it"], ["the next page"]], "any rhythm", CORAL)
 row("ARP", [["MODE / TEMPO / SOURCE", "SOURCE: LIVE TAKE BOTH"], ["RATE / LATCH / RHYTHM", "RHYTHM: TRESILLO,", "CLAVES, AKSAK ..."],
            ["GATE / VELO / ROTATE", "VELO: contrast kept", "ROTATE: the rhythm turned"], ["OCTAVES / FEEL / ONSETS", "FEEL: accents", "ONSETS: thinned, filled"], ["the next page (three);", "left: the one before"]],
     "lit: PLAY on, off", CORAL)
@@ -203,6 +210,9 @@ ERR = [   # (the errand's name, the task as a user test asks it, the answer)
      "tap ARP - K2 RATE to 1/16 - SELECT, K2 LATCH ON - PLAY (the ARP on) - tap ARP"),
     ("Edit and keep a sound", "Make CLAV 3 dB quieter and keep it as your own.",
      "PRESETS to CLAV - HOME to SOUND - tap EDIT - SELECT to page 3/3 - K3 LEVEL down 6 steps - SAVE - tap EDIT"),
+    ("An aksak of your own", "Make the arpeggiator play 2+2+3, then 3+3+4, and keep it as yours.",
+     "tap ARP - PLAY (the ARP on) - tap LFO (RHYTHM) - SELECT to AKSAK - K4 right then left (RHYTHM: AKSAK ..-, "
+     "short short long: 2 2 3) - SELECT to SHAPE - K1 SHORT 3, K2 LONG 4 - SAVE - tap LFO"),
     ("A rhythm for the arpeggiator", "Make the arpeggiator play a tresillo, then every step again.",
      "tap ARP - SELECT left (the third page) - K2 RHYTHM to TRESILLO - PLAY (the ARP on) - K2 back to EVEN - tap ARP"),
     ("Everything off", "Silence every note at once.", "OCT- and OCT+ together"),
