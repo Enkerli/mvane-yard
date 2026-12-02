@@ -12,12 +12,13 @@ export const HMAGIC = 0x4248564d, HOUSE = ["drive", "chorus", "delay", "reverb",
 // level: int8 half dB, 0 an empty entry), written only when there are some; as ysb.py's
 export const LMAGIC = 0x424c564d, LN = 112, SIZE5 = SIZE4 + 8 + 3 * LN;
 export const YARD_NAMES = ["SAW", "PAD", "ENSEMBLE", "KEYS", "PLUCK", "BRASS", "LEAD", "BASS", "WIND", "HOLLOW", "FLUTE",
-  "REED", "CLAV"];   // (YARD's factory sounds, app/synth.c's order)
+  "REED", "CLAV", "OBOE", "VIOLIN", "STACK"];   // (YARD's factory sounds, app/synth.c's order)
 export const PARAMS = ["tone", "release", "glide", "attack", "decay", "res", "detune", "sub", "pluck", "wave", "pw", "noise", "filter",
-  "onset", "onset_level", "level"];   // (0.16: LEVEL, half dB from 64; 0, from before it: 0 dB)   // (0.15: ONSET, its type as the panel steps it: OFF, TONGUE ... TICK, each a band of 0..127)
+  "onset", "onset_level", "level", "table", "morph", "morph_by"];   // (0.19: Vane's wavetables, TABLE 0 WAVE's shape)   // (0.16: LEVEL, half dB from 64; 0, from before it: 0 dB)   // (0.15: ONSET, its type as the panel steps it: OFF, TONGUE ... TICK, each a band of 0..127)
 export const ONSETS = ["OFF", "TONGUE", "CLICK", "CHIFF", "KNOCK", "PICK", "BUZZ", "PING", "SQUEAK", "SCRATCH", "TICK"];
 export const DEFAULT = { tone: 56, release: 60, glide: 30, attack: 24, decay: 64, res: 0, detune: 0, sub: 0, pluck: 0,
-  wave: 0, pw: 0, noise: 0, filter: 0, onset: 0, onset_level: 0, level: 0 };   // (0.11, 0.15: 0 leaves a sound as it was)
+  wave: 0, pw: 0, noise: 0, filter: 0, onset: 0, onset_level: 0, level: 0, table: 0, morph: 0,
+  morph_by: 0 };   // (0.11, 0.15: 0 leaves a sound as it was)
 const MACROS = ["BRITE", "TIMBR", "MOTN", "SPACE"];
 
 export const LEVEL_ID = 200;                     // (0.17.1) a Clipper sound's own LEVEL: half dB, -36..+23 (app clp.h)

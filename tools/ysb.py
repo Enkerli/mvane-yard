@@ -51,12 +51,14 @@ SIZE4 = SIZE + 16
 LMAGIC, LN = 0x424C564D, 112                        # (0.17.1) the user's levels of factory sounds' block, after the house
 SIZE5 = SIZE4 + 8 + 3 * LN
 YARD_NAMES = ["SAW", "PAD", "ENSEMBLE", "KEYS", "PLUCK", "BRASS", "LEAD", "BASS", "WIND", "HOLLOW", "FLUTE", "REED",
-              "CLAV"]                               # (YARD's factory sounds in app/synth.c's order: their level's key)
+              "CLAV", "OBOE", "VIOLIN", "STACK"]                               # (YARD's factory sounds in app/synth.c's order: their level's key)
 PARAMS = ["tone", "release", "glide", "attack", "decay", "res", "detune", "sub", "pluck",   # synth.h SP_*
           "wave", "pw", "noise", "filter",          # (0.11: 0 leaves a sound as 0.10 made it)
-          "onset", "onset_level", "level"]   # (0.16: LEVEL, half dB from 64; 0, from before it: 0 dB)                   # (0.15: ONSET, 0..127 as the panel steps it, 0..11 OFF..TICK; 0 none)
+          "onset", "onset_level", "level", "table", "morph", "morph_by"]   # (0.19: Vane's wavetables, 0: WAVE's shape)
+            # (0.16: LEVEL, half dB from 64; 0, from before it: 0 dB)                   # (0.15: ONSET, 0..127 as the panel steps it, 0..11 OFF..TICK; 0 none)
 DEFAULT = {"tone": 56, "release": 60, "glide": 30, "attack": 24, "decay": 64, "res": 0, "detune": 0, "sub": 0,
-           "pluck": 0, "wave": 0, "pw": 0, "noise": 0, "filter": 0, "onset": 0, "onset_level": 0, "level": 0}
+           "pluck": 0, "wave": 0, "pw": 0, "noise": 0, "filter": 0, "onset": 0, "onset_level": 0, "level": 0,
+           "table": 0, "morph": 0, "morph_by": 0}
 NAMES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "clp_names.json")
 _names = None
 

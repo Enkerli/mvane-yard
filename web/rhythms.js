@@ -5,9 +5,9 @@
 import { parseUPI, rotate, barlowTransform, shortLong } from "./lib/upi/upi.js";
 import { parseProgressive, progressiveAt, defaultTransformer } from "./lib/upi/progressive.js";
 
-export const MAGIC = 0x4d56413d;                     // "MVA=": the 0.18 record, 532 bytes ("MVA<", 512: a build before)
-export const MAGIC_512 = 0x4d56413c;
-export const SIZE = 532, USER_AT = 64, USER_N = 14, ENTRY = 32, NAME = 10, TEXT = 16, MAX_STEPS = 64;
+export const MAGIC = 0x4d56413e;                     // "MVA>": the 0.19 record, 536 bytes (0.18's "MVA=", 532; "MVA<", 512)
+export const MAGIC_532 = 0x4d56413d, MAGIC_512 = 0x4d56413c;
+export const SIZE = 536, USER_AT = 64, USER_N = 14, ENTRY = 32, NAME = 10, TEXT = 16, MAX_STEPS = 64;
 
 const ascii = (s) => /^[\x20-\x7e]*$/.test(s);
 
@@ -15,7 +15,8 @@ const ascii = (s) => /^[\x20-\x7e]*$/.test(s);
 export function readRhythms(bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const magic = b.length >= 4 ? new DataView(b.buffer, b.byteOffset, b.length).getUint32(0, true) : 0;
-  if (!(b.length === SIZE && magic === MAGIC) && !(b.length === 512 && magic === MAGIC_512))
+  if (!(b.length === SIZE && magic === MAGIC) && !(b.length === 532 && magic === MAGIC_532)
+      && !(b.length === 512 && magic === MAGIC_512))
     return { ok: false, why: b.length < 512 ? "older" : "unknown" };
   const list = [];
   const str = (at, n) => { let s = ""; for (let i = 0; i < n && b[at + i]; i++) s += String.fromCharCode(b[at + i]); return s; };
@@ -31,7 +32,7 @@ export function readRhythms(bytes) {
 /** The same record with these rhythms in it (the rest of the settings as they were); each entry checked first. */
 export function writeRhythms(bytes, list) {
   const r = readRhythms(bytes);
-  if (!r.ok) throw new Error("these settings are not 0.18's: SAVE once on the FM-1, then read them again");
+  if (!r.ok) throw new Error("these settings are older than 0.18's: SAVE once on the FM-1, then read them again");
   if (list.length > USER_N) throw new Error(`${USER_N} rhythms at most`);
   const b = new Uint8Array(bytes);
   b.fill(0, USER_AT, USER_AT + USER_N * ENTRY);

@@ -70,7 +70,7 @@ static void send(uint32_t st, uint32_t d1, uint32_t d2)   /* (control flow) full
 static const uint8_t SP_CC[SP_N] = {SYNTH_CC_TONE, SYNTH_CC_REL, SYNTH_CC_GLIDE, SYNTH_CC_ATTACK, SYNTH_CC_DECAY,
                                     SYNTH_CC_RES, SYNTH_CC_DETUNE, SYNTH_CC_SUB, SYNTH_CC_PLUCK, SYNTH_CC_WAVE,
                                     SYNTH_CC_PW, SYNTH_CC_NOISE, SYNTH_CC_FMODE, SYNTH_CC_ONSET, SYNTH_CC_ONSET_LVL,
-                                    SYNTH_CC_LEVEL};
+                                    SYNTH_CC_LEVEL, SYNTH_CC_TABLE, SYNTH_CC_MORPH, SYNTH_CC_MMOD};
 static void sound_load(uint32_t n)       /* (audio flow) one of YARD's sounds, as the FM-1 loads it */
 {
     const synth_sound_t *s = &SYNTH_SOUNDS[n % SYNTH_NSOUNDS];
@@ -352,11 +352,13 @@ static const char *const PG_NAME[PG_N] = {"SOUND", "PLAY", "CHORD", "ARP", "SCAL
 static const uint32_t PG_COLOR[PG_N] = {0x2F8F78, 0xE0A040, 0x8A7FD8, 0xD86A8A, 0x4FA8D8, 0x9AA040};
 static uint8_t page, more, help;
 static uint8_t in_map[16][128];          /* MIDI in, QUANT FULL: 1 + the note it became */
-#define SOUND_PAGES 4u                   /* YARD's: TONE.., DETUNE.., WAVE.., ONSET and LEVEL (F6 between) */
+#define SOUND_PAGES 5u                   /* YARD's: TONE.., DETUNE.., WAVE.., ONSET and LEVEL, (0.19) TABLE (F6 between) */
 static const uint8_t SOUND_P[SOUND_PAGES][4] = {{SP_TONE, SP_ATTACK, SP_DECAY, SP_REL}, {SP_DETUNE, SP_SUB, SP_RES, SP_PLUCK},
-                                                {SP_WAVE, SP_PW, SP_NOISE, SP_FMODE}, {SP_ONSET, SP_ONSET_LVL, SP_LEVEL, SP_N}};
+                                                {SP_WAVE, SP_PW, SP_NOISE, SP_FMODE}, {SP_ONSET, SP_ONSET_LVL, SP_LEVEL, SP_N},
+                                                {SP_TABLE, SP_MORPH, SP_MMOD, SP_N}};
 static const char *const SOUND_N[SOUND_PAGES][4] = {{"TONE", "ATTACK", "DECAY", "RELEASE"}, {"DETUNE", "SUB", "RES", "PLUCK"},
-                                                    {"WAVE", "PW", "NOISE", "FILTER"}, {"ONSET", "ONSET LVL", "LEVEL", ""}};
+                                                    {"WAVE", "PW", "NOISE", "FILTER"}, {"ONSET", "ONSET LVL", "LEVEL", ""},
+                                                    {"TABLE", "MORPH", "MORPH BY", ""}};
 
 /* ---- your sounds and scales (step 6): the FM-1's bank, yard.ysb, version 3, byte for byte (app.c yard_bank_t,
  * tools/ysb.py): "MVYB", version, 32; 32 YARD sounds of 32 bytes (a name, flags: 1 used, 2 mono, the thirteen
@@ -789,6 +791,8 @@ static void page_value(uint32_t i, const char **label, char *val)   /* encoder i
             ;
         else if (p == SP_ONSET)
             strcpy(val, SYNTH_ONSET_NAMES[SYNTH_ONSET(set.val[p]) % SYNTH_ONSETS]);
+        else if (p == SP_TABLE)
+            strcpy(val, SYNTH_TABLE_NAMES[SYNTH_TABLE(set.val[p]) % SYNTH_TABLES]);
         else if (p == SP_LEVEL) {         /* in dB, half steps */
             int h = set.val[p] ? (int)set.val[p] - 64 : 0;
             char t[8];
@@ -895,6 +899,10 @@ static void page_turn(uint32_t i, float e)   /* encoder i turned e detents on th
             int t = (int)SYNTH_ONSET(set.val[p]) + d;
             t = t < 0 ? 0 : t > (int)SYNTH_ONSETS - 1 ? (int)SYNTH_ONSETS - 1 : t;
             param_set(p, (int32_t)(((uint32_t)t * 128u + 64u) / SYNTH_ONSETS));
+        } else if (p == SP_TABLE) {       /* WAVE and Vane's six, a step a turn */
+            int t = (int)SYNTH_TABLE(set.val[p]) + d;
+            t = t < 0 ? 0 : t > (int)SYNTH_TABLES - 1 ? (int)SYNTH_TABLES - 1 : t;
+            param_set(p, (int32_t)(((uint32_t)t * 128u + 64u) / SYNTH_TABLES));
         } else if (p == SP_LEVEL) {       /* half a dB a step, -12 to +12 dB (0, from before it: 0 dB) */
             int v = (set.val[p] ? (int)set.val[p] : 64) + d;
             param_set(p, v < (int)SYNTH_LEVEL_LO ? (int)SYNTH_LEVEL_LO : v > (int)SYNTH_LEVEL_HI ? (int)SYNTH_LEVEL_HI : v);
@@ -1003,29 +1011,38 @@ static const char *const WAVE_C[3] = {"SAW", "PULSE", "TRI"}, *const FMODE_C[3] 
 static const char *const MODE_C[2] = {"NOTES", "CHORDS"}, *const ONOFF_C[2] = {"OFF", "ON"};
 static const char *const BANK_C[2] = {"SCALE", "QUALITY"}, *const VOICES_C[4] = {"3", "4", "5", "6"};
 /* (0.16) the DAW's parameters keep 0.15's numbers (a host may store them by number): YARD's first thirteen values
- * where they were, the later ones (ONSET, ONSET LVL, LEVEL) after the ARP's */
+ * where they were, the later ones (ONSET, ONSET LVL, LEVEL) after the ARP's; (0.19) TABLE, MORPH, MORPH BY after
+ * everything */
 enum { PR_SOUND, PR_PLAY, PR_SP0, PR_MODE = PR_SP0 + SP_N_SET, PR_KEY, PR_QUANT, PR_PCS, PR_STYLE, PR_VOICES, PR_BASS,
        PR_BANK, PR_HOLD, PR_ARP, PR_ARP_MODE, PR_ARP_RATE, PR_ARP_GATE, PR_ARP_OCT, PR_ARP_LATCH, PR_ARP_BPM, PR_SPX0,
-       PR_LOUD = PR_SPX0 + SP_N - SP_N_SET, PR_VCOMP, PR_N };   /* (0.16 LOUD, 0.17.2 POLY COMP: after everything, so no
-                                                                 * number moves) */
-static uint32_t pr_of_sp(uint32_t p) { return p < SP_N_SET ? PR_SP0 + p : PR_SPX0 + p - SP_N_SET; }
+       PR_LOUD = PR_SPX0 + SP_TABLE - SP_N_SET, PR_VCOMP, PR_SPY0,   /* (0.16 LOUD, 0.17.2 POLY COMP: after everything,
+                                                                      * so no number moves) */
+       PR_N = PR_SPY0 + SP_N - SP_TABLE };
+static uint32_t pr_of_sp(uint32_t p)
+{
+    return p < SP_N_SET ? PR_SP0 + p : p < SP_TABLE ? PR_SPX0 + p - SP_N_SET : PR_SPY0 + p - SP_TABLE;
+}
 static int sp_of_pr(uint32_t i)          /* the YARD value a DAW parameter is, or -1 */
 {
     return i >= PR_SP0 && i < PR_SP0 + SP_N_SET ? (int)(i - PR_SP0)
-           : i >= PR_SPX0 && i < PR_LOUD ? (int)(i - PR_SPX0 + SP_N_SET) : -1;
+           : i >= PR_SPX0 && i < PR_LOUD ? (int)(i - PR_SPX0 + SP_N_SET)
+           : i >= PR_SPY0 && i < PR_N ? (int)(i - PR_SPY0 + SP_TABLE) : -1;
 }
 static vibe_param PRM[PR_N];
 static const char *GRP[PR_N];
 static void params_declare(void)
 {
     static const char *const SP_ID[SP_N] = {"tone", "release", "glide", "attack", "decay", "res", "detune", "sub",
-                                            "pluck", "wave", "pw", "noise", "filter", "onset", "onset_level", "level"};
+                                            "pluck", "wave", "pw", "noise", "filter", "onset", "onset_level", "level", "table", "morph",
+                                            "morph_by"};
     static const char *const SP_NM[SP_N] = {"Tone", "Release", "Glide", "Attack", "Decay", "Resonance", "Detune", "Sub",
-                                            "Pluck", "Wave", "Pulse width", "Noise", "Filter", "Onset", "Onset level", "Level"};
+                                            "Pluck", "Wave", "Pulse width", "Noise", "Filter", "Onset", "Onset level", "Level",
+                                            "Table", "Morph", "Morph by"};
     static const char *const SP_GR[SP_N] = {"A · TONE", "A · ENVELOPE", "A · PLAY", "A · ENVELOPE", "A · ENVELOPE",
                                             "A · TONE", "A · OSCILLATORS", "A · OSCILLATORS", "A · ENVELOPE",
                                             "A · OSCILLATORS", "A · OSCILLATORS", "A · OSCILLATORS", "A · TONE",
-                                            "A · ONSET", "A · ONSET", "A · TONE"};
+                                            "A · ONSET", "A · ONSET", "A · TONE", "A · TABLE", "A · TABLE",
+                                            "A · TABLE"};
     uint32_t i;
     for (i = 0; i < SOUNDS_N && i < SOUNDS_MAX; i++) {
         if (sound_exists(i))
@@ -1045,6 +1062,8 @@ static void params_declare(void)
             PRM[pr_of_sp(i)] = (vibe_param){SP_ID[i], SP_NM[i], 0, 2, 0, "", 3, FMODE_C};
         if (i == SP_ONSET)
             PRM[pr_of_sp(i)] = (vibe_param){SP_ID[i], SP_NM[i], 0, (float)(SYNTH_ONSETS - 1u), 0, "", (int)SYNTH_ONSETS, SYNTH_ONSET_NAMES};
+        if (i == SP_TABLE)
+            PRM[pr_of_sp(i)] = (vibe_param){SP_ID[i], SP_NM[i], 0, (float)(SYNTH_TABLES - 1u), 0, "", (int)SYNTH_TABLES, SYNTH_TABLE_NAMES};
         if (i == SP_LEVEL)
             PRM[pr_of_sp(i)] = (vibe_param){SP_ID[i], SP_NM[i], -12, 12, SYNTH_LEVEL_DB(SYNTH_SOUNDS[0].p[i]), "dB",
                                            (int)(SYNTH_LEVEL_HI - SYNTH_LEVEL_LO + 1u), 0};
@@ -1081,6 +1100,7 @@ static float param_now(uint32_t i)       /* a parameter's value as the panel has
     if (sp_of_pr(i) >= 0) {
         uint32_t p = (uint32_t)sp_of_pr(i), v = set.val[p];
         return p == SP_WAVE || p == SP_FMODE ? (float)SYNTH_WAVE(v) : p == SP_ONSET ? (float)SYNTH_ONSET(v)
+               : p == SP_TABLE ? (float)SYNTH_TABLE(v)
                : p == SP_LEVEL ? SYNTH_LEVEL_DB(v) : (float)v;
     }
     switch (i) {
@@ -1127,7 +1147,8 @@ static void param_apply(uint32_t i, float value)   /* the DAW (or a mapped contr
             return;
         }
         param_set(p, p == SP_WAVE || p == SP_FMODE ? (v <= 0 ? 0 : v == 1 ? 64 : 127)
-                     : p == SP_ONSET ? (int32_t)(((uint32_t)(v < 0 ? 0 : v) * 128u + 64u) / SYNTH_ONSETS) : v);
+                     : p == SP_ONSET ? (int32_t)(((uint32_t)(v < 0 ? 0 : v) * 128u + 64u) / SYNTH_ONSETS)
+                     : p == SP_TABLE ? (int32_t)(((uint32_t)(v < 0 ? 0 : v) * 128u + 64u) / SYNTH_TABLES) : v);
         return;
     }
     switch (i) {
@@ -1182,6 +1203,7 @@ static void settings_save(void)
     rec.scale = set.scale, rec.pcs = (uint16_t)(0x8000u | (set.pcs & 0xFFFu));
     for (i = 0; i < SP_N_SET; i++)
         rec.p[i] = set.val[i];
+    rec.table = set.val[SP_TABLE], rec.morph = set.val[SP_MORPH], rec.mmod = set.val[SP_MMOD];
     rec.onset = set.val[SP_ONSET], rec.onset_lvl = set.val[SP_ONSET_LVL], rec.level = set.val[SP_LEVEL], rec.loud = (uint8_t)(set.loud | set.vcomp << 2);
     rec.type = set.type, rec.style = set.style, rec.bass = set.bass, rec.voices = set.voices, rec.bank = set.bank;
     rec.play = set.play, rec.quant = set.quant;
@@ -1200,11 +1222,15 @@ static void settings_load(void)          /* (the defaults are set; a good record
 {
     uint32_t i, bad = 0;
     int n = vibe_store_read("settings", &rec, (int)sizeof rec);
-    if (n == (int)SETTINGS_18B_SIZE && rec.magic == SET_MAGIC_18B) {   /* (an 0.18 build's: the layer's ways as they start,
+    if (n == (int)SETTINGS_18_SIZE && rec.magic == SET_MAGIC_18) {   /* (0.18's: TABLE, MORPH, MORPH BY 0) */
+        rec.table = rec.morph = rec.mmod = rec.tpad = 0, rec.magic = SET_MAGIC;
+        n = (int)sizeof rec;
+    } else if (n == (int)SETTINGS_18B_SIZE && rec.magic == SET_MAGIC_18B) {   /* (an 0.18 build's: the layer's ways as they start,
                                                                      * the FM-1's; not here yet) */
         static const uint8_t D[4][4] = {{3, 8, 0, 0}, {5, 16, 0, 0}, {0, 1, 2, 0}, {1, 1, 3, 0}};
         memcpy(rec.rhy_par, D, sizeof D);
         rec.rhy_mode = 0, rec.magic = SET_MAGIC;
+        rec.table = rec.morph = rec.mmod = rec.tpad = 0;
         n = (int)sizeof rec;
     } else if ((n == (int)SETTINGS_17_SIZE && rec.magic == SET_MAGIC_17)
         || (n == (int)SETTINGS_18A_SIZE && rec.magic == SET_MAGIC_18A)) {   /* (0.18) an older record: grown, the rhythms
@@ -1223,7 +1249,8 @@ static void settings_load(void)          /* (the defaults are set; a good record
     }
     for (i = 0; i < SP_N_SET; i++)
         bad |= rec.p[i] > 127u;
-    bad |= rec.onset > 127u || rec.onset_lvl > 127u || rec.level > 127u || (rec.loud & 3u) >= LOUD_STEPS
+    bad |= rec.onset > 127u || rec.onset_lvl > 127u || rec.level > 127u || rec.table > 127u || rec.morph > 127u
+           || rec.mmod > 127u || (rec.loud & 3u) >= LOUD_STEPS
            || (rec.loud >> 2) >= VCOMP_STEPS;   /* (bits 2-3: POLY COMP, 0.17.2) */
     if (bad || rec.mode > 1u || rec.tonic > 11u || !(rec.pcs & 0x8000u) || rec.quant > 2u || rec.voices < 3u
         || rec.voices > CHORD_MAX || rec.style >= CHORD_STYLES || rec.bass > 1u || rec.bank > 1u
@@ -1246,7 +1273,8 @@ static void settings_load(void)          /* (the defaults are set; a good record
     for (i = 0; i < SP_N_SET && !sound_clp(set.sound); i++)   /* the values as they were left (a sound edited, not kept) */
         param_set(i, rec.p[i]);
     if (!sound_clp(set.sound))
-        param_set(SP_ONSET, rec.onset), param_set(SP_ONSET_LVL, rec.onset_lvl), param_set(SP_LEVEL, rec.level);
+        param_set(SP_ONSET, rec.onset), param_set(SP_ONSET_LVL, rec.onset_lvl), param_set(SP_LEVEL, rec.level),
+        param_set(SP_TABLE, rec.table), param_set(SP_MORPH, rec.morph), param_set(SP_MMOD, rec.mmod);
     set.loud = (uint8_t)(rec.loud & 3u), set.vcomp = (uint8_t)(rec.loud >> 2), send(Q_LOUD, set.loud, set.vcomp);
     vibe_keys_octave(rec.octave + 1);
     page = rec.page ? PG_SOUND : PG_PLAY;
@@ -2408,15 +2436,16 @@ void vibe_on_draw(uint16_t *fb)
         vg_text("A: THE SOUND   F6: THE NEXT PAGE   F4: KEEP", 464, 194, VG_SMALL, C_DIM, 2);
     } else if (page == PG_SOUND) {              /* YARD's sound: its name, its three pages of values (F6) */
         static const char *const SUB[SOUND_PAGES] = {"TONE ATTACK DECAY RELEASE", "DETUNE SUB RES PLUCK", "WAVE PW NOISE FILTER",
-                                                     "ONSET: A BURST AT EACH NOTE'S START; LEVEL: THE SOUND'S"};
+                                                     "ONSET: A BURST AT EACH NOTE'S START; LEVEL: THE SOUND'S",
+                                                     "TABLE MORPH MORPH BY: VANE'S WAVETABLES"};
         vg_text(sound_name(), 16, 72, VG_BIG | VG_X2, C_INK, 0);
         vg_text(set.sound >= SYNTH_NSOUNDS ? (sound_mono() ? "YOURS, YARD, MONO" : "YOURS, YARD") : sound_mono() ? "YARD, MONO" : "YARD",
                 16, 124, VG_MED, C_DIM, 0);
         for (i = 0; i < SOUND_PAGES; i++) {
-            int y = 146 + (int)i * 15;
+            int y = 144 + (int)i * 12;   /* (0.19: five pages, above the status line at 210) */
             vg_text(SUB[i], 16, y, VG_SMALL, i == more % SOUND_PAGES ? PG_COLOR[PG_SOUND] : C_FAINT, 0);
         }
-        vg_text("A: THE SOUND   F6: THE NEXT FOUR", 464, 186, VG_SMALL, C_DIM, 2);
+        vg_text("A: THE SOUND   F6: THE NEXT FOUR", 464, 124, VG_SMALL, C_DIM, 2);
     } else if (page == PG_PLAY) {        /* what sounds, the scale on the keyboard */
         draw_sounding(66);
         keyboard(16, 128, 12, 70, 36u + 12u * (uint32_t)vibe_keys_octave_get() - 12u, 37u, PG_COLOR[PG_PLAY]);

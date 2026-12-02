@@ -89,6 +89,7 @@ static void settings_defaults(void)
     for (i = 0; i < SP_N_SET; i++)
         set.p[i] = P[i];
     set.onset = set.onset_lvl = 0;
+    set.table = set.morph = set.mmod = set.tpad = 0;
     set.level = SYNTH_SOUNDS[0].p[SP_LEVEL];   /* (SAW's, as PRESETS gives it) */
     set.loud = 0;
     set.type = 0;
@@ -124,6 +125,7 @@ static void settings_load(void)
         uint8_t v17[SETTINGS_17_SIZE];   /* (MVA:, 0.11 to 0.17: this record's first 52 bytes) */
         uint8_t v18a[SETTINGS_18A_SIZE];   /* (MVA;, an 0.18 build's: its first 56) */
         uint8_t v18b[SETTINGS_18B_SIZE];   /* (MVA<, an 0.18 build's: its first 512) */
+        uint8_t v18[SETTINGS_18_SIZE];   /* (MVA=, 0.18's: its first 532) */
         settings_11b_t v11b;
         settings_11_t v11;
         settings_10_t v10;
@@ -132,7 +134,11 @@ static void settings_load(void)
     int n = plat_store_load(OBJ_SETTINGS, &r, sizeof r);
     if (n == (int)sizeof r.now && r.now.magic == SET_MAGIC)
         set = r.now;
-    else if (n == (int)SETTINGS_18B_SIZE && r.now.magic == SET_MAGIC_18B) {   /* an 0.18 build's: the layer's ways new */
+    else if (n == (int)SETTINGS_18_SIZE && r.now.magic == SET_MAGIC_18) {   /* 0.18's: TABLE, MORPH, MORPH BY 0 */
+        settings_defaults();
+        mvane_copy(&set, r.v18, SETTINGS_18_SIZE);
+        set.magic = SET_MAGIC;
+    } else if (n == (int)SETTINGS_18B_SIZE && r.now.magic == SET_MAGIC_18B) {   /* an 0.18 build's: the layer's ways new */
         settings_defaults();
         mvane_copy(&set, r.v18b, SETTINGS_18B_SIZE);
         set.magic = SET_MAGIC;
@@ -178,7 +184,8 @@ static void settings_load(void)
         bad = 1;
     for (i = 0; i < SP_N_SET; i++)
         bad |= set.p[i] > 127u;
-    bad |= set.onset > 127u || set.onset_lvl > 127u || set.level > 127u || (set.loud & 3u) >= LOUD_STEPS
+    bad |= set.onset > 127u || set.onset_lvl > 127u || set.level > 127u || set.table > 127u || set.morph > 127u
+           || set.mmod > 127u || (set.loud & 3u) >= LOUD_STEPS
            || (set.loud >> 2) >= VCOMP_STEPS;
     if (bad || set.mode > 1u || set.tonic > 11u || set.scale >= CHORD_NSCALES + 16u || set.octave < -2 || set.octave > 2
         || set.type >= CHORD_NTYPES || set.style >= CHORD_STYLES || set.bass > 1u || set.usb_full > 1u
@@ -294,7 +301,7 @@ static void scale_set(uint32_t num)      /* a new number: the named one it is, i
 /* YARD's sounds on PRESETS: its nine (synth.c SYNTH_SOUNDS), then the user's (0.10): a bank of YB_N in the store
  * (OBJ_YARD), a file for the computer (yard.ysb: tools/yard.py sounds, the page), each saved on the panel with FX held
  * and SAVE. The bank: "MVYB", version 1, its size; then YB_N sounds of 32 bytes: a name (12, NUL-padded), flags (bit 0
- * used, bit 1 mono), the nine parameters (TONE REL GLIDE ATTACK DECAY RES DETUNE SUB PLUCK, 0..127), zeros */
+ * used, bit 1 mono), the parameters (synth.h's SP_*, 0..127: nine in version 1, nineteen by 0.19), zeros */
 #define YB_MAGIC 0x4259564Du             /* "MVYB" */
 #define FL_N 112u                        /* (0.17.1: tuning factory sounds' levels made a copy of each, six of
                                           * CZ STRING) the factory sounds with a level of the user's own */
@@ -304,8 +311,8 @@ static void scale_set(uint32_t num)      /* a new number: the named one it is, i
 typedef struct {
     char name[12];
     uint8_t flags;                       /* 1 used, 2 mono, 4 a favourite (0.17) */
-    uint8_t p[SP_N];
-    uint8_t pad[32 - 12 - 1 - SP_N];
+    uint8_t p[SP_N];                     /* (0.19: SP_N 19, the 32 bytes exactly; before, zeros after: TABLE MORPH
+                                          * MORPH BY 0 in a bank from before) */
 } yb_sound_t;
 /* (0.11) the user's Clipper sounds, after YARD's in the same bank (version 2; version 1 had YARD's only): each a
  * name, flags (bit 0 used), the factory sound it starts from (its engine and preset), the reverb's model (-1: as
@@ -813,6 +820,7 @@ static void set_p_get(uint8_t p[SP_N])
     for (i = 0; i < SP_N_SET; i++)
         p[i] = set.p[i];
     p[SP_ONSET] = set.onset, p[SP_ONSET_LVL] = set.onset_lvl, p[SP_LEVEL] = set.level;
+    p[SP_TABLE] = set.table, p[SP_MORPH] = set.morph, p[SP_MMOD] = set.mmod;
 }
 static void set_p_put(const uint8_t p[SP_N])
 {
@@ -820,6 +828,7 @@ static void set_p_put(const uint8_t p[SP_N])
     for (i = 0; i < SP_N_SET; i++)
         set.p[i] = p[i];
     set.onset = p[SP_ONSET], set.onset_lvl = p[SP_ONSET_LVL], set.level = p[SP_LEVEL];
+    set.table = p[SP_TABLE], set.morph = p[SP_MORPH], set.mmod = p[SP_MMOD];
 }
 
 #define FROM_ARP 16u                     /* (bus: the ARP's own notes, not arpeggiated again) */
@@ -1647,7 +1656,8 @@ static struct {
      * chord_build_qualities; the other bank takes the last); the only latched key tapped again unlatches, and the
      * white keys play single notes. qheld the keys down, qgest the press under way, qlatch the latched set */
     uint16_t qheld, qgest, qlatch;
-    uint8_t yfx;                         /* YARD's pages: 0 DETUNE SUB RES PLUCK, 1 WAVE PW NOISE FILTER, 2 ONSET (SELECT) */
+    uint8_t yfx;                         /* YARD's pages: 0 DETUNE SUB RES PLUCK, 1 WAVE PW NOISE FILTER, 2 ONSET, 3 TABLE
+                                          * (SELECT) */
     uint8_t cedit;                       /* a Clipper sound's editing: 0 ENGINE 1-4, 1 ENGINE 5-8, 2 ENVELOPE (SELECT) */
     uint8_t qtoggle;
     uint32_t qstamp[CHORD_BANK], qclock;
@@ -2598,14 +2608,16 @@ static const char *layer_name(int32_t l)
            : l == B_GLO ? (set.page ? "MORE" : "SETTINGS")
            : l == B_SEQ ? "RECORDINGS" : l == B_SEL ? "SCALE" : l == B_ARP ? "ARP" : l == B_LFO ? "RHYTHM" : 0;
 }
-/* YARD's values as the layers show and turn them (EDIT's three pages, ENV) */
-static const uint8_t YED_P[3][4] = {{SP_DETUNE, SP_SUB, SP_RES, SP_PLUCK}, {SP_WAVE, SP_PW, SP_NOISE, SP_FMODE},
-                                    {SP_ONSET, SP_ONSET_LVL, SP_LEVEL, SP_N}};
-static const uint8_t YED_CC[3][4] = {{SYNTH_CC_DETUNE, SYNTH_CC_SUB, SYNTH_CC_RES, SYNTH_CC_PLUCK},
-                                     {SYNTH_CC_WAVE, SYNTH_CC_PW, SYNTH_CC_NOISE, SYNTH_CC_FMODE},
-                                     {SYNTH_CC_ONSET, SYNTH_CC_ONSET_LVL, SYNTH_CC_LEVEL, 0}};
-static const char *const YED_N[3][4] = {{"DETUNE", "SUB", "RES", "PLUCK"}, {"WAVE", "PW", "NOISE", "FILTER"},
-                                        {"ONSET", "ONSET LVL", "LEVEL", "-"}};
+/* YARD's values as the layers show and turn them (EDIT's four pages, ENV); (0.19) the fourth: Vane's wavetables */
+#define YED_PAGES 4u
+static const uint8_t YED_P[YED_PAGES][4] = {{SP_DETUNE, SP_SUB, SP_RES, SP_PLUCK}, {SP_WAVE, SP_PW, SP_NOISE, SP_FMODE},
+                                            {SP_ONSET, SP_ONSET_LVL, SP_LEVEL, SP_N}, {SP_TABLE, SP_MORPH, SP_MMOD, SP_N}};
+static const uint8_t YED_CC[YED_PAGES][4] = {{SYNTH_CC_DETUNE, SYNTH_CC_SUB, SYNTH_CC_RES, SYNTH_CC_PLUCK},
+                                             {SYNTH_CC_WAVE, SYNTH_CC_PW, SYNTH_CC_NOISE, SYNTH_CC_FMODE},
+                                             {SYNTH_CC_ONSET, SYNTH_CC_ONSET_LVL, SYNTH_CC_LEVEL, 0},
+                                             {SYNTH_CC_TABLE, SYNTH_CC_MORPH, SYNTH_CC_MMOD, 0}};
+static const char *const YED_N[YED_PAGES][4] = {{"DETUNE", "SUB", "RES", "PLUCK"}, {"WAVE", "PW", "NOISE", "FILTER"},
+                                                {"ONSET", "ONSET LVL", "LEVEL", "-"}, {"TABLE", "MORPH", "MORPH BY", "-"}};
 static const uint8_t YENV_P[4] = {SP_ATTACK, SP_DECAY, SP_PLUCK, SP_REL};
 static const uint8_t YENV_CC[4] = {SYNTH_CC_ATTACK, SYNTH_CC_DECAY, SYNTH_CC_PLUCK, SYNTH_CC_REL};
 static const char *const YENV_N[4] = {"ATTACK", "DECAY", "PLUCK", "RELEASE"};
@@ -2661,6 +2673,8 @@ static void yard_text(uint32_t w, char *val)   /* a YARD value as the screen say
         text_cat(val, WAVE_N[SYNTH_WAVE(v)]);
     else if (w == SP_FMODE)
         text_cat(val, FMODE_N[SYNTH_FMODE(v)]);
+    else if (w == SP_TABLE)
+        text_cat(val, SYNTH_TABLE_NAMES[SYNTH_TABLE(v) % SYNTH_TABLES]);
     else
         int_text((int32_t)v, val);
 }
@@ -2677,6 +2691,9 @@ static void yard_turn(uint32_t w, uint32_t cc, const char *name, int32_t e)   /*
         uint32_t v = synth_param(w);
         knob_set(w, cc, clamp((int32_t)(v ? v : 64u) + (e > 0 ? 1 : -1), (int32_t)SYNTH_LEVEL_LO, (int32_t)SYNTH_LEVEL_HI),
                  name);
+    } else if (w == SP_TABLE) {          /* TABLE: WAVE and the six, a turn a step (each one's middle value) */
+        int32_t t = clamp((int32_t)SYNTH_TABLE(synth_param(w)) + (e > 0 ? 1 : -1), 0, (int32_t)SYNTH_TABLES - 1);
+        knob_set(w, cc, ((uint32_t)t * 128u + 64u) / SYNTH_TABLES, name);
     } else if (w == SP_WAVE || w == SP_FMODE) {   /* a choice of three: a turn a step (0, 64, 127) */
         int32_t nz = clamp((int32_t)SYNTH_WAVE(synth_param(w)) + (e > 0 ? 1 : -1), 0, 2);
         knob_set(w, cc, nz == 0 ? 0 : nz == 1 ? 64 : 127, name);
@@ -2713,7 +2730,7 @@ static void knob_info(uint32_t i, const char **label, char *val)
         *label = YENV_N[i];
         yard_text(YENV_P[i], val);
     } else if (l == L_YEDIT) {           /* YARD's editing: its three pages, SELECT between */
-        uint32_t pg = ui.yfx % 3u;
+        uint32_t pg = ui.yfx % YED_PAGES;
         *label = YED_N[pg][i];
         yard_text(YED_P[pg][i], val);
     } else if (l == B_FX && clp_on()) {  /* the effects: the sends; then SPACE and ROOM */
@@ -2972,7 +2989,7 @@ static void knob_turn(uint32_t i, int32_t e)
         }
         harmony_changed();
     } else if (l == L_YEDIT) {           /* YARD's editing: its three pages */
-        uint32_t pg = ui.yfx % 3u;
+        uint32_t pg = ui.yfx % YED_PAGES;
         yard_turn(YED_P[pg][i], YED_CC[pg][i], YED_N[pg][i], e);
         return;
     } else if (l == B_ENV) {             /* the envelope: Clipper's, or YARD's (recorded, its CCs) */
@@ -3195,8 +3212,9 @@ static void select_turn(int32_t e)       /* SELECT: what the context lists */
             chord_sound();
         app_say("TYPE", CHORD_TYPE_NAMES[set.type]);
     } else if (l == L_YEDIT) {           /* YARD's editing: the next page */
-        static const char *const PG[3] = {"DETUNE SUB RES PLUCK", "WAVE PW NOISE FILTER", "ONSET ONSET LVL LEVEL"};
-        ui.yfx = (uint8_t)((ui.yfx + 3u + (uint32_t)d) % 3u);
+        static const char *const PG[YED_PAGES] = {"DETUNE SUB RES PLUCK", "WAVE PW NOISE FILTER", "ONSET ONSET LVL LEVEL",
+                                                  "TABLE MORPH MORPH BY"};
+        ui.yfx = (uint8_t)((ui.yfx + YED_PAGES + (uint32_t)d) % YED_PAGES);
         app_say("YARD", PG[ui.yfx]);
         ui.redraw = 1;
     } else if (l == B_FX) {              /* the effects' other page (as EDIT's and ARP's: SELECT, the next page) */
@@ -3754,10 +3772,11 @@ static void draw(void)
         cv_text(10, 44, &FONT_XS, "A CLIPPER SOUND: DRIVE CHORUS DELAY REVERB", C_GRAY);
     } else if (lay == B_EDIT && sound_edit()) {   /* SOUND: YARD's three pages */
         /* (0.16, the first user test: three pages' names did not fit) this page's, then the next one's */
-        static const char *const PG[3] = {"1/3 DETUNE SUB RES PLUCK", "2/3 WAVE PW NOISE FILTER", "3/3 ONSET, LEVEL"};
+        static const char *const PG[YED_PAGES] = {"1/4 DETUNE SUB RES PLUCK", "2/4 WAVE PW NOISE FILTER", "3/4 ONSET, LEVEL",
+                                                  "4/4 TABLE MORPH"};
         char nx[32] = "NEXT: ";
-        text_cat(nx, PG[(ui.yfx + 1u) % 3u] + 4);
-        cv_text(10, 4, &FONT_S, PG[ui.yfx % 3u], C_WHITE);
+        text_cat(nx, PG[(ui.yfx + 1u) % YED_PAGES] + 4);
+        cv_text(10, 4, &FONT_S, PG[ui.yfx % YED_PAGES], C_WHITE);
         cv_text(10, 22, &FONT_S, nx, C_GRAY);
         cv_text(10, 44, &FONT_XS, "SELECT: NEXT PAGE   SAVE: KEEP THE SOUND", C_GRAY);
     } else if (lay == B_EDIT) {          /* CHORD: the black keys' types in this bank */
@@ -4193,6 +4212,13 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         printf(plat_store_save(OBJ_SETTINGS, &o, sizeof o) ? "fail\n" : "ok\n");
         return 1;
     }
+    if (!strcmp(cmd, "settings_18")) {   /* (0.19) 0.18's record (MVA=, 532 bytes): these settings, ROTATE 3; then reboot:
+                                          * all kept, TABLE MORPH MORPH BY 0 */
+        settings_t o = set;
+        o.magic = SET_MAGIC_18, o.arp_rot = 3, o.table = 99, o.morph = 99, o.mmod = 99;   /* (past 532: not written) */
+        printf(plat_store_save(OBJ_SETTINGS, &o, SETTINGS_18_SIZE) ? "fail\n" : "ok\n");
+        return 1;
+    }
     if (!strcmp(cmd, "settings_18a")) {  /* (0.18) an 0.18 build's record (MVA;, 56 bytes): RHYTHM TRESILLO in arp_latch,
                                           * ROTATE 2; then reboot: both kept, no rhythms of yours */
         settings_t o = set;
@@ -4466,6 +4492,12 @@ int app_expect(const char *what, int *got)
         *got = (int)synth_param(SP_ONSET_LVL);
     else if (!strcmp(what, "level"))     /* YARD's LEVEL, 64 0 dB */
         *got = (int)synth_param(SP_LEVEL);
+    else if (!strcmp(what, "table"))     /* (0.19) YARD's TABLE: 0 WAVE, 1..6 Vane's */
+        *got = (int)SYNTH_TABLE(synth_param(SP_TABLE));
+    else if (!strcmp(what, "morph"))
+        *got = (int)synth_param(SP_MORPH);
+    else if (!strcmp(what, "mmod"))
+        *got = (int)synth_param(SP_MMOD);
     else if (!strcmp(what, "yfx"))       /* YARD's FX page */
         *got = ui.yfx;
     else if (!strcmp(what, "yard_split"))   /* YARD's blocks the second core took part in */

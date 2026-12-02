@@ -2,7 +2,7 @@
 CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -Wsign-compare
 B = build/desktop
-.PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names
+.PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test
 check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test $(B)/upi_test
 	$(B)/harmony_demo
 	$(B)/rec_test
@@ -122,6 +122,11 @@ yard-render:   # YARD's sounds to listen to (build/desktop/yard_sounds.wav), and
 	@mkdir -p $(B)
 	$(CC) -O2 -std=gnu99 -Wall -Wextra -Werror -Ibase/include tools/yard_render.c -o $(B)/yard_render -lm -lpthread
 	$(B)/yard_render $(B)/yard_sounds.wav
+
+wt-test:   # (0.19) YARD's TABLE: Vane's wavetables play, morph, and stay under Nyquist (tools/wt_test.c)
+	@mkdir -p $(B)
+	$(CC) -O2 -std=gnu99 -Wall -Wextra -Werror -Ibase/include tools/wt_test.c -o $(B)/wt_test -lm
+	$(B)/wt_test
 
 clp-trim:   # each Clipper sound's trim: a chord of six under the master limiter (app/clipper/gen/clp_trim.h)
 	@mkdir -p $(B)

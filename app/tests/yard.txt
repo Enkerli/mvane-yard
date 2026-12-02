@@ -95,8 +95,37 @@ turn K1 -3
 turn SELECT 1
 release EDIT
 wait 50
-expect yfx 0
+expect yfx 3
 expect onset 0
+# the fourth page (0.19, Vane's wavetables): TABLE a table a turn (WAVE, OBOE, VIOLIN ...), MORPH, MORPH BY; it plays
+# (on SAW: CLAV's highpass leaves a table little)
+sound SAW
+wait 100
+expect table 0
+press EDIT
+turn K1 2
+turn K2 30
+turn K3 10
+release EDIT
+wait 50
+expect table 2
+expect morph >40
+expect mmod >10
+shot yard_table.png
+midi 90 3C 64
+wait 200
+peakreset
+wait 200
+expect peak_db_min -40
+midi 80 3C 00
+wait 300
+press EDIT
+turn K1 -2
+turn SELECT 1
+release EDIT
+wait 50
+expect yfx 0
+expect table 0
 # back to SAW
 sound SAW
 wait 100

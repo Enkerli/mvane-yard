@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "synth.h"
 #include "fastmath.h"
+#include "wt_tables.h"
 
 static float SR = 44100.0f;              /* the sample rate: the FM-1's; another host's with synth_rate */
 #define NVOICE 12u
@@ -40,6 +41,8 @@ static const struct { float lo, hi, rise, fall, len, drive, gain; } ONSET[SYNTH_
     {400, 1800, 3.0f, 45, 90, 2.5f, 0.97f},       /* SCRATCH: a bow */
     {1200, 0, 0.2f, 14, 35, 0, 0.47f},            /* TICK: a snare's */
 };
+const char *const SYNTH_TABLE_NAMES[SYNTH_TABLES] = {"WAVE", "OBOE", "VIOLIN", "STACK", "STRINGS", "PLUCK", "PERFECT"};
+typedef char wt_tables_match[WT_N + 1u == SYNTH_TABLES ? 1 : -1];
 const char *const SYNTH_ONSET_NAMES[SYNTH_ONSETS] = {"OFF", "TONGUE", "CLICK", "CHIFF", "KNOCK", "PICK", "BUZZ",
                                                      "PING", "SQUEAK", "SCRATCH", "TICK"};
 
@@ -66,6 +69,11 @@ const synth_sound_t SYNTH_SOUNDS[] = {
     {"FLUTE", 1, {64, 30, 30, 30, 64, 5, 0, 0, 0, 127, 0, 55, 0, [SP_LEVEL] = 63}},       /* a triangle, breath noise */
     {"REED", 1, {58, 28, 30, 12, 64, 35, 10, 0, 0, 64, 110, 20, 64, [SP_LEVEL] = 51}},    /* a narrow pulse through the bandpass */
     {"CLAV", 0, {80, 20, 30, 0, 30, 40, 0, 0, 100, 64, 100, 0, 127, [SP_LEVEL] = 72}},    /* a narrow pulse, highpassed, plucked */
+    /* (0.19) Vane's wavetables (TABLE: the middle of each one's zone, 27 OBOE 45 VIOLIN 64 STACK); MORPH BY: pressure
+     * or breath moves through the table, as Vane's Play */
+    {"OBOE", 1, {70, 28, 30, 14, 64, 10, 0, 0, 0, 0, 0, 12, 0, 17, 50, 69, 27, 16, 80}},     /* TONGUE at the start */
+    {"VIOLIN", 1, {72, 40, 30, 40, 64, 8, 18, 0, 0, 0, 0, 0, 0, 110, 36, 63, 45, 8, 96}},     /* SCRATCH: a bow */
+    {"STACK", 0, {66, 84, 30, 56, 64, 6, 46, 0, 0, 0, 0, 0, 0, 0, 0, 56, 64, 40, 64}},        /* a pad of partials */
 };
 const unsigned SYNTH_NSOUNDS = sizeof SYNTH_SOUNDS / sizeof SYNTH_SOUNDS[0];
 
@@ -371,6 +379,12 @@ void synth_event(uint32_t st, uint32_t d1, uint32_t d2)
             prm[SP_ONSET_LVL] = (uint8_t)d2;
         else if (d1 == SYNTH_CC_LEVEL && !ch)
             prm[SP_LEVEL] = (uint8_t)d2;
+        else if (d1 == SYNTH_CC_TABLE && !ch)
+            prm[SP_TABLE] = (uint8_t)d2;
+        else if (d1 == SYNTH_CC_MORPH && !ch)
+            prm[SP_MORPH] = (uint8_t)d2;
+        else if (d1 == SYNTH_CC_MMOD && !ch)
+            prm[SP_MMOD] = (uint8_t)d2;
         else if (d1 == 101u)
             rpn_msb[ch] = (uint8_t)d2;
         else if (d1 == 100u)
@@ -394,7 +408,44 @@ static struct {
     uint32_t n;
     float rel, att, glide, tone, batt, k, rgain, dec, pluck, sus, sub, det, dmul, g2, pw, noise;
     uint32_t wave, fmode;
+    uint32_t table;                      /* TABLE: 0 WAVE's shape, else Vane's table table - 1 */
+    float morph, mmod;                   /* MORPH, 0..1; MORPH BY, 0..1 */
 } bk;
+
+/* (TABLE) a voice's read of its table for these 16 samples: the level whose top harmonic stays under Nyquist at this
+ * pitch (the highest of them that does: WT_HARM[l] x inc under 0.45), and the two frames either side of MORPH */
+typedef struct {
+    const int16_t *a, *b;                /* the two frames' cycles at that level */
+    float len, fr;                       /* the cycle's samples; between a and b, 0..1 */
+    uint32_t mask;
+} wt_read;
+static void wt_pick(wt_read *w, uint32_t t, float morph, float inc)
+{
+    uint32_t nf = WT_FRAMES[t], l = 0, f0;
+    float pos;
+    while (l + 1u < WT_LEVELS && (float)WT_HARM[l] * inc > 0.45f)
+        l++;
+    pos = fm_clampf(morph, 0.0f, 1.0f) * (float)(nf - 1u);
+    f0 = (uint32_t)pos;
+    if (f0 >= nf - 1u)
+        f0 = nf > 1u ? nf - 2u : 0u, pos = (float)(nf - 1u);
+    w->fr = nf > 1u ? pos - (float)f0 : 0.0f;
+    w->a = &WT_DATA[WT_OFF[t] + f0 * WT_PER + WT_LOFF[l]];
+    w->b = nf > 1u ? w->a + WT_PER : w->a;
+    w->len = (float)WT_LEN[l];
+    w->mask = WT_LEN[l] - 1u;
+}
+/* its sample at phase t (0..1): two frames, two samples each, interpolated */
+static inline float wt_osc(const wt_read *w, float t)
+{
+    float x = t * w->len, f, sa, sb;
+    uint32_t i = (uint32_t)x, j;
+    f = x - (float)i;
+    i &= w->mask, j = (i + 1u) & w->mask;
+    sa = (float)w->a[i] + ((float)w->a[j] - (float)w->a[i]) * f;
+    sb = (float)w->b[i] + ((float)w->b[j] - (float)w->b[i]) * f;
+    return (sa + (sb - sa) * w->fr) * (1.0f / 32000.0f);
+}
 
 /* a saw's step smoothed (polyBLEP: the division only next to the step) at phase t, increment inc */
 static inline float blep_saw(float t, float inc)
@@ -480,6 +531,13 @@ static void render_voices(uint32_t j0, uint32_t j1, float *acc)
             {
             /* PW: pressure narrows the pulse (MPE: each note's own) */
             float pw = fm_maxf(0.03f, bk.pw - 0.35f * v->sp), nzg = bk.noise * (breath_on ? 1.5f * br : 1.0f);
+            wt_read w1, w2;
+            if (bk.table) {              /* TABLE: MORPH, pressure or breath moving it up (MORPH BY) */
+                float m = bk.morph + bk.mmod * fm_maxf(v->sp, breath_on ? v->br : 0.0f);
+                float i1 = v->base * mul;
+                wt_pick(&w1, bk.table - 1u, m, i1);
+                wt_pick(&w2, bk.table - 1u, m, i1 * bk.dmul);
+            }
             for (i = i0; i < end; i++) {
                 float s, t, inc, v1, v2, v3;
                 v->base += (v->target - v->base) * bk.glide;
@@ -488,13 +546,13 @@ static void render_voices(uint32_t j0, uint32_t j1, float *acc)
                 if (v->phase >= 1.0f)
                     v->phase -= 1.0f;
                 t = v->phase;
-                s = yosc(bk.wave, t, inc, pw);   /* (SAW: the same samples as before WAVE) */
+                s = bk.table ? wt_osc(&w1, t) : yosc(bk.wave, t, inc, pw);   /* (SAW: the same samples as before WAVE) */
                 if (bk.g2 > 0.0f) {      /* DETUNE: a second oscillator, a little sharp, beating against the first */
                     float i2 = inc * bk.dmul, s2;
                     v->phase2 += i2;
                     if (v->phase2 >= 1.0f)
                         v->phase2 -= 1.0f;
-                    s2 = yosc(bk.wave, v->phase2, i2, pw);
+                    s2 = bk.table ? wt_osc(&w2, v->phase2) : yosc(bk.wave, v->phase2, i2, pw);
                     s = (s + bk.g2 * s2) * (1.0f / (1.0f + 0.5f * bk.g2));
                 }
                 if (nzg > 0.0f) {        /* NOISE: white, into the filter (a wind's breath) */
@@ -592,6 +650,9 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     bk.fmode = SYNTH_FMODE(prm[SP_FMODE]);
     bk.pw = 0.5f - 0.45f * (float)prm[SP_PW] * (1.0f / 127.0f);   /* 50% .. 5% */
     bk.noise = (float)prm[SP_NOISE] * (0.9f / 127.0f);
+    bk.table = SYNTH_TABLE(prm[SP_TABLE]);
+    bk.morph = (float)prm[SP_MORPH] * (1.0f / 127.0f);
+    bk.mmod = (float)prm[SP_MMOD] * (1.0f / 127.0f);
     bk.dmul = fm_exp2f(det * det * (0.3f / 12.0f) + 0.002f);   /* up to 30 cents sharp */
     for (j = NVOICE / 2u; j < NVOICE; j++)   /* the upper half sounding: worth the second core */
         busy |= vc[j].gate || vc[j].level >= 1e-4f;

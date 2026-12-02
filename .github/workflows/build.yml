@@ -43,6 +43,7 @@ jobs:
           make clp-split
           make clp-race
           make yard-race
+          make wt-test
 
       - name: Host simulator checks
         run: |

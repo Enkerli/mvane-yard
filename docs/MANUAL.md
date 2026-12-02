@@ -2,7 +2,7 @@
 
 mvane yard is a performance firmware for the M-VAVE FM-1, on [The Firmware Hub](https://thefirmwarehub.com/). Play
 notes or chords from any pitch-class set (all 4096: the familiar scales, and sets
-no one calls a scale), through YARD (mvane yard's own synth, 13 sounds) or Clipper's 337 factory
+no one calls a scale), through YARD (mvane yard's own synth, 16 sounds) or Clipper's 337 factory
 sounds, with MPE and breath, while a recorder keeps everything you play: keep a phrase after the fact, loop it,
 overdub it, move it to another key or scale, save it in one of eight slots, take it to your computer as MIDI.
 
@@ -102,7 +102,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | **GLO** on the PLAY page: SETTINGS | PLAY (POLY, MONO, POLY+BR, MONO+BR) | USB AUDIO (MASTER: at the volume; FULL: full level) | MPE OUT (ON, OFF) | BEND (12, 24, 48, 96) | the USB port: right, host to a MIDI device; left, a computer |
 | **GLO** on the SOUND page: MORE | PHONES MAX (100% to 10%) | SPREAD (MPE glide: OFF, 100% to 400%) | LOUD (OFF, +3 DB, +6 DB: the output's compressor) | POLY COMP (0.17.2: OFF, HALF, FULL) | |
 | **EDIT** on the PLAY page: CHORD | VOICING (CLOSE, OPEN, WIDE, PAIRS) | VOICES (3 to 6) | BASS (ON, OFF) | BANK (QUALITY, SCALE) | the chord type |
-| **EDIT** on the SOUND page, a YARD sound (three pages) | DETUNE / WAVE / ONSET | SUB / PW / ONSET LVL | RES / NOISE / LEVEL | PLUCK / FILTER / - | the next page; SAVE keeps the sound |
+| **EDIT** on the SOUND page, a YARD sound (four pages) | DETUNE / WAVE / ONSET / TABLE | SUB / PW / ONSET LVL / MORPH | RES / NOISE / LEVEL / MORPH BY | PLUCK / FILTER / - / - | the next page; SAVE keeps the sound |
 | **EDIT** on the SOUND page, a Clipper sound (three pages) | its engine's values 1 / 5 / - | 2 / 6 / - | 3 / 7 / LEVEL (0.17.1) | 4 / 8 / - | the next page; SAVE keeps the sound |
 | **ENV** (0.17), every sound | ATTACK | DECAY | SUSTAIN (YARD: PLUCK) | RELEASE | SAVE keeps the sound |
 | **FX**, a Clipper sound (two pages, 0.17) | DRIVE / SPACE | CHORUS / ROOM (the reverb's model) | DELAY / HOUSE (right: this sound's effects under every sound; left: off) | REVERB / - (sends; CC 12, 93, 94, 91; SPACE 19) | the other page; SAVE keeps the sound |
@@ -341,8 +341,8 @@ parameter Loud.
 
 | Family | What | For |
 | --- | --- | --- |
-| **CHORDS EZ** | Sustained, polyphonic, light: YARD's SAW, PAD, ENSEMBLE, BRASS, HOLLOW; SAMPLE's pads, the WHEEL organs, PHASE's keys | Chords, with CPU to spare |
-| **LEADS EZ** | Mono, sustained, light: YARD's LEAD, BASS, WIND, FLUTE, REED; most mono leads and basses | A wind controller |
+| **CHORDS EZ** | Sustained, polyphonic, light: YARD's SAW, PAD, ENSEMBLE, BRASS, HOLLOW, STACK; SAMPLE's pads, the WHEEL organs, PHASE's keys | Chords, with CPU to spare |
+| **LEADS EZ** | Mono, sustained, light: YARD's LEAD, BASS, WIND, FLUTE, REED, OBOE, VIOLIN; most mono leads and basses | A wind controller |
 | **HITS EZ** | Short, polyphonic, light: YARD's KEYS, PLUCK, CLAV; light plucks, bells, stabs | Stabs, hits, arpeggios |
 | **CHORDS HRD**, **LEADS HRD**, **HITS HRD** | The same, heavier on the CPU | |
 | **OTHER** | Mono and short, percussion, noises | |
@@ -358,7 +358,8 @@ width PW, or a TRIANGLE), a second one detuned (DETUNE), a square two octaves do
 the breath's), through a filter that follows the note (TONE dark to bright, RES its resonance; FILTER: LOW 18 dB/oct,
 BAND or HIGH 12 dB/oct); PLUCK lowers the sustain and opens the filter from five octaves up at each note, falling at
 DECAY: one knob from a pad to a pluck. Pressure brightens and narrows the pulse, slide moves the cutoff, breath is the
-level. 13 sounds: SAW, PAD, ENSEMBLE, KEYS, PLUCK, BRASS, HOLLOW, CLAV; LEAD, BASS, WIND, FLUTE, REED (mono).
+level. 16 sounds: SAW, PAD, ENSEMBLE, KEYS, PLUCK, BRASS, HOLLOW, CLAV, STACK; LEAD, BASS, WIND, FLUTE, REED, OBOE,
+VIOLIN (mono).
 
 - **ONSET** (0.15): a short noise burst at the start of each note, Vane's ten synthesised attack transients (TONGUE,
   CLICK, CHIFF, KNOCK, PICK, BUZZ, PING, SQUEAK, SCRATCH, TICK), over the note whatever its envelope, so a slow pad
@@ -366,8 +367,14 @@ level. 13 sounds: SAW, PAD, ENSEMBLE, KEYS, PLUCK, BRASS, HOLLOW, CLAV; LEAD, BA
   peak.
 - **LEVEL** (0.16): the sound's own level, half a dB a turn, -12 to +12 dB. The factory sounds come measured to the
   same loudness (SAW 6 dB down, CLAV 9.5 up). A sound kept before 0.16 plays at 0 dB.
+- **TABLE** (0.19, the fourth page): Vane's wavetables in place of WAVE's shape: OBOE, VIOLIN, STACK (Vane's
+  Harmonic Stack), STRINGS, PLUCK, PERFECT (the Adventure Kid Waveforms, CC0); WAVE keeps the shape above. **MORPH**
+  is where in the table (its frames, blended); **MORPH BY** lets each note's pressure, or the breath, move MORPH up,
+  as Vane's Play does. DETUNE, SUB, NOISE, the filter and ONSET work over a table as over a wave. OBOE, VIOLIN and
+  STACK are made this way.
 - Every value is a CC on channel 1, recorded with what you play: TONE 74, ATTACK 73, DECAY 75, RELEASE 72, RES 71,
-  DETUNE 20, SUB 21, PLUCK 22, WAVE 23, PW 24, NOISE 25, FILTER 26, ONSET 27, ONSET LVL 28, LEVEL 29.
+  DETUNE 20, SUB 21, PLUCK 22, WAVE 23, PW 24, NOISE 25, FILTER 26, ONSET 27, ONSET LVL 28, LEVEL 29, TABLE 30,
+  MORPH 31, MORPH BY 85.
 - A YARD sound brings its values; GLIDE stays the PLAY page's; the mono ones play one voice whatever PLAY says.
 
 ### Clipper's sounds

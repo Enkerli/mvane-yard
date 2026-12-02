@@ -1,0 +1,118 @@
+# Vane on the FM-1: the port, a model at a time (branch `vane-port`, from 2026-12-02)
+
+The plan follows [VANE.md](VANE.md), the feasibility study, which still holds. The maintainer's order:
+1. the wavetable model (WT);
+2. WindCore, from barebones (MPE and a wind controller, an expansion of YARD) to featureful (transients,
+   microtuning);
+3. Frankensax later, if possible.
+
+The aim is to merge back into main. If it all can't fit in one firmware, some of mvane yard's features come off and
+there are two specialised firmwares built from the same code. Every model is written in portable C, so the native
+port (VIBE FM) gets it too.
+
+## The shape: Vane's models as YARD's sources
+
+YARD already has what a model needs:
+- its parameters (`SP_*`), and EDIT's pages to turn them;
+- recorded CCs, your own sounds (`yard.ysb`), the page's table;
+- the native port's DAW parameters and the sync check;
+- MPE, mono legato, breath (POLY+BR and MONO+BR);
+- ONSET (Vane's synthesised attack transients, since 0.15);
+- the filter, the envelope, the effects' buses.
+
+So each Vane model is a source inside YARD, not a third engine. A YARD sound picks its source, and everything after
+the oscillator (filter, envelope, PLUCK, ONSET, LEVEL) stays as it is.
+
+| Model | What it is in YARD | Memory | Status |
+|---|---|---|---|
+| **WT** | TABLE (0: the classic waves, WAVE; 1..6: Vane's tables), MORPH (where in the table), MORPH BY (pressure or breath moves it) | 42.7 KB of flash (6 tables, 42 frames, a mip pyramid from 256 samples, 16-bit); no RAM | stage 1: built (below) |
+| **WindCore** | a source of its own: mono, a reed, cone and mouth; breath blows it | its delay lines in the pool (a few KB at the FM-1's rate) | stage 2: barebones, then the character controls |
+| **Frankensax** | Silverwood's model, extrapolated | private: not in this repository; a hook at most | later |
+
+## What there is to spend (the CI build of 2026-12-02, 962eb0e)
+
+- **Flash:** an image of 450,896 B, about 130 KB free.
+- **RAM** (`.data` + `.bss`): 90,368 of 98,304 B, about 8 KB free.
+- **Pool:** 326,736 of 344,064 B, about 17 KB free; the history takes 128 KB of it.
+
+WT fits in flash alone. WindCore needs pool RAM for its delay lines: OPTIMIZATION.md's 64 KB history option is the
+known way to free it.
+
+## Stage 1, WT: the steps
+1. **The tables:** `tools/gen_wt.py` reads Vane's tables (`Vane/Assets/library/*.wav`, AKWF, CC0;
+   `Assets/HarmonicStack.wav`).
+   - Each frame (2048 samples) is turned into harmonics by a DFT.
+   - The tool picks up to 8 frames per table, evenly spread, and builds a pyramid per frame: 64 harmonics in 256
+     samples, then 32 in 128, and so on down to 1 in 4 (four samples to the top harmonic's cycle at every level, so
+     linear interpolation stays clean).
+   - It writes `app/wt_tables.h` (16-bit, in flash).
+2. **The oscillator:** TABLE 1..6 replaces WAVE's shape. The phase reads the level whose harmonics stay under
+   Nyquist at that pitch, interpolated between two frames (MORPH) and two samples. DETUNE's second oscillator and SUB
+   stay as they are.
+3. **The parameters:** SP_TABLE, SP_MORPH and SP_MMOD (MORPH BY: per-note pressure, or breath, moving MORPH up),
+   on CC 30, 31 and 85.
+   - **Pages:** YARD's EDIT gains a fourth page, TABLE MORPH MORPH BY.
+   - **Storage:** a sound's 32 bytes hold them exactly (SP_N 19); the settings record grows by four bytes.
+   - **Elsewhere:** the native port's DAW parameters and CC table, ysb.py and ysb.js, the page's YARD table.
+4. **The sounds:** factory sounds for WT, from Vane's (Oboe, Violin, Harmonic Stack), with breath and pressure on
+   MORPH.
+5. **The checks:** host tests that a table plays, morphs and stays under Nyquist; CPU measured (`make yard-render`);
+   sync_check, ysb round trips.
+
+### Stage 1 as built (2026-12-02)
+- **The tables:** `tools/gen_wt.py` → `app/wt_tables.h`: OBOE, VIOLIN, STACK, STRINGS, PLUCK, PERFECT; 42 frames,
+  42,672 bytes. Each table normalised to its own peak over every level.
+- **The oscillator** (`app/synth.c`, `wt_pick` and `wt_osc`):
+  - every 16 samples, a voice picks the level whose top harmonic stays under 0.45 of the rate, and the two frames
+    either side of MORPH (with MORPH BY: the larger of the note's pressure and, under POLY+BR or MONO+BR, its breath);
+  - each sample reads two frames, two samples each, interpolated. DETUNE's second oscillator reads the same table.
+- **The parameters:**
+  - SP_TABLE, SP_MORPH and SP_MMOD, on CC 30, 31 and 85. SP_N is now 19, so a bank sound's 32 bytes are full (a
+    bank from before has zeros there: TABLE 0).
+  - The settings record is "MVA>", 536 bytes; 0.18's "MVA=" (532) is read and moved on, on the FM-1 and in the
+    native port.
+  - The native port has a fifth SOUND page and three DAW parameters after every existing number (none moves).
+  - ysb.py, ysb.js, the page's YARD table and the cheat sheet have the three too.
+- **The sounds:** OBOE and VIOLIN (mono, TONGUE and SCRATCH onsets, breath or pressure through the table), STACK (a
+  pad). Their LEVELs are measured with `make loud-report`: OBOE -20.5, VIOLIN -20.3, STACK -18.1 LUFS, beside LEAD's
+  -20.7 and PAD's -18.2.
+- **The checks:**
+  - `make wt-test`: every table plays at every pitch, MORPH changes the sound, no note reads a level over Nyquist;
+  - yard.txt: the fourth page turns and plays; rhythm_tx.txt: 0.18's record migrates;
+  - the whole of `tests/run_tests.sh` passes.
+- **CPU, on this computer** (`make yard-render`, against SAW's chord):
+
+  | Sound | Against SAW's chord |
+  |---|---|
+  | OBOE | 0.35x |
+  | VIOLIN | 0.47x |
+  | STACK (a chord, DETUNE: two table oscillators a voice) | 2.15x |
+  | ENSEMBLE (the same with saws) | 1.17x |
+
+  On the FM-1 this still has to be measured. If STACK's chord is too heavy, the options are:
+  - read one frame when MORPH sits on one;
+  - mix the two frames once a block;
+  - or keep tables to mono and light chords (a table pad as a HRD sound).
+- **Still to do:** listen on the FM-1, measure its load; the native build (Zig, the VIBE SDK) in CI.
+
+## Stage 2, WindCore barebones: the steps
+1. **A C port** of `Vane/WindCore/WindCore.h` (and its data) as `app/windcore.c`:
+   - float, no C library (port.h's and fastmath's sqrt and exp);
+   - its delay sized for the FM-1's lowest note;
+   - one times the rate first (VANE.md: about half the cost), two as an option to judge by ear.
+2. **A comparison** with the C++, built here: the same performance rendered by both, their levels and spectra
+   compared, not bit for bit (float against double).
+3. **YARD's source WIND:**
+   - mono;
+   - breath (CC2 or CC11, or pressure) blows it;
+   - MPE bend and slide; ONSET over it; YARD's filter after it (or bypassed);
+   - a handful of character controls first: Air, Mouth, Embouchure, Response, Body, Bloom, Chiff, Vibrato, the
+     "Play" depth of Vane's brief.
+4. **CPU on the FM-1:** at most a mono WindCore voice beside a light chord sound (VANE.md); POLY COMP and the two cores
+   as they are.
+
+## Stage 3 and after
+- **WindCore's other character controls** and its curves.
+- **Transients:** YARD's ONSET first; Vane's recorded ones (CC0) only natively, or on the FM-1 at about 100 KB.
+- **Microtuning:** a tuning per degree, from a short list, as Vane's internal tunings, since MTS-ESP isn't there.
+- **Frankensax:** a private build.

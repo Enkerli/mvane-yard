@@ -14,7 +14,7 @@
  * pressure narrows it too), NOISE (white noise into the filter; with breath, the breath's), FILTER (0..42 LOWPASS,
  * 43..84 BANDPASS, 85..127 HIGHPASS). Each at 0 leaves a sound as 0.10 made it */
 enum { SP_TONE, SP_REL, SP_GLIDE, SP_ATTACK, SP_DECAY, SP_RES, SP_DETUNE, SP_SUB, SP_PLUCK,
-       SP_WAVE, SP_PW, SP_NOISE, SP_FMODE, SP_ONSET, SP_ONSET_LVL, SP_LEVEL, SP_N };
+       SP_WAVE, SP_PW, SP_NOISE, SP_FMODE, SP_ONSET, SP_ONSET_LVL, SP_LEVEL, SP_TABLE, SP_MORPH, SP_MMOD, SP_N };
 #define SP_N_SET 13u                     /* (the settings record keeps the first thirteen in p[]; the rest: their own fields) */
 #define SP_N_09 4u                       /* (0.9's settings had the first four) */
 #define SP_N_10 9u                       /* (0.10's, the first nine) */
@@ -47,6 +47,16 @@ extern const char *const SYNTH_ONSET_NAMES[SYNTH_ONSETS];
 #define SYNTH_CC_ONSET 27u
 #define SYNTH_CC_ONSET_LVL 28u
 #define SYNTH_CC_LEVEL 29u
+/* TABLE, MORPH, MORPH BY (0.19, Vane's wavetables: docs/VANE_PORT.md). TABLE 0 leaves WAVE's shape; 1..6 Vane's tables
+ * (app/wt_tables.h: OBOE VIOLIN STACK STRINGS PLUCK PERFECT), a turn a step. MORPH: where in the table (its frames,
+ * interpolated). MORPH BY: per-note pressure (MPE) or breath moves MORPH up, by up to the whole table. Each at 0
+ * leaves a sound as 0.18 made it */
+#define SYNTH_TABLES 7u                  /* WAVE, then the six */
+#define SYNTH_TABLE(v) ((v) * SYNTH_TABLES / 128u)
+extern const char *const SYNTH_TABLE_NAMES[SYNTH_TABLES];
+#define SYNTH_CC_TABLE 30u
+#define SYNTH_CC_MORPH 31u
+#define SYNTH_CC_MMOD 85u
 
 /* YARD's own sounds (app.c: first on PRESETS): their parameters; mono, one voice whatever PLAY says */
 typedef struct {

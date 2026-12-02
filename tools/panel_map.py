@@ -160,8 +160,9 @@ row("GLO, PLAY page", [["PLAY", "POLY MONO", "POLY+BR MONO+BR"], ["USB AUDIO", "
 row("GLO, SOUND page", [["PHONES MAX", "100% to 10%"], ["SPREAD", "MPE glide"], ["LOUD", "OFF +3 DB +6 DB"], ["POLY COMP", "OFF HALF FULL", "chords eased down"], []], "MORE", CORAL)
 row("EDIT, PLAY page", [["VOICING", "CLOSE OPEN", "WIDE PAIRS"], ["VOICES", "3 to 6"], ["BASS", "ON OFF"],
                         ["BANK", "QUALITY / SCALE"], ["the chord type"]], "CHORD", CORAL)
-row("EDIT, SOUND page", [["DETUNE / WAVE", "/ ONSET"], ["SUB / PW", "/ ONSET LVL"], ["RES / NOISE", "/ LEVEL"],
-                         ["PLUCK / FILTER", "/ -"], ["the next page", "(three); SAVE:", "keep the sound"]],
+row("EDIT, SOUND page", [["DETUNE / WAVE", "/ ONSET / TABLE"], ["SUB / PW", "/ ONSET LVL / MORPH"],
+                         ["RES / NOISE", "/ LEVEL / MORPH BY"], ["PLUCK / FILTER", "/ - / -"],
+                         ["the next page", "(four); SAVE:", "keep the sound"]],
     "a YARD sound", CORAL)
 row("", [["engine 1 / 5"], ["engine 2 / 6"], ["engine 3 / 7"], ["engine 4 / 8"], ["the other page", "SAVE: keep it"]],
     "a Clipper sound", CORAL)
@@ -209,7 +210,7 @@ ERR = [   # (the errand's name, the task as a user test asks it, the answer)
     ("The arpeggiator", "Turn the arpeggiator on, latched, at 1/16.",
      "tap ARP - K2 RATE to 1/16 - SELECT, K2 LATCH ON - PLAY (the ARP on) - tap ARP"),
     ("Edit and keep a sound", "Make CLAV 3 dB quieter and keep it as your own.",
-     "PRESETS to CLAV - HOME to SOUND - tap EDIT - SELECT to page 3/3 - K3 LEVEL down 6 steps - SAVE - tap EDIT"),
+     "PRESETS to CLAV - HOME to SOUND - tap EDIT - SELECT to page 3/4 - K3 LEVEL down 6 steps - SAVE - tap EDIT"),
     ("An aksak of your own", "Make the arpeggiator play 2+2+3, then 3+3+4, and keep it as yours.",
      "tap ARP - PLAY (the ARP on) - tap LFO (RHYTHM) - SELECT to AKSAK - K4 right then left (RHYTHM: AKSAK ..-, "
      "short short long: 2 2 3) - SELECT to SHAPE - K1 SHORT 3, K2 LONG 4 - SAVE - tap LFO"),
