@@ -15,7 +15,7 @@ const want = { size: SIZE, magic: MAGIC, user: USER_AT, entry: ENTRY, name: NAME
 for (const [k, v] of Object.entries(want)) if (L[k] !== v) throw new Error(`layout ${k}: settings.h ${L[k]}, rhythms.js ${v}`);
 
 // the record: written, read back; the rest of the settings untouched; an older record refused
-const rec = new Uint8Array(SIZE);
+const rec = new Uint8Array(SIZE);   // (and a 512-byte MVA< below)
 new DataView(rec.buffer).setUint32(0, MAGIC, true);
 rec[5] = 7, rec[USER_AT - 1] = 0xAD;
 const list = [{ name: "son", text: "[0,3,6,10,12]:16", rot: 2, ons: 0, shrt: 0, lng: 0, prot: 0, pons: 0 },
@@ -38,7 +38,7 @@ for (const t of ["E(3,8)", "A(2,2,3)", "{100}E(8,16)", "E(5,13)", "0xDADA", "E(3
   for (const [rot, ons, shrt, lng, prot, pons] of [[0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 5, 0, 0, 0, 0], [0, 0, 3, 4, 0, 0],
        [0, 0, 4, 3, 1, 0], [2, 0, 0, 0, 0, 6], [0, 2, 0, 0, -1, 0], [0, 0, 2, 0, 0, 1]])
     cases.push({ text: t, rot, ons, shrt, lng, prot, pons });
-for (const t of ["R(3,8)", "B(5,16)", "E(3,8);12", "E(3,8)*2", "E(3,65)", "LS(2)"]) cases.push({ text: t });
+for (const t of ["R(3,8)", "B(5,16)", "W(3,8)", "B(1,17)", "E(3,8);12", "E(3,8)*2", "E(3,65)", "LS(2)"]) cases.push({ text: t });
 // the page's own limits (what the record holds): an empty text, more than 16 characters
 if (check("").ok || check("0123456789ABCDEFG").ok) throw new Error("the page should refuse empty or long texts");
 const lines = cases.map((c) => [c.text, c.rot || 0, c.ons || 0, c.shrt || 0, c.lng || 0, c.prot || 0, c.pons || 0].join("|"));

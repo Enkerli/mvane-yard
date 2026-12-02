@@ -17,7 +17,8 @@
  *   tresillo cinquillo tri pent hex hept oct   names
  *   a+b a-b               combined: each term spread over the lcm of the lengths, then OR (+) or AND NOT (-)
  *   {1010}...             accents, one per onset in turn (cycling, and carrying on across loops: they precess)
- * Not here (an error): R(), B(), W() (random and Barlow), ;N, LS(), PD(). Leftmost = LSB, as everywhere in the
+ *   B(k,n) W(k,n)         Barlow, Wolrab: from the downbeat, k onsets by Barlow's indispensability
+ * Not here (an error): R() (random), ;N, LS(), PD(). Leftmost = LSB, as everywhere in the
  * suite (CONVENTIONS.md): tresillo = 10010010 = 0x94. */
 #ifndef MVANE_UPI_H
 #define MVANE_UPI_H

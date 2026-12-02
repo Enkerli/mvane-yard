@@ -31,7 +31,7 @@ expect arp_rhy 11
 expect arp_mask 21
 expect arp_len 7
 tap LFO
-spin SELECT 1
+spin SELECT -1
 spin K1 1
 spin K1 1
 spin K1 1
@@ -151,7 +151,7 @@ spin K2 1
 release ARP
 expect arp_rhy 1
 tap LFO
-spin SELECT 1
+spin SELECT -1
 spin K4 1
 spin K4 1
 spin K4 1

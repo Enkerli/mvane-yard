@@ -1200,7 +1200,13 @@ static void settings_load(void)          /* (the defaults are set; a good record
 {
     uint32_t i, bad = 0;
     int n = vibe_store_read("settings", &rec, (int)sizeof rec);
-    if ((n == (int)SETTINGS_17_SIZE && rec.magic == SET_MAGIC_17)
+    if (n == (int)SETTINGS_18B_SIZE && rec.magic == SET_MAGIC_18B) {   /* (an 0.18 build's: the layer's ways as they start,
+                                                                     * the FM-1's; not here yet) */
+        static const uint8_t D[4][4] = {{3, 8, 0, 0}, {5, 16, 0, 0}, {0, 1, 2, 0}, {1, 1, 3, 0}};
+        memcpy(rec.rhy_par, D, sizeof D);
+        rec.rhy_mode = 0, rec.magic = SET_MAGIC;
+        n = (int)sizeof rec;
+    } else if ((n == (int)SETTINGS_17_SIZE && rec.magic == SET_MAGIC_17)
         || (n == (int)SETTINGS_18A_SIZE && rec.magic == SET_MAGIC_18A)) {   /* (0.18) an older record: grown, the rhythms
                                                                           * empty (the FM-1's; not played here yet) */
         if (n == (int)SETTINGS_17_SIZE)

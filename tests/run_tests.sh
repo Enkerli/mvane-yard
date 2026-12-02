@@ -27,6 +27,7 @@ app/build/host/mvane-yard_host app/tests/rhythm.txt app/build/host >> build/host
 app/build/host/mvane-yard_host app/tests/rhythm_tx.txt app/build/host >> build/host.log
 app/build/host/mvane-yard_host app/tests/rhythm_layer.txt app/build/host >> build/host.log
 app/build/host/mvane-yard_host app/tests/rhythm_downbeat.txt app/build/host >> build/host.log
+app/build/host/mvane-yard_host app/tests/rhythm_ways.txt app/build/host >> build/host.log
 app/build/host/mvane-yard_host app/tests/save.txt app/build/host >> build/host.log
 app/build/host/mvane-yard_host app/tests/arp_take.txt app/build/host >> build/host.log
 app/build/host/mvane-yard_host app/tests/house.txt app/build/host >> build/host.log

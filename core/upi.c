@@ -11,6 +11,7 @@ typedef struct {
     uint8_t s[UPI_MAX];
 } upi_steps_t;
 
+static void upi_barlow_to(upi_pattern *p, uint32_t onsets, int wolrab);
 static uint32_t upi_strlen(const char *s)
 {
     uint32_t n = 0;
@@ -490,6 +491,27 @@ not_morse:
         return 0;
     }
     r.p = t.p, r.e = t.p + t.n;
+    /* B(k,n), W(k,n): Barlow, Wolrab: from the downbeat alone, to k onsets by Barlow's ranking (upi.js: barlowCore on
+     * [1, 0 ...], its wolrabMode for W) */
+    if ((upi_rd_ch(&r, 'b') || (r.p = t.p, upi_rd_ch(&r, 'w'))) && upi_rd_ch(&r, '(') && upi_rd_uint(&r, &k)
+        && upi_rd_ch(&r, ',') && upi_rd_uint(&r, &n) && upi_rd_ch(&r, ')') && upi_rd_end(&r)) {
+        upi_pattern bp;
+        int w;
+        uint32_t j;
+        for (j = 0; j < t.n && upi_is_space(t.p[j]); j++)
+            ;
+        w = upi_lower(t.p[j]) == 'w';
+        if (n < 1u || n > UPI_MAX)
+            return -1;
+        mvane_zero(&bp, (unsigned)sizeof bp);
+        bp.n = (uint8_t)n, bp.on = 1u;
+        upi_barlow_to(&bp, k, w);
+        o->n = n;
+        for (i = 0; i < n; i++)
+            o->s[i] = (uint8_t)(bp.on >> i & 1u);
+        return 0;
+    }
+    r.p = t.p, r.e = t.p + t.n;
     /* D(k,n): the complement of E(n-k,n) */
     if (upi_rd_ch(&r, 'd') && upi_rd_ch(&r, '(') && upi_rd_uint(&r, &k) && upi_rd_ch(&r, ',') && upi_rd_uint(&r, &n) && upi_rd_ch(&r, ')')
         && upi_rd_end(&r)) {
@@ -672,7 +694,6 @@ uint32_t upi_ioi(const upi_pattern *p, uint32_t step)
 
 /* ── ONSETS and ROTATE (rhythm.js barlowTransform's dilute and concentrate, with their defaults; upi.js rotate) ── */
 static uint32_t upi_rank(uint32_t n, uint32_t i) { return UPI_BARLOW_RANK[n * (n - 1u) / 2u + i]; }
-static void upi_barlow_to(upi_pattern *p, uint32_t onsets, int wolrab);
 static void upi_rotate(upi_pattern *p, int32_t by)   /* to the right (upi.js rotate) */
 {
     uint32_t n = p->n, r;

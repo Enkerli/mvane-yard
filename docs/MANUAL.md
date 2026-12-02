@@ -263,11 +263,24 @@ RHYTHM, ROTATE and ONSETS are kept with SAVE. **On the downbeat** (0.18): while 
 or of any of its values shows on the screen at once and is heard from the pattern's next start, so a switch stays in
 time; with nothing playing it is at once.
 
-**The RHYTHM layer** (0.18): **LFO**, held or tapped open like the other layers. SELECT moves between its two pages.
-- **STEPS**: K1 to K4 are four hex digits, `0xDADA` to start, so 16 steps written as UPI writes them. Each digit is a
-  beat of four sixteenths (K1 the first beat; within it, its lowest bit the first sixteenth). Turning one makes
-  RHYTHM STEPS, starting from the rhythm playing when it fits 16 steps.
-- **SHORT** and **LONG**: a pattern's gaps from one onset to the next are short (the shortest) or long (the
+**The RHYTHM layer** (0.18): **LFO**, held or tapped open like the other layers. SELECT moves through its six pages:
+five ways to make a rhythm of its own, then SHAPE. Turning a knob on a way's page makes RHYTHM that way's rhythm (the
+one after the firmware's 18 in the list), as UPI text, so everything below applies to it, and SAVE keeps it.
+- **STEPS** (hex): K1 to K4 are four hex digits, `0xDADA` to start, so 16 steps written as UPI writes them. Each digit
+  is a beat of four sixteenths (K1 the first beat; within it, its lowest bit the first sixteenth). It starts from the
+  rhythm playing when that fits 16 steps.
+- **EUCLID**: K1 ONSETS, K2 STEPS (1 to 64), K3 ROTATE: `E(5,13,2)`.
+- **BARLOW**: K1 ONSETS, K2 STEPS, K3 WOLRAB: `B(5,16)`, the onsets placed by Barlow's indispensability from the
+  downbeat, or `W(5,16)`, the other way round (the weakest first). Barlow and Euclid agree on twos and fours and part
+  on odd and prime lengths.
+- **MORSE**: K1 a word (SOS, CQ, OM, PI, DUB, SON, JAZZ, FUNK, SOUL, SAMBA, SALSA, TANGO, BLUES, RUMBA), K2 SHORT and
+  K3 LONG in steps (1 to 8): `D:1,2 SOS`.
+- **AKSAK**: K1 to K4 are four parts, each empty, short, short-short, long, long-short, short-long or long-long. An
+  empty part lengthens the part before it (its last short becomes long; a long gains a rest); empty parts at the end
+  do nothing. Short / long-short / empty / empty is `.-.` (2 3 2); short / empty / long-short / empty is `--.` (3 3 2,
+  the tresillo). Written `D:2,3` and the dots and dashes; SHAPE's SHORT and LONG then re-weight it (`..-` at 3 and 4:
+  3 3 4).
+- **SHAPE**, the last page: **SHORT** and **LONG**: a pattern's gaps from one onset to the next are short (the shortest) or long (the
   others); these set their lengths in steps, on any rhythm (AS WRITTEN: as they are). AKSAK 2+2+3 at 3 and 4 is
   3 3 4; at 4 and 3 it is 4 4 3, long shorter than short. They act first, then ONSETS and ROTATE.
 - **ROT BY** and **ONS TO**: progressive, as in Serpe. Each loop the rhythm turns ROT BY steps more; or moves one

@@ -71,6 +71,12 @@ typedef struct {                         /* 0.9's record (MVA6): the same, YARD'
 static settings_t set;
 static uint8_t set_dirty;
 
+static void rhy_ways_defaults(void)      /* (0.18) the RHYTHM layer's ways, as they start */
+{
+    static const uint8_t D[4][4] = {{3, 8, 0, 0}, {5, 16, 0, 0}, {0, 1, 2, 0}, {1, 1, 3, 0}};   /* E(3,8), B(5,16), SOS, ..- */
+    mvane_copy(set.rhy_par, D, sizeof D);
+    set.rhy_mode = 0, set.rhy_mpad[0] = set.rhy_mpad[1] = set.rhy_mpad[2] = 0;
+}
 static void settings_defaults(void)
 {
     static const uint8_t P[SP_N_SET] = {56, 60, 30, 24, 64, 0, 0, 0, 0, 0, 0, 0, 0};   /* (YARD SAW: SYNTH_SOUNDS' first) */
@@ -107,6 +113,7 @@ static void settings_defaults(void)
     set.rhy = 0, set.rhy_short = set.rhy_long = 0, set.rhy_prot = 0, set.rhy_pons = 0, set.rhy_pad = 0;
     set.rhy_steps = 0xADADu;             /* (STEPS starts as 0xDADA: K1 to K4 D A D A, K1 the lowest digit) */
     mvane_zero(set.rhy_user, sizeof set.rhy_user);
+    rhy_ways_defaults();
 }
 
 static void settings_load(void)
@@ -116,6 +123,7 @@ static void settings_load(void)
         settings_t now;
         uint8_t v17[SETTINGS_17_SIZE];   /* (MVA:, 0.11 to 0.17: this record's first 52 bytes) */
         uint8_t v18a[SETTINGS_18A_SIZE];   /* (MVA;, an 0.18 build's: its first 56) */
+        uint8_t v18b[SETTINGS_18B_SIZE];   /* (MVA<, an 0.18 build's: its first 512) */
         settings_11b_t v11b;
         settings_11_t v11;
         settings_10_t v10;
@@ -124,7 +132,11 @@ static void settings_load(void)
     int n = plat_store_load(OBJ_SETTINGS, &r, sizeof r);
     if (n == (int)sizeof r.now && r.now.magic == SET_MAGIC)
         set = r.now;
-    else if (n == (int)SETTINGS_18A_SIZE && r.now.magic == SET_MAGIC_18A) {   /* an 0.18 build's: no rhythms of yours */
+    else if (n == (int)SETTINGS_18B_SIZE && r.now.magic == SET_MAGIC_18B) {   /* an 0.18 build's: the layer's ways new */
+        settings_defaults();
+        mvane_copy(&set, r.v18b, SETTINGS_18B_SIZE);
+        set.magic = SET_MAGIC;
+    } else if (n == (int)SETTINGS_18A_SIZE && r.now.magic == SET_MAGIC_18A) {   /* an 0.18 build's: no rhythms of yours */
         settings_defaults();
         mvane_copy(&set, r.v18a, SETTINGS_18A_SIZE);
         set.magic = SET_MAGIC, set.rhy = (uint8_t)(set.arp_latch >> 3);
@@ -185,6 +197,11 @@ static void settings_load(void)
     if (set.rhy_short > UPI_MAX || set.rhy_long > UPI_MAX || set.rhy_pons > UPI_MAX || set.rhy_prot > 63
         || set.rhy_prot < -63)
         set.rhy_short = set.rhy_long = 0, set.rhy_prot = 0, set.rhy_pons = 0;
+    if (set.rhy_mode > 4u || !set.rhy_par[0][1] || set.rhy_par[0][1] > UPI_MAX || set.rhy_par[0][0] > set.rhy_par[0][1]
+        || !set.rhy_par[1][1] || set.rhy_par[1][1] > UPI_MAX || set.rhy_par[1][0] > set.rhy_par[1][1]
+        || set.rhy_par[2][1] < 1u || set.rhy_par[2][1] > 8u || set.rhy_par[2][2] < 1u || set.rhy_par[2][2] > 8u
+        || set.rhy_par[3][0] > 6u || set.rhy_par[3][1] > 6u || set.rhy_par[3][2] > 6u || set.rhy_par[3][3] > 6u)
+        rhy_ways_defaults();             /* (0.18) the layer's ways: as they start */
     rhy_index();                         /* (your rhythms: which slots hold one) */
     if (set.rhy >= arp_nrhy())
         set.rhy = 0;
@@ -866,6 +883,7 @@ static struct {
     uint8_t rhy_rot, rhy_ons, rhy_sh, rhy_lo, rhy_pons;   /* (the values it was made with) */
     int8_t rhy_prot;
     uint16_t rhy_st;
+    uint32_t rhy_wk;                     /* (the layer's way and its values, hashed) */
     uint32_t onsets;                     /* RHYTHM's onsets since the first step (the accents carry on across loops) */
 } arp;
 /* (0.17: "if the current arp is playing at vel 127 and I lightly hit a key, the effect is more jarring than it
@@ -925,6 +943,61 @@ static void rhy_index(void)
 static uint32_t arp_nrhy(void) { return (uint32_t)ARP_NRHY + 1u + nrhy_user; }
 static uint32_t arp_rhy(void) { return set.rhy < arp_nrhy() ? set.rhy : 0u; }
 static const char HEXD[] = "0123456789ABCDEF";
+/* (0.18) the RHYTHM layer's ways (its pages): each makes the layer's own rhythm as UPI text, so ROTATE, ONSETS, SHORT,
+ * LONG, progressive and SAVE treat it as any other. MORSE's words; AKSAK's parts: empty, short, short-short, long,
+ * long-short, short-long, long-long (an empty part lengthens the one before it, short to long, long by a rest;
+ * empties at the end do nothing) */
+static const char *const RHY_WORDS[] = {"SOS", "CQ", "OM", "PI", "DUB", "SON", "JAZZ", "FUNK", "SOUL", "SAMBA", "SALSA",
+                                        "TANGO", "BLUES", "RUMBA"};
+#define RHY_NWORDS (sizeof RHY_WORDS / sizeof RHY_WORDS[0])
+static const char *const RHY_PARTS[7] = {"", ".", "..", "-", "-.", ".-", "--"};
+static const char *const RHY_PART_N[7] = {"EMPTY", "SHORT", "SHORT SHORT", "LONG", "LONG SHORT", "SHORT LONG", "LONG LONG"};
+static void rhy_made_text(char *t)       /* (24 bytes) */
+{
+    const uint8_t *q = set.rhy_mode ? set.rhy_par[set.rhy_mode - 1u] : 0;
+    char x[8];
+    uint32_t k;
+    t[0] = 0;
+    if (set.rhy_mode == 0u) {            /* STEPS: 0x and four digits, K1 first (leftmost = the first steps) */
+        t[0] = '0', t[1] = 'x';
+        for (k = 0; k < 4u; k++)
+            t[2u + k] = HEXD[set.rhy_steps >> (4u * k) & 15u];
+        t[6] = 0;
+    } else if (set.rhy_mode == 1u) {     /* EUCLID: E(onsets,steps,rotate) */
+        text_cat(t, "E("), int_text(q[0], x), text_cat(t, x), text_cat(t, ","), int_text(q[1], x), text_cat(t, x);
+        if (q[2])
+            text_cat(t, ","), int_text(q[2], x), text_cat(t, x);
+        text_cat(t, ")");
+    } else if (set.rhy_mode == 2u) {     /* BARLOW: B(onsets,steps), or Wolrab's W */
+        text_cat(t, q[2] ? "W(" : "B("), int_text(q[0], x), text_cat(t, x), text_cat(t, ","), int_text(q[1], x);
+        text_cat(t, x), text_cat(t, ")");
+    } else if (set.rhy_mode == 3u) {     /* MORSE: D:short,long WORD */
+        text_cat(t, "D:"), int_text(q[1], x), text_cat(t, x), text_cat(t, ","), int_text(q[2], x), text_cat(t, x);
+        text_cat(t, " "), text_cat(t, RHY_WORDS[q[0] % RHY_NWORDS]);
+    } else {                             /* AKSAK: D:2,3 and its parts' dots and dashes */
+        char sym[20];
+        uint32_t n = 0, last = 0, j;
+        for (k = 0; k < 4u; k++)         /* (the last part not empty: empties after it do nothing) */
+            if (q[k] % 7u)
+                last = k + 1u;
+        for (k = 0; k < last; k++) {
+            const char *p = RHY_PARTS[q[k] % 7u];
+            if (!*p && n) {              /* empty: the part before it lengthened */
+                if (sym[n - 1u] == '.')
+                    sym[n - 1u] = '-';
+                else if (n < 18u)
+                    sym[n++] = ' ';
+            }
+            for (j = 0; p[j] && n < 18u; j++)
+                sym[n++] = p[j];
+        }
+        sym[n] = 0;
+        if (n) {
+            text_cat(t, "D:2,3 ");
+            text_cat(t, sym);
+        }
+    }
+}
 static void rhy_text(uint32_t i, char *t)  /* rhythm i's UPI, NUL-ended (24 bytes) */
 {
     uint32_t k;
@@ -932,12 +1005,9 @@ static void rhy_text(uint32_t i, char *t)  /* rhythm i's UPI, NUL-ended (24 byte
         for (k = 0; ARP_RHYTHMS[i].upi[k] && k < 23u; k++)
             t[k] = ARP_RHYTHMS[i].upi[k];
         t[k] = 0;
-    } else if (i == RHY_STEPS) {         /* 0x and four digits, K1 first (leftmost = the first steps) */
-        t[0] = '0', t[1] = 'x';
-        for (k = 0; k < 4u; k++)
-            t[2u + k] = HEXD[set.rhy_steps >> (4u * k) & 15u];
-        t[6] = 0;
-    } else {
+    } else if (i == RHY_STEPS)           /* the RHYTHM layer's own, the way it was made last */
+        rhy_made_text(t);
+    else {
         const char *u = set.rhy_user[rhy_slot[(i - ARP_NRHY - 1u) % RHY_USER_N]].text;
         for (k = 0; k < 16u && u[k]; k++)
             t[k] = u[k];
@@ -951,13 +1021,21 @@ static void rhy_name(uint32_t i, char *t)  /* what the screen calls it (16 bytes
         for (k = 0; ARP_RHYTHMS[i].name[k] && k < 15u; k++)
             t[k] = ARP_RHYTHMS[i].name[k];
         t[k] = 0;
-    } else if (i == RHY_STEPS) {         /* "STEPS 0xDADA" */
+    } else if (i == RHY_STEPS) {         /* "STEPS 0xDADA", "EUCLID 3 OF 8", "MORSE SOS" ... */
         char x[24];
-        static const char S[] = "STEPS ";
-        rhy_text(i, x);
-        for (k = 0; k < 6u; k++)
-            t[k] = S[k], t[6u + k] = x[k];
-        t[12] = 0;
+        static const char *const W[5] = {"STEPS ", "EUCLID ", "BARLOW ", "MORSE ", "AKSAK "};
+        const uint8_t *q = set.rhy_par[(set.rhy_mode + 3u) % 4u];
+        t[0] = 0;
+        text_cat(t, W[set.rhy_mode % 5u]);
+        if (set.rhy_mode == 1u || set.rhy_mode == 2u) {
+            int_text(q[0], x), text_cat(t, x), text_cat(t, " OF "), int_text(q[1], x), text_cat(t, x);
+        } else if (set.rhy_mode == 3u)
+            text_cat(t, RHY_WORDS[q[0] % RHY_NWORDS]);
+        else {
+            rhy_made_text(x);
+            text_cat(t, set.rhy_mode && x[0] ? x + 6 : x);   /* (AKSAK: its symbols, after "D:2,3 ") */
+        }
+        t[15] = 0;
     } else {
         const char *u = set.rhy_user[rhy_slot[(i - ARP_NRHY - 1u) % RHY_USER_N]].name;
         for (k = 0; k < 10u && u[k]; k++)
@@ -973,6 +1051,14 @@ static void rhy_name(uint32_t i, char *t)  /* what the screen calls it (16 bytes
     }
 }
 static uint32_t arp_rhy_written;         /* (0.18) the rhythm's onsets as written, before ONSETS */
+static uint32_t rhy_ways_key(void)       /* the layer's way and every way's values, as one number (FNV-1a) */
+{
+    uint32_t h = 2166136261u ^ set.rhy_mode, k;
+    const uint8_t *b = &set.rhy_par[0][0];
+    for (k = 0; k < sizeof set.rhy_par; k++)
+        h = (h ^ b[k]) * 16777619u;
+    return h;
+}
 static void arp_rhythm_adopt(void)      /* (0.18) the rhythm as set becomes the one playing, from its first step */
 {
     arp.pbase = arp.rbase, arp.pcur = arp.rbase, arp.pg = arp.rg, arp.pprot = set.rhy_prot;
@@ -984,11 +1070,11 @@ static void arp_rhythm(void)             /* RHYTHM's pattern, when the choice or
     char t[24];
     if (arp.rhy_ok && arp.rhy_i == i && arp.rhy_rot == set.arp_rot && arp.rhy_ons == set.arp_ons
         && arp.rhy_sh == set.rhy_short && arp.rhy_lo == set.rhy_long && arp.rhy_prot == set.rhy_prot
-        && arp.rhy_pons == set.rhy_pons && arp.rhy_st == set.rhy_steps)
+        && arp.rhy_pons == set.rhy_pons && arp.rhy_st == set.rhy_steps && arp.rhy_wk == rhy_ways_key())
         return;
     arp.rhy_i = (uint8_t)i, arp.rhy_ok = 1, arp.rhy_rot = set.arp_rot, arp.rhy_ons = set.arp_ons;
     arp.rhy_sh = set.rhy_short, arp.rhy_lo = set.rhy_long, arp.rhy_prot = set.rhy_prot, arp.rhy_pons = set.rhy_pons;
-    arp.rhy_st = set.rhy_steps, arp.rgen++;
+    arp.rhy_st = set.rhy_steps, arp.rhy_wk = rhy_ways_key(), arp.rgen++;
     rhy_text(i, t);
     if (!t[0] || upi_parse_prog(t, &arp.rbase, &arp.rg) != 0)
         arp.rbase.n = 0, arp.rg.kind = 0; /* EVEN (or not understood: as EVEN) */
@@ -1261,7 +1347,10 @@ static void arp_tick(uint32_t now)
     arp.step++;
 }
 static void all_off(void);
-static uint8_t rhy_pg;                   /* (0.18) the RHYTHM layer's (LFO's) page: 0 STEPS, 1 SHORT LONG ROT BY ONS TO */
+static uint8_t rhy_pg;                   /* (0.18) the RHYTHM layer's (LFO's) page: 0 STEPS, 1 EUCLID, 2 BARLOW, 3 MORSE,
+                                          * 4 AKSAK (the ways to make its own rhythm), 5 SHAPE (SHORT LONG ROT BY ONS TO) */
+#define RHY_PAGES 6u
+#define RHY_SHAPE 5u
 static uint8_t arp_pg;                   /* the ARP layer's page: 0 MODE RATE GATE OCTAVES, 1 TEMPO LATCH VELO FEEL,
                                           * 2 SOURCE (0.17.1) */
 static void arp_handover(uint32_t on);    /* (below, after the panel's state) */
@@ -2682,7 +2771,7 @@ static void knob_info(uint32_t i, const char **label, char *val)
             text_cat(val, set.mpe_out ? "ON" : "OFF");
         else
             int_text(BEND_RANGES[set.bend & 3u], val);
-    } else if (l == B_LFO && !rhy_pg) {   /* (0.18) RHYTHM: STEPS, a hex digit a knob, a beat of four sixteenths each */
+    } else if (l == B_LFO && rhy_pg == 0u) {   /* (0.18) RHYTHM: STEPS, a hex digit a knob, a beat of four sixteenths */
         static const char *const N[4] = {"STEPS 1-4", "STEPS 5-8", "STEPS 9-12", "STEPS 13-16"};
         uint32_t v = set.rhy_steps >> (4u * i) & 15u, b;
         *label = N[i];
@@ -2690,6 +2779,24 @@ static void knob_info(uint32_t i, const char **label, char *val)
         for (b = 0; b < 4u; b++)
             val[2u + b] = v >> b & 1u ? 'X' : '.';
         val[6] = 0;
+    } else if (l == B_LFO && rhy_pg < RHY_SHAPE) {   /* (0.18) EUCLID, BARLOW, MORSE, AKSAK: their knobs */
+        static const char *const N[4][4] = {{"ONSETS", "STEPS", "ROTATE", "-"}, {"ONSETS", "STEPS", "WOLRAB", "-"},
+                                            {"WORD", "SHORT", "LONG", "-"}, {"PART 1", "PART 2", "PART 3", "PART 4"}};
+        const uint8_t *q = set.rhy_par[rhy_pg - 1u];
+        *label = N[rhy_pg - 1u][i];
+        if (**label == '-')
+            ;
+        else if (rhy_pg == 4u)
+            text_cat(val, RHY_PART_N[q[i] % 7u]);
+        else if (rhy_pg == 3u && i == 0u)
+            text_cat(val, RHY_WORDS[q[0] % RHY_NWORDS]);
+        else if (rhy_pg == 2u && i == 2u)
+            text_cat(val, q[2] ? "ON" : "OFF");
+        else {
+            int_text(q[i], val);
+            if (rhy_pg == 3u)
+                text_cat(val, " STEPS");
+        }
     } else if (l == B_LFO) {             /* (0.18) RHYTHM: SHORT LONG, then progressive ROT BY, ONS TO */
         static const char *const N[4] = {"SHORT", "LONG", "ROT BY", "ONS TO"};
         int32_t v = i == 0 ? set.rhy_short : i == 1 ? set.rhy_long : i == 2 ? set.rhy_prot : set.rhy_pons;
@@ -2905,8 +3012,10 @@ static void knob_turn(uint32_t i, int32_t e)
             mpe_config();
         }
         set_dirty = 1;
-    } else if (l == B_LFO && !rhy_pg) {   /* (0.18) STEPS: the digit up or down; RHYTHM becomes STEPS */
-        if (arp_rhy() != RHY_STEPS) {    /* (from the rhythm playing, when it fits sixteen steps: repeated to fill) */
+    } else if (l == B_LFO && rhy_pg < RHY_SHAPE) {   /* (0.18) a way to make the layer's own rhythm: RHYTHM becomes it */
+        uint8_t *q = rhy_pg ? set.rhy_par[rhy_pg - 1u] : 0;
+        if (arp_rhy() != RHY_STEPS && rhy_pg == 0u) {   /* (STEPS: from the rhythm playing when it fits 16 steps,
+                                                         * repeated to fill) */
             uint32_t k, n;
             uint16_t v = 0;
             arp_rhythm();
@@ -2916,10 +3025,33 @@ static void knob_turn(uint32_t i, int32_t e)
                     v |= (uint16_t)((uint32_t)upi_onset(&arp.rbase, k) << k);
                 set.rhy_steps = v;
             }
-            rhy_select(RHY_STEPS);
         }
-        set.rhy_steps = (uint16_t)((set.rhy_steps & ~(15u << (4u * i)))
-                                   | (((set.rhy_steps >> (4u * i)) + (uint32_t)d) & 15u) << (4u * i));
+        rhy_select(RHY_STEPS);
+        if (set.rhy_mode != rhy_pg) {    /* (another way: as it makes it, no shaping) */
+            set.rhy_mode = rhy_pg;
+            set.arp_rot = set.arp_ons = set.rhy_short = set.rhy_long = set.rhy_pons = 0, set.rhy_prot = 0;
+        }
+        if (rhy_pg == 0u)                /* STEPS: the digit up or down */
+            set.rhy_steps = (uint16_t)((set.rhy_steps & ~(15u << (4u * i)))
+                                       | (((set.rhy_steps >> (4u * i)) + (uint32_t)d) & 15u) << (4u * i));
+        else if (rhy_pg <= 2u) {         /* EUCLID, BARLOW: ONSETS 0 to STEPS, STEPS 1 to 64; ROTATE; WOLRAB */
+            if (i == 0)
+                q[0] = (uint8_t)clamp((int32_t)q[0] + d, 0, q[1]);
+            else if (i == 1) {
+                q[1] = (uint8_t)clamp((int32_t)q[1] + d, 1, (int32_t)UPI_MAX);
+                if (q[0] > q[1])
+                    q[0] = q[1];
+                if (q[2] >= q[1] && rhy_pg == 1u)
+                    q[2] = 0;
+            } else if (i == 2)
+                q[2] = rhy_pg == 1u ? (uint8_t)((q[2] + q[1] + (uint32_t)d) % q[1]) : (uint8_t)(d > 0);
+        } else if (rhy_pg == 3u) {       /* MORSE: the word; SHORT and LONG, 1 to 8 steps */
+            if (i == 0)
+                q[0] = (uint8_t)((q[0] + RHY_NWORDS + (uint32_t)d) % RHY_NWORDS);
+            else if (i < 3u)
+                q[i] = (uint8_t)clamp((int32_t)q[i] + d, 1, 8);
+        } else                           /* AKSAK: a part, empty to long-long */
+            q[i] = (uint8_t)clamp((int32_t)q[i] + d, 0, 6);
         set_dirty = 1;
     } else if (l == B_LFO) {             /* (0.18) SHORT, LONG (0 as written, to 16), ROT BY (-15 to 15), ONS TO (0 to 64) */
         if (i == 0)
@@ -3074,9 +3206,11 @@ static void select_turn(int32_t e)       /* SELECT: what the context lists */
         app_say("USB", e > 0 ? "HOST: A DEVICE" : "TO A COMPUTER");
     } else if (l == B_SEQ)
         slot_step(d);
-    else if (l == B_LFO) {               /* (0.18) RHYTHM: its other page */
-        rhy_pg ^= 1u;
-        app_say("RHYTHM", rhy_pg ? "SHORT LONG ROT BY ONS TO" : "STEPS");
+    else if (l == B_LFO) {               /* (0.18) RHYTHM: its pages, SELECT's way round */
+        static const char *const PG[RHY_PAGES] = {"STEPS (HEX)", "EUCLID", "BARLOW", "MORSE", "AKSAK",
+                                                  "SHORT LONG ROT BY ONS TO"};
+        rhy_pg = (uint8_t)((rhy_pg + RHY_PAGES + (uint32_t)d) % RHY_PAGES);
+        app_say("RHYTHM", PG[rhy_pg]);
         ui.redraw = 1;
     } else if (l == B_ARP) {             /* ARP: its other page */
         static const char *const PG[3] = {"MODE RATE GATE OCTAVES", "TEMPO LATCH VELO FEEL", "SOURCE RHYTHM"};
@@ -3506,7 +3640,7 @@ static void draw(void)
         arp_rhythm();
         rhy_name(arp_rhy(), nm), rhy_text(arp_rhy(), tx);
         cv_text(10, 2, &FONT_S, nm, C_WHITE);
-        if (tx[0] && arp_rhy() != RHY_STEPS)
+        if (tx[0] && (arp_rhy() != RHY_STEPS || set.rhy_mode))
             cv_text(130, 4, &FONT_XS, tx, C_GRAY);
         for (k = 0; k < arp.rbase.n && k < 40u; k++) {   /* (as set: heard from the pattern's next start) */
             int o = upi_onset(&arp.rbase, k);
@@ -3515,8 +3649,16 @@ static void draw(void)
         }
         pat[c] = 0;
         cv_text(10, 24, &FONT_XS, arp.rbase.n ? pat : "EVERY STEP (EVEN)", C_GRAY);
-        cv_text(10, 44, &FONT_XS, rhy_pg ? "SELECT: STEPS   SAVE: KEEP IT" : "SELECT: SHORT, LONG, ROT BY, ONS TO",
-                C_GRAY);
+        {
+            static const char *const H[RHY_PAGES] = {"HEX: A DIGIT A BEAT", "EUCLID: ONSETS OVER STEPS",
+                                                     "BARLOW: ONSETS BY WEIGHT", "MORSE: WORD, SHORT, LONG",
+                                                     "AKSAK: FOUR PARTS", "SHAPE: ANY RHYTHM"};   /* (40 a line) */
+            char h[48];
+            h[0] = 0;
+            text_cat(h, H[rhy_pg % RHY_PAGES]);
+            text_cat(h, "   SAVE: KEEP");
+            cv_text(10, 44, &FONT_XS, h, C_GRAY);
+        }
     } else if (lay == B_ARP) {           /* ARP: its modes, the one set lit; the tempo; on / latch */
         int32_t x = 10;
         char bp[32];

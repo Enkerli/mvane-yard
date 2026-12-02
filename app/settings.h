@@ -6,10 +6,12 @@
 #include <stdint.h>
 #include "synth.h"
 
-#define SET_MAGIC 0x4D56413Cu            /* "MVA<" (0.18: the rhythms, 512 bytes); "MVA;" (an 0.18 build's, 56 bytes),
+#define SET_MAGIC 0x4D56413Du            /* "MVA=" (0.18: the RHYTHM layer's modes, 532 bytes); "MVA<" (512) and "MVA;"
+                                          * (56): 0.18 builds';
                                           * "MVA:" (0.11 to 0.17, 52 bytes), MVA9 (PHONES MAX, 0.11-beta), MVA8 (YARD's
                                           * thirteen, a 0.11 build), 0.10's MVA7 and 0.9's MVA6 are read and moved on */
 #define SET_MAGIC_18A 0x4D56413Bu        /* "MVA;": an 0.18 build's, this record's first 56 bytes */
+#define SET_MAGIC_18B 0x4D56413Cu        /* "MVA<": an 0.18 build's, this record's first 512 bytes */
 #define SET_MAGIC_17 0x4D56413Au         /* "MVA:": 0.11 to 0.17's record, the first 52 bytes of this one */
 #define SET_MAGIC_11B 0x4D564139u
 #define SET_MAGIC_11 0x4D564138u
@@ -70,8 +72,14 @@ typedef struct {
         int8_t prot;
         uint8_t pons;                    /* ROT BY, ONS TO */
     } rhy_user[14];                      /* your rhythms: RHYTHM's list after STEPS */
+    /* (0.18, MVA=) the RHYTHM layer makes a rhythm of its own a way at a time (its pages): STEPS (rhy_steps), then */
+    uint8_t rhy_mode;                    /* the way it was made last: 0 STEPS, 1 EUCLID, 2 BARLOW, 3 MORSE, 4 AKSAK */
+    uint8_t rhy_mpad[3];
+    uint8_t rhy_par[4][4];               /* each way's knobs: EUCLID onsets steps rotate; BARLOW onsets steps wolrab;
+                                          * MORSE word short long; AKSAK four parts (app.c RHY_PARTS) */
 } settings_t;
-typedef char settings_same_size[sizeof(settings_t) == 512u ? 1 : -1];   /* (MVA<: 0.18; MVA;: 56; MVA:: 52) */
+typedef char settings_same_size[sizeof(settings_t) == 532u ? 1 : -1];   /* (MVA=: 0.18; MVA<: 512; MVA;: 56; MVA:: 52) */
+#define SETTINGS_18B_SIZE 512u           /* (MVA<'s record: before the layer's ways) */
 #define SETTINGS_18A_SIZE 56u            /* (MVA;'s record: an 0.18 build's, before the rhythms) */
 #define SETTINGS_17_SIZE 52u             /* (MVA:'s record: this one without arp_rot, arp_ons, spare) */
 

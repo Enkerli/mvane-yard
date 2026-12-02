@@ -5,16 +5,18 @@
 import { parseUPI, rotate, barlowTransform, shortLong } from "./lib/upi/upi.js";
 import { parseProgressive, progressiveAt } from "./lib/upi/progressive.js";
 
-export const MAGIC = 0x4d56413c;                     // "MVA<": the 0.18 record, 512 bytes
-export const SIZE = 512, USER_AT = 64, USER_N = 14, ENTRY = 32, NAME = 10, TEXT = 16, MAX_STEPS = 64;
+export const MAGIC = 0x4d56413d;                     // "MVA=": the 0.18 record, 532 bytes ("MVA<", 512: a build before)
+export const MAGIC_512 = 0x4d56413c;
+export const SIZE = 532, USER_AT = 64, USER_N = 14, ENTRY = 32, NAME = 10, TEXT = 16, MAX_STEPS = 64;
 
 const ascii = (s) => /^[\x20-\x7e]*$/.test(s);
 
 /** The settings file's rhythms, or { ok: false, why } for a record the page must not touch. */
 export function readRhythms(bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  if (b.length !== SIZE || new DataView(b.buffer, b.byteOffset, b.length).getUint32(0, true) !== MAGIC)
-    return { ok: false, why: b.length < SIZE ? "older" : "unknown" };
+  const magic = b.length >= 4 ? new DataView(b.buffer, b.byteOffset, b.length).getUint32(0, true) : 0;
+  if (!(b.length === SIZE && magic === MAGIC) && !(b.length === 512 && magic === MAGIC_512))
+    return { ok: false, why: b.length < 512 ? "older" : "unknown" };
   const list = [];
   const str = (at, n) => { let s = ""; for (let i = 0; i < n && b[at + i]; i++) s += String.fromCharCode(b[at + i]); return s; };
   for (let k = 0; k < USER_N; k++) {
@@ -61,7 +63,7 @@ export function check(text) {
   const t = String(text ?? "").trim();
   if (!t) return { ok: false, why: "empty" };
   if (t.length > TEXT || !ascii(t)) return { ok: false, why: `${TEXT} plain characters at most` };
-  if (/(^|[^a-z0-9])[rbw]\s*\(/i.test(t)) return { ok: false, why: "R(), B() and W() are not on the FM-1 (random, Barlow)" };
+  if (/(^|[^a-z0-9])r\s*\(/i.test(t)) return { ok: false, why: "R() (random) is not on the FM-1" };
   if (/;|\bls\s*\(|\bpd\s*\(/i.test(t)) return { ok: false, why: ";N, LS() and PD() are not on the FM-1" };
   const prog = parseProgressive(t);
   if (prog && prog.kind === "lengthen") return { ok: false, why: "*N (lengthening, random) is not on the FM-1" };

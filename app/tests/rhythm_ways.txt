@@ -1,0 +1,79 @@
+# The RHYTHM layer's ways (0.18), its pages after STEPS: EUCLID (onsets, steps, rotate), BARLOW (onsets, steps,
+# Wolrab), MORSE (a word, short, long), AKSAK (four parts; an empty part lengthens the one before it). Each makes the
+# layer's own rhythm (RHYTHM 18) as UPI text. Expected steps from the suite's parseUPI (arp_mask: step i bit i).
+# app/build/host/mvane-yard_host app/tests/rhythm_ways.txt app/build/host
+wait 600
+spin ALGO -1
+tap LFO
+# EUCLID: E(3,8) to start; K1 to 4 onsets: E(4,8); K3 a step round: E(4,8,1)
+spin SELECT 1
+spin K1 1
+expect arp_rhy 18
+expect arp_len 8
+expect arp_mask 85
+spin K3 1
+expect arp_mask 170
+wait 30
+shot rhythm_euclid.png
+# BARLOW: B(5,16) to start; K1 to 6: B(6,16); K3 WOLRAB on: W(6,16)
+spin SELECT 1
+spin K1 1
+expect arp_len 16
+expect arp_mask 37169
+spin K3 1
+expect arp_mask 8843
+# MORSE: SOS at D:1,2 (12 steps); K2 SHORT 2: D:2,2 SOS (18); K1 the next word: CQ
+spin SELECT 1
+spin K3 1
+spin K3 -1
+expect arp_len 12
+expect arp_mask 3759
+spin K2 1
+expect arp_len 18
+expect arp_mask 87381
+spin K1 1
+expect arp_mask 21845
+# AKSAK: short / short / long (..-: 2 2 3) to start
+spin SELECT 1
+spin K4 1
+spin K4 -1
+expect arp_len 7
+expect arp_mask 21
+# short / long-short / empty / empty: .-. (2 3 2)
+spin K2 1
+spin K2 1
+spin K2 1
+spin K3 -1
+spin K3 -1
+spin K3 -1
+expect arp_mask 37
+expect arp_len 7
+wait 30
+shot rhythm_aksak.png
+# short / empty / long-short / empty: the empty lengthens the short, --. (3 3 2: the tresillo)
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K3 1
+spin K3 1
+spin K3 1
+spin K3 1
+expect arp_mask 73
+expect arp_len 8
+# SHAPE still shapes it: SELECT on to it, LONG 4: 3 3 2 with long 4 is 4 4 2
+spin SELECT 1
+spin K2 1
+spin K2 1
+spin K2 1
+spin K2 1
+expect arp_len 10
+tap LFO
+# SAVE keeps it as yours, its text with it
+tap LFO
+tap SAVE
+wait 200
+tap LFO
+expect rhy_user 1
+expect arp_rhy 19
+expect arp_len 10

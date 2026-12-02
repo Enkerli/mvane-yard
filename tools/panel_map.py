@@ -173,9 +173,9 @@ row("FX", [["DRIVE / SPACE", "SPACE: more reverb,", "delay and width"], ["CHORUS
 row("SEL", [["thousands", "0 to 4"], ["hundreds"], ["tens"], ["units"], ["the named list;", "SAVE: keep the", "number in yours"]],
     "SCALE: its number", CORAL)
 row("SEQ", [["SLOT", "1 to 8"], ["LOOP", "ON OFF"], [], [], ["the slot"]], "RECORDINGS", CORAL)
-row("LFO", [["STEPS 1-4 / SHORT", "a hex digit: a beat;", "SHORT: steps"], ["STEPS 5-8 / LONG", "LONG: steps"],
-           ["STEPS 9-12 / ROT BY", "ROT BY: a turn", "each loop"], ["STEPS 13-16 / ONS TO", "ONS TO: an onset", "each loop"],
-           ["the other page;", "SAVE: keep the", "rhythm in yours"]], "RHYTHM", CORAL)
+row("LFO", [["HEX 1-4 / ONSETS ...", "pages: STEPS EUCLID", "BARLOW MORSE AKSAK"], ["HEX 5-8 / STEPS ...", "SHAPE: SHORT LONG", "ROT BY ONS TO"],
+           ["HEX 9-12 / ROTATE ..."], ["HEX 13-16 / ..."],
+           ["the next page (six);", "SAVE: keep the", "rhythm in yours"]], "RHYTHM", CORAL)
 row("ARP", [["MODE / TEMPO / SOURCE", "SOURCE: LIVE TAKE BOTH"], ["RATE / LATCH / RHYTHM", "RHYTHM: TRESILLO,", "CLAVES, AKSAK ..."],
            ["GATE / VELO / ROTATE", "VELO: contrast kept", "ROTATE: the rhythm turned"], ["OCTAVES / FEEL / ONSETS", "FEEL: accents", "ONSETS: thinned, filled"], ["the next page (three);", "left: the one before"]],
     "lit: PLAY on, off", CORAL)
@@ -252,8 +252,8 @@ BUTTONS = [
     ("MASTER", "The volume (GLO on SOUND, PHONES MAX: its top)."),
     ("HOME", "The knobs' page, PLAY or SOUND (lit). With GLO or EDIT open: their other half."),
     ("FX, SEL, ENV, EDIT, GLO, SEQ, ARP, LFO", "Layers: hold and turn, or tap to open and tap to close. The screen names the open one."),
-    ("LFO", "The RHYTHM layer: STEPS, then SHORT, LONG, ROT BY, ONS TO (SELECT: the other page). SAVE in it: the "
-            "rhythm playing kept in your list (14)."),
+    ("LFO", "The RHYTHM layer: ways to make a rhythm (STEPS in hex, EUCLID, BARLOW, MORSE, AKSAK), then SHAPE "
+            "(SHORT, LONG, ROT BY, ONS TO); SELECT: the next page. SAVE in it: the rhythm playing kept in your list (14)."),
     ("OCT- / OCT+", "The octave, -2 to +2. Both together: panic, everything off."),
     ("REC", "Tap: keep the last phrase (since the last 3 s of silence). Hold: keep the whole history. "
             "While a recording loops: tap, overdub from now (again: stop at the pass's end); hold, undo the last layer."),
