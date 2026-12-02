@@ -51,18 +51,31 @@ extern const char *const SYNTH_ONSET_NAMES[SYNTH_ONSETS];
  * (app/wt_tables.h: OBOE VIOLIN STACK STRINGS PLUCK PERFECT), a turn a step. MORPH: where in the table (its frames,
  * interpolated). MORPH BY: per-note pressure (MPE) or breath moves MORPH up, by up to the whole table. Each at 0
  * leaves a sound as 0.18 made it */
-/* (0.19, stage 2) TABLE's last: WINDCORE, Vane's reed woodwind (core/windcore.c) in place of the oscillators and the
- * filter: one horn, played by the newest note (mono), blown by the breath (POLY+BR, MONO+BR) or, from the keys, by
- * the envelope (ATTACK, RELEASE) and the velocity, pressure adding to it. Its character on YARD's own values (each
- * 0..127 a control's 0..1, docs/VANE_PORT.md): NOISE Air, PW Embouchure, PLUCK Response, RES Body, TONE Bell,
- * DETUNE Vibrato, SUB Chiff, MORPH Mouth (oo ah ee), MORPH BY Mouth strength; ONSET and LEVEL as for any sound */
-#define SYNTH_TABLES 8u                  /* WAVE, the six, WINDCORE */
+/* (0.19, stage 2) WINDCORE: an engine of its own, Vane's reed woodwind (core/windcore.c) in place of the oscillators
+ * and the filter. Up to four horns (HORNS), each a note: POLY plays them as voices, MONO one, legato. Breath blows
+ * them (POLY+BR, MONO+BR); from the keys, the envelope (ATTACK, RELEASE) and the velocity do, pressure adding. A
+ * sound is WINDCORE's when its TABLE value is WINDCORE's (SYNTH_WIND: kept so, a bank's sound is still 32 bytes);
+ * the TABLE knob itself offers only WAVE and the six. Its character on YARD's own values (each 0..127 a control's
+ * 0..1, docs/VANE_PORT.md):
+ *   TONE Bell, DECAY Bloom, RES Body, DETUNE Vibrato, SUB Chiff, PLUCK Response, WAVE HORNS (1..4), PW Embouchure,
+ *   NOISE Air, FILTER Reed, MORPH Mouth (oo ah ee), MORPH BY Mouth strength; ONSET and LEVEL as for any sound */
+#define SYNTH_TABLES 8u                  /* (stored) WAVE, the six, WINDCORE */
 #define SYNTH_TABLE_WIND 7u
 #define SYNTH_TABLE(v) ((v) * SYNTH_TABLES / 128u)
 #define SYNTH_TABLE_V(t) (((t) * 128u + 64u) / SYNTH_TABLES)   /* a choice's middle value */
-#define SYNTH_WIND_BUF 2048u             /* WINDCORE's delay line, floats (synth_wind_buffer): F#1 at 44.1 kHz */
-/* WINDCORE's delay line, the caller's (the FM-1's pool: 8 KB); without one, WINDCORE is silent */
+#define SYNTH_WIND(p) (SYNTH_TABLE((p)[SP_TABLE]) == SYNTH_TABLE_WIND)   /* a WINDCORE sound */
+#define SYNTH_WIND_V SYNTH_TABLE_V(SYNTH_TABLE_WIND)
+#define SYNTH_HORNS_MAX 4u
+#define SYNTH_HORNS(v) (1u + (v) * SYNTH_HORNS_MAX / 128u)        /* WAVE's value as HORNS, 1..4 */
+#define SYNTH_HORNS_V(h) ((((h) - 1u) * 128u + 64u) / SYNTH_HORNS_MAX)
+/* WINDCORE's memory, the caller's (the FM-1's pool): per horn its engine's state (up to 2 KB) and its delay line
+ * (2048 floats, 8 KB: F#1 at 44.1 kHz); 40 KB for the four. Fewer floats, fewer horns; none, WINDCORE silent */
+#define SYNTH_WIND_ENG 512u              /* floats for an engine's state */
+#define SYNTH_WIND_LINE 2048u
+#define SYNTH_WIND_PER (SYNTH_WIND_ENG + SYNTH_WIND_LINE)
+#define SYNTH_WIND_BUF (SYNTH_HORNS_MAX * SYNTH_WIND_PER)
 void synth_wind_buffer(float *buf, uint32_t n);
+uint32_t synth_wind_sounding(void);      /* the horns sounding (not resting) */
 extern const char *const SYNTH_TABLE_NAMES[SYNTH_TABLES];
 #define SYNTH_CC_TABLE 30u
 #define SYNTH_CC_MORPH 31u

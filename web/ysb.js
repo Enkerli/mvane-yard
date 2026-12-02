@@ -12,7 +12,7 @@ export const HMAGIC = 0x4248564d, HOUSE = ["drive", "chorus", "delay", "reverb",
 // level: int8 half dB, 0 an empty entry), written only when there are some; as ysb.py's
 export const LMAGIC = 0x424c564d, LN = 112, SIZE5 = SIZE4 + 8 + 3 * LN;
 export const YARD_NAMES = ["SAW", "PAD", "ENSEMBLE", "KEYS", "PLUCK", "BRASS", "LEAD", "BASS", "WIND", "HOLLOW", "FLUTE",
-  "REED", "CLAV", "OBOE", "VIOLIN", "STACK", "HORN"];   // (YARD's factory sounds, app/synth.c's order)
+  "REED", "CLAV", "OBOE", "VIOLIN", "STACK", "HORN", "DARK REED", "BRIGHT REED", "BREATHY", "REED CHOIR"];   // (YARD's factory sounds, app/synth.c's order)
 export const PARAMS = ["tone", "release", "glide", "attack", "decay", "res", "detune", "sub", "pluck", "wave", "pw", "noise", "filter",
   "onset", "onset_level", "level", "table", "morph", "morph_by"];   // (0.19: Vane's wavetables, TABLE 0 WAVE's shape)   // (0.16: LEVEL, half dB from 64; 0, from before it: 0 dB)   // (0.15: ONSET, its type as the panel steps it: OFF, TONGUE ... TICK, each a band of 0..127)
 export const ONSETS = ["OFF", "TONGUE", "CLICK", "CHIFF", "KNOCK", "PICK", "BUZZ", "PING", "SQUEAK", "SCRATCH", "TICK"];

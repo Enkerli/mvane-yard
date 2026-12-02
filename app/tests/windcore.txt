@@ -1,33 +1,82 @@
-# WINDCORE (0.19, Vane port stage 2): HORN's TABLE is WINDCORE, Vane's reed model as YARD's source. It plays from the
-# keys (the envelope and the velocity blow it), falls silent when let go, and under MONO+BR breath alone blows it.
+# WINDCORE (0.19, Vane port stage 2): an engine of its own, Vane's reed model, with its own sounds in its own family
+# (WINDCORE, after the EZ ones). Up to four horns: POLY plays a chord of them, MONO one; from the keys the envelope
+# and the velocity blow them; under MONO+BR breath alone does.
 # app/build/host/mvane-yard_host app/tests/windcore.txt app/build/host
 wait 600
 sound HORN
 wait 100
-expect table 7
-expect mono 1
+expect wind 1
+expect family 8
+expect horns 4
+expect mono 0
 shot yard_windcore.png
-# from the keys: a note sounds, a legato step to another still sounds, and let go it falls silent
+# POLY: a chord of three, three horns
 midi 90 3C 64
+midi 90 40 64
+midi 90 43 64
 wait 400
+expect horns_on 3
 peakreset
 wait 200
 expect peak_db_min -40
+# a fifth note: still four at most
+midi 90 47 64
+midi 90 48 64
+wait 300
+expect horns_on 4
+midi 80 3C 00
+midi 80 40 00
+midi 80 43 00
+midi 80 47 00
+midi 80 48 00
+wait 2000
+peakreset
+wait 200
+expect peak_db_max -60
+expect horns_on 0
+# EDIT's pages are WINDCORE's own: the third, HANDS LIFE HORNS; HORNS down to two, a chord of three plays two
+tap HOME
+wait 50
+press EDIT
+turn SELECT 1
+turn SELECT 1
+wait 50
+shot windcore_edit.png
+turn K4 -2
+release EDIT
+wait 50
+expect horns 2
+midi 90 3C 64
+midi 90 40 64
+midi 90 43 64
+wait 400
+expect horns_on 2
+midi 80 3C 00
+midi 80 40 00
+midi 80 43 00
+wait 2000
+# MONO: one horn, a legato step still sounds (GLO on the PLAY page)
+tap HOME
+wait 50
+spin ALGO -1
+press GLO
+spin K1 1
+release GLO
+wait 50
+expect play 1
+midi 90 3C 64
+wait 400
 midi 90 3E 64
 midi 80 3C 00
-wait 200
+wait 300
+expect horns_on 1
 peakreset
 wait 200
 expect peak_db_min -40
 midi 80 3E 00
-wait 1500
-peakreset
-wait 200
-expect peak_db_max -60
+wait 2000
 # MONO+BR: breath blows it; no breath, no sound, the key held
-spin ALGO -1
 press GLO
-spin K1 1
 spin K1 1
 spin K1 1
 release GLO
@@ -50,3 +99,18 @@ peakreset
 wait 200
 expect peak_db_max -55
 midi 80 3C 00
+# a YARD sound's TABLE stops at PERFECT: WINDCORE is not a table (EDIT on its fourth page)
+sound SAW
+wait 100
+expect wind 0
+tap HOME
+wait 50
+press EDIT
+turn SELECT 1
+wait 50
+expect yfx 3
+turn K1 9
+release EDIT
+wait 50
+expect table 6
+expect wind 0

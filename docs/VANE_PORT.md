@@ -156,6 +156,36 @@ known way to free it.
   So everything fits in one firmware so far. RAM and pool are now tight: a second horn, or 2x's larger delay line,
   needs OPTIMIZATION.md's 64 KB history option first.
 
+### Stage 2, after the first test on the FM-1 (2026-12-02)
+The maintainer's test of the build above: PERFECT's 6% CPU went to 31% under WINDCORE, so one horn costs about a quarter
+of the FM-1's CPU. Vane's tables are cheaper than most of Clipper's sounds. Two things were confusing: WINDCORE sat
+among the tables, and its one sound was hard to find (in LEADS HRD). And it played mono under POLY. So:
+- **An engine of its own.**
+  - Its sounds are the WINDCORE family in PRESETS, after the EZ families.
+  - The screen names the engine WINDCORE, and EDIT has its own four pages: PLAYER (MOUTH, MOUTH STR, EMBOUCHURE, AIR),
+    HORN (REED, BODY, BELL, RESPONSE), HANDS, LIFE (CHIFF, BLOOM, VIBRATO, HORNS), then ONSET and LEVEL.
+  - YARD's TABLE stops at PERFECT. Inside, a WINDCORE sound is still YARD's 32 bytes (its TABLE value marks it), so
+    sounds, banks, CCs, the page and the native port need no new format.
+- **Polyphonic:** up to four horns, each a note, two on each core (voices 0, 6, 1, 7). HORNS (1 to 4) sets how many;
+  MONO plays one, legato.
+- **Two more of Vane's controls:** BLOOM (on DECAY's place) and REED (on FILTER's).
+- **Five sounds:** HORN (Vane's defaults), DARK REED, BRIGHT REED, BREATHY, REED CHOIR. Each was made from the
+  controls without listening, and each LEVEL measured to about -18 LUFS played as a chord.
+- **The horn's per-sample code from RAM.** It had run from the flash, through the XIP cache.
+  - `wc_tick` and `tick_internal` are now `PLAT_RAM_CODE`: 2,920 B of the 32 KB RAM-code region.
+  - The control rate's code (every 16 samples) stays in the flash, called through `PLAT_FAR` (fm1.toml
+    `ram_code_allow`).
+  - synth.c's FM-1 build (`-DSYNTH_FM1`) forces fastmath's helpers inline, since at -Os some stayed in the flash.
+  - Not yet measured on the FM-1.
+- **Memory** (built here with the FM-1 toolchain):
+  - the history went from 128 KB (32,768 events) to 64 KB (16,384), OPTIMIZATION.md's option. A take saved before
+    still loads: a slot still holds 128 KB;
+  - the four horns take 40 KB of the pool (each 2 KB of state and an 8 KB delay line), and the engine's state left
+    .bss;
+  - image 533,292 B; RAM 90,496 of 98,304 (7.8 KB free); pool 302,160 of 344,064 (41 KB free).
+- **CPU here** (`make yard-render`): four horns playing a chord cost about 20x SAW's chord (one horn about 5x).
+- **To check on the FM-1:** the CPU with one to four horns, now from RAM; the five sounds by ear.
+
 ## Stage 3 and after
 - **WindCore's other character controls** and its curves.
 - **Transients:** YARD's ONSET first; Vane's recorded ones (CC0) only natively, or on the FM-1 at about 100 KB.

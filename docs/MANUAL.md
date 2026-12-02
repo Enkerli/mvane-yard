@@ -2,7 +2,7 @@
 
 mvane yard is a performance firmware for the M-VAVE FM-1, on [The Firmware Hub](https://thefirmwarehub.com/). Play
 notes or chords from any pitch-class set (all 4096: the familiar scales, and sets
-no one calls a scale), through YARD (mvane yard's own synth, 17 sounds) or Clipper's 337 factory
+no one calls a scale), through YARD (mvane yard's own synth, 16 sounds), WINDCORE (Vane's reed model, 5 sounds) or Clipper's 337 factory
 sounds, with MPE and breath, while a recorder keeps everything you play: keep a phrase after the fact, loop it,
 overdub it, move it to another key or scale, save it in one of eight slots, take it to your computer as MIDI.
 
@@ -103,6 +103,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | **GLO** on the SOUND page: MORE | PHONES MAX (100% to 10%) | SPREAD (MPE glide: OFF, 100% to 400%) | LOUD (OFF, +3 DB, +6 DB: the output's compressor) | POLY COMP (0.17.2: OFF, HALF, FULL) | |
 | **EDIT** on the PLAY page: CHORD | VOICING (CLOSE, OPEN, WIDE, PAIRS) | VOICES (3 to 6) | BASS (ON, OFF) | BANK (QUALITY, SCALE) | the chord type |
 | **EDIT** on the SOUND page, a YARD sound (four pages) | DETUNE / WAVE / ONSET / TABLE | SUB / PW / ONSET LVL / MORPH | RES / NOISE / LEVEL / MORPH BY | PLUCK / FILTER / - / - | the next page; SAVE keeps the sound |
+| **EDIT** on the SOUND page, a WINDCORE sound (four pages) | MOUTH / REED / CHIFF / ONSET | MOUTH STR / BODY / BLOOM / ONSET LVL | EMBOUCHURE / BELL / VIBRATO / LEVEL | AIR / RESPONSE / HORNS / - | the next page; SAVE keeps the sound |
 | **EDIT** on the SOUND page, a Clipper sound (three pages) | its engine's values 1 / 5 / - | 2 / 6 / - | 3 / 7 / LEVEL (0.17.1) | 4 / 8 / - | the next page; SAVE keeps the sound |
 | **ENV** (0.17), every sound | ATTACK | DECAY | SUSTAIN (YARD: PLUCK) | RELEASE | SAVE keeps the sound |
 | **FX**, a Clipper sound (two pages, 0.17) | DRIVE / SPACE | CHORUS / ROOM (the reverb's model) | DELAY / HOUSE (right: this sound's effects under every sound; left: off) | REVERB / - (sends; CC 12, 93, 94, 91; SPACE 19) | the other page; SAVE keeps the sound |
@@ -343,6 +344,7 @@ parameter Loud.
 | --- | --- | --- |
 | **CHORDS EZ** | Sustained, polyphonic, light: YARD's SAW, PAD, ENSEMBLE, BRASS, HOLLOW, STACK; SAMPLE's pads, the WHEEL organs, PHASE's keys | Chords, with CPU to spare |
 | **LEADS EZ** | Mono, sustained, light: YARD's LEAD, BASS, WIND, FLUTE, REED, OBOE, VIOLIN; most mono leads and basses | A wind controller |
+| **WINDCORE** | Vane's reed model: HORN, DARK REED, BRIGHT REED, BREATHY, REED CHOIR, and yours made from them | Breath, MPE; heavy on the CPU |
 | **HITS EZ** | Short, polyphonic, light: YARD's KEYS, PLUCK, CLAV; light plucks, bells, stabs | Stabs, hits, arpeggios |
 | **CHORDS HRD**, **LEADS HRD**, **HITS HRD** | The same, heavier on the CPU | |
 | **OTHER** | Mono and short, percussion, noises | |
@@ -358,8 +360,8 @@ width PW, or a TRIANGLE), a second one detuned (DETUNE), a square two octaves do
 the breath's), through a filter that follows the note (TONE dark to bright, RES its resonance; FILTER: LOW 18 dB/oct,
 BAND or HIGH 12 dB/oct); PLUCK lowers the sustain and opens the filter from five octaves up at each note, falling at
 DECAY: one knob from a pad to a pluck. Pressure brightens and narrows the pulse, slide moves the cutoff, breath is the
-level. 17 sounds: SAW, PAD, ENSEMBLE, KEYS, PLUCK, BRASS, HOLLOW, CLAV, STACK; LEAD, BASS, WIND, FLUTE, REED, OBOE,
-VIOLIN, HORN (mono).
+level. 16 sounds: SAW, PAD, ENSEMBLE, KEYS, PLUCK, BRASS, HOLLOW, CLAV, STACK; LEAD, BASS, WIND, FLUTE, REED, OBOE,
+VIOLIN (mono).
 
 - **ONSET** (0.15): a short noise burst at the start of each note, Vane's ten synthesised attack transients (TONGUE,
   CLICK, CHIFF, KNOCK, PICK, BUZZ, PING, SQUEAK, SCRATCH, TICK), over the note whatever its envelope, so a slow pad
@@ -372,31 +374,37 @@ VIOLIN, HORN (mono).
   is where in the table (its frames, blended); **MORPH BY** lets each note's pressure, or the breath, move MORPH up,
   as Vane's Play does. DETUNE, SUB, NOISE, the filter and ONSET work over a table as over a wave. OBOE, VIOLIN and
   STACK are made this way.
-- **WINDCORE** (0.19, TABLE's last choice): not a table but Vane's WindCore, a physical model of a reed woodwind (a
-  reed, a conical bore, tone holes, a mouth), played as one horn: mono whatever PLAY says, the newest note's. Breath
-  (POLY+BR or MONO+BR) blows it; from the keys, the envelope and the velocity do, and pressure blows harder. MPE bend
-  bends it; a legato step moves its key, as a finger does. It has its own filter and resonances, so YARD's filter,
-  WAVE and DECAY are left out (the screen shows -), and the knobs become its character:
-
-  | Knob | Under WINDCORE |
-  | --- | --- |
-  | NOISE | AIR: breath noise |
-  | PW | EMBOUCHURE: the lip on the reed (a softer to a pinched tone) |
-  | PLUCK | RESPONSE: how quickly the reed speaks |
-  | RES | BODY: the instrument's resonances |
-  | TONE | BELL: the bell's brightness |
-  | DETUNE | VIBRATO |
-  | SUB | CHIFF: the onset's breath |
-  | MORPH | MOUTH: the vowel shaped in the mouth |
-  | MORPH BY | MOUTH STR: how much of it |
-
-  ONSET plays over it; ATTACK and RELEASE shape the breath when the keys blow it; LEVEL its level. HORN is made this
-  way, in LEADS HRD: it weighs on the CPU about six times SAW's chord (measured on a computer; the FM-1's figure is
-  still to come).
 - Every value is a CC on channel 1, recorded with what you play: TONE 74, ATTACK 73, DECAY 75, RELEASE 72, RES 71,
   DETUNE 20, SUB 21, PLUCK 22, WAVE 23, PW 24, NOISE 25, FILTER 26, ONSET 27, ONSET LVL 28, LEVEL 29, TABLE 30,
   MORPH 31, MORPH BY 85.
 - A YARD sound brings its values; GLIDE stays the PLAY page's; the mono ones play one voice whatever PLAY says.
+
+### WINDCORE
+
+Vane's WindCore, an engine of its own: a physical model of a reed woodwind (a reed, a conical bore, tone holes, a
+mouth), from Vane, the maintainer's synth. Its sounds are the WINDCORE family in PRESETS (after the EZ families); the
+screen names the engine WINDCORE.
+
+- **Horns:** up to four, each a note. Under POLY they play as voices, up to HORNS of them (a fifth note takes the
+  oldest's horn); under MONO, one, legato (a step moves its key, as a finger does).
+- **Blowing:** breath blows them (POLY+BR or MONO+BR); from the keys, the envelope (ATTACK, RELEASE) and the velocity
+  do, and pressure blows harder. MPE bend bends each; ONSET plays over them.
+- **The CPU:** each horn costs about a quarter of the FM-1's CPU (the first measure, with the horn's code from the
+  flash; since, it runs from RAM). Two horns go on each core. HRD on the bottom line; lower HORNS if it stutters.
+- **EDIT's four pages** (SELECT: the next), each value a CC on channel 1:
+
+  | Page | K1 | K2 | K3 | K4 |
+  | --- | --- | --- | --- | --- |
+  | 1 PLAYER | MOUTH: the vowel (oo, ah, ee), CC 31 | MOUTH STR: how much, CC 85 | EMBOUCHURE: the lip on the reed, soft to pinched, CC 24 | AIR: breath noise, CC 25 |
+  | 2 HORN | REED: its stiffness, CC 26 | BODY: the instrument's resonances, CC 71 | BELL: its brightness, CC 74 | RESPONSE: how quickly the tone opens with breath, CC 22 |
+  | 3 HANDS, LIFE | CHIFF: the onset's breath, CC 21 | BLOOM: how slowly the tone follows the breath, CC 75 | VIBRATO, CC 20 | HORNS: 1 to 4, CC 23 |
+  | 4 | ONSET | ONSET LVL | LEVEL | - |
+
+  On the SOUND page the knobs are BELL, ATTACK, BLOOM, RELEASE; ENV's, ATTACK, BLOOM, RESPONSE, RELEASE.
+- **Yours:** SAVE keeps a WINDCORE sound among yours, in the WINDCORE family. YARD's TABLE doesn't offer WINDCORE: it
+  is an engine, not a table.
+- Vane's other character controls (cone, chamber, tone holes, the life's wobble and drift, ...) stay at Vane's
+  defaults for now.
 
 ### Clipper's sounds
 
@@ -477,7 +485,8 @@ level 64 is 0 dB, a half dB a step), a Clipper sound `{"slot", "name", "sound" (
 ## The recorder
 
 - **Always on**, from power-on: everything you play goes into the history (notes, pressure, knob moves, MIDI in), as
-  events (32,768 of them: roughly 8 to 30 minutes of playing with pressure). A pause longer than 4 s is kept as 4 s.
+  events (16,384 of them since 0.19: roughly 4 to 15 minutes of playing with pressure; the room went to WINDCORE's
+  horns). A pause longer than 4 s is kept as 4 s.
 - **REC** keeps a recording from the history: a tap, the last phrase; held, everything. Nothing is copied: it is
   protected in the history until you save it (FULL: SAVE if you play on until the history reaches it).
 - **PLAY** replays it through the current sound: try a recording through different sounds.

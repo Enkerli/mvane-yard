@@ -7,6 +7,14 @@
 #include "windcore_os1.h"
 #include "fastmath.h"
 
+/* WC_HOT: the per-sample path (wc_tick, tick_internal, read_tap), and WC_FAR, its calls out to the control rate's
+ * (control, respond_control): the FM-1 build runs the first from RAM, out of the way of the flash cache's misses, and
+ * calls the second through a pointer (app/synth.c sets both: plat.h's PLAT_RAM_CODE and PLAT_FAR). Elsewhere, plain */
+#ifndef WC_HOT
+#define WC_HOT
+#define WC_FAR(fn) (&(fn))
+#endif
+
 #define PI_F 3.14159265358979f
 #define KC 343.0f                        /* the speed of sound, m/s */
 
@@ -449,7 +457,7 @@ void wc_note_off(wc_engine *e, int note)
         e->tongue_target = 0.0f;
 }
 
-static float read_tap(const wc_engine *e, float d)
+WC_HOT static float read_tap(const wc_engine *e, float d)
 {
     int32_t di = (int32_t)d;
     float fr = d - (float)di;
@@ -462,14 +470,14 @@ static float read_tap(const wc_engine *e, float d)
     return ((c3 * fr + c2) * fr + c1) * fr + c0;
 }
 
-static float tick_internal(wc_engine *e)
+WC_HOT static float tick_internal(wc_engine *e)
 {
     const wc_params *p = &e->p;
     float pin = 0.0f, gsum = 0.0f, refl, pMinus, radiated, Sm = 0.0f, Bm = 0.0f, W, V, o, open, kz, A, B, Bk, u, dp;
     float white, un, direct = 0.0f, pr;
     uint32_t i;
     if (e->tick == 0)
-        control(e);
+        WC_FAR(control)(e);
     e->tick = (e->tick + 1u) % WC_CTL;
 
     /* the bore: what comes back from the open end */
@@ -595,7 +603,7 @@ static float tick_internal(wc_engine *e)
     return radiated + direct;
 }
 
-static inline float peak_tick(wc_peak *k, float y)
+static inline __attribute__((always_inline)) float peak_tick(wc_peak *k, float y)
 {
     float o = k->b0 * y + k->z1;
     k->z1 = k->b1 * y - k->a1 * o + k->z2;
@@ -603,7 +611,18 @@ static inline float peak_tick(wc_peak *k, float y)
     return o;
 }
 
-float wc_tick(wc_engine *e)
+/* the response's filter, once in 16 host samples: the tone opens with breath, the breath followed with a lag (bloom) */
+static void respond_control(wc_engine *e)
+{
+    const wc_params *p = &e->p;
+    float tau = fm_maxf(0.002f, p->bloom / 2.3f), w, f0, fc;
+    e->respS += (1.0f - fm_expf(-16.0f / (e->fs_host * tau))) * (e->breath - e->respS);
+    w = fm_clampf(1.0f - p->respond * (1.0f - e->respS), 0.0f, 1.0f);
+    f0 = note_hz((float)(e->cur_note < 0 ? 60 : e->cur_note)) * 1.2f;
+    fc = fm_minf(0.45f * e->fs_host, f0 * fm_powf(fm_maxf(1.0f, 12000.0f / f0), w * fm_sqrtf(w)));
+    e->respA = 1.0f - fm_expf(-2.0f * PI_F * fc / e->fs_host), e->respMix = w * w * w;
+}
+WC_HOT float wc_tick(wc_engine *e)
 {
     const wc_params *p = &e->p;
     float y = 0.0f, lpv;
@@ -623,14 +642,8 @@ float wc_tick(wc_engine *e)
     /* the response: the tone opens with breath (a two-pole lowpass from just above the note to fully open), the
      * breath followed with a lag (bloom) */
     if (p->respond > 0.001f) {
-        if ((e->resp_tick++ & 15u) == 0u) {
-            float tau = fm_maxf(0.002f, p->bloom / 2.3f), w, f0, fc;
-            e->respS += (1.0f - fm_expf(-16.0f / (e->fs_host * tau))) * (e->breath - e->respS);
-            w = fm_clampf(1.0f - p->respond * (1.0f - e->respS), 0.0f, 1.0f);
-            f0 = note_hz((float)(e->cur_note < 0 ? 60 : e->cur_note)) * 1.2f;
-            fc = fm_minf(0.45f * e->fs_host, f0 * fm_powf(fm_maxf(1.0f, 12000.0f / f0), w * fm_sqrtf(w)));
-            e->respA = 1.0f - fm_expf(-2.0f * PI_F * fc / e->fs_host), e->respMix = w * w * w;
-        }
+        if ((e->resp_tick++ & 15u) == 0u)
+            WC_FAR(respond_control)(e);
         e->bl1 += e->respA * (y - e->bl1), e->bl2 += e->respA * (e->bl1 - e->bl2);
         y = e->bl2 + e->respMix * (y - e->bl2);
     } else

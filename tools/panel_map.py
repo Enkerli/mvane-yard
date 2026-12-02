@@ -164,6 +164,10 @@ row("EDIT, SOUND page", [["DETUNE / WAVE", "/ ONSET / TABLE"], ["SUB / PW", "/ O
                          ["RES / NOISE", "/ LEVEL / MORPH BY"], ["PLUCK / FILTER", "/ - / -"],
                          ["the next page", "(four); SAVE:", "keep the sound"]],
     "a YARD sound", CORAL)
+row("", [["MOUTH / REED", "/ CHIFF / ONSET"], ["MOUTH STR / BODY", "/ BLOOM / ONSET LVL"],
+         ["EMBOUCHURE / BELL", "/ VIBRATO / LEVEL"], ["AIR / RESPONSE", "/ HORNS / -"],
+         ["the next page", "(four); SAVE:", "keep the sound"]],
+    "a WINDCORE sound", CORAL)
 row("", [["engine 1 / 5"], ["engine 2 / 6"], ["engine 3 / 7"], ["engine 4 / 8"], ["the other page", "SAVE: keep it"]],
     "a Clipper sound", CORAL)
 row("ENV", [["ATTACK"], ["DECAY"], ["SUSTAIN", "(YARD: PLUCK)"], ["RELEASE"], ["SAVE: keep", "the sound"]],

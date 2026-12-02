@@ -24,7 +24,7 @@ static int report(void)
         const synth_sound_t *y = &SYNTH_SOUNDS[s];
         unsigned off = y->p[SP_SUB] > 60u ? 24u : 0u;
         int mono = y->mono;
-        const char *fam = SYNTH_TABLE(y->p[SP_TABLE]) == SYNTH_TABLE_WIND ? "LEADS HRD"
+        const char *fam = SYNTH_WIND(y->p) ? "WINDCORE"
                           : mono ? "LEADS EZ" : y->p[SP_PLUCK] >= 64u ? "HITS EZ" : "CHORDS EZ";
         double pk, worst = -99.0, cal, one, att, v64, v127, br;
 #define PK (worst = pk > worst ? pk : worst)

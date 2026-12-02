@@ -22,7 +22,7 @@ desktop, so each change needs a measurement on the device (CPU and XR on the scr
 | Medium | `app/clipper/clp.c` | A finer effect gate (per bus, a shorter quiet time once tails are measured) | Idle CPU |
 | Medium | `app/clipper/src/fx.c`, `voice.c` | Profile the split between the cores, the worst block not the mean | Latency |
 | Medium | `app/synth.c` | Cache envelope and glide coefficients between changes | CPU |
-| Conditional | `app/app.c`, `core/rec.c` | A configurable history (64 KB: 16,384 events) | Pool RAM for WindCore |
+| Done (0.19) | `app/app.c` | The history at 64 KB (16,384 events; a take saved before still loads) | Pool RAM for WindCore's horns |
 
 ## Findings, checked
 
@@ -52,7 +52,7 @@ desktop, so each change needs a measurement on the device (CPU and XR on the scr
   queue) and sends that state again, notes last. `app/tests/queue.txt` floods the queue (`flood N`, the app's own host
   command) and checks that a chord let go during the overflow goes silent and one played during it sounds, on the saw
   and on a Clipper sound; without the recovery the notes stick.
-- **The history.** 128 KiB (32,768 events), a choice: dense MPE (bend, slide, pressure) fills it faster than notes.
+- **The history.** 64 KiB (16,384 events) since 0.19, 128 KiB before, a choice: dense MPE (bend, slide, pressure) fills it faster than notes.
   Offer sizes and measure what a minute of dense playing keeps.
 - **Block length.** `synth_render` works in an `acc[256]` and renders at most 256 frames. fm1-base calls the render
   with `APP_BLOCK` (256, `app.h`), so it holds today. **Done:** `SYNTH_BLOCK` in `synth.h`, and `app.c` fails to

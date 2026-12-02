@@ -1,7 +1,21 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "synth.h"
+#include <stdint.h>
+#ifdef SYNTH_FM1                        /* (WindCore's path in RAM may call no XIP code: fastmath's helpers, static
+                                         * inline, are always inlined in this unit; at -Os the compiler would keep some
+                                         * out of line, in the flash) */
+#define inline __inline__ __attribute__((always_inline))
+#endif
 #include "fastmath.h"
+#ifdef SYNTH_FM1
+#undef inline
+#endif
 #include "wt_tables.h"
+#ifdef SYNTH_FM1                        /* (the FM-1's build, fm1.toml o2_cflags) WindCore's per-sample path from RAM */
+#include "plat.h"
+#define WC_HOT PLAT_RAM_CODE
+#define WC_FAR(fn) PLAT_FAR(fn)
+#endif
 #include "../core/windcore.c"            /* (0.19) WINDCORE: Vane's WindCore, the C port (this unit, at -O2) */
 
 static float SR = 44100.0f;              /* the sample rate: the FM-1's; another host's with synth_rate */
@@ -76,9 +90,15 @@ const synth_sound_t SYNTH_SOUNDS[] = {
     {"OBOE", 1, {70, 28, 30, 14, 64, 10, 0, 0, 0, 0, 0, 12, 0, 17, 50, 69, SYNTH_TABLE_V(1), 16, 80}},     /* TONGUE at the start */
     {"VIOLIN", 1, {72, 40, 30, 40, 64, 8, 18, 0, 0, 0, 0, 0, 0, 110, 36, 63, SYNTH_TABLE_V(2), 8, 96}},     /* SCRATCH: a bow */
     {"STACK", 0, {66, 84, 30, 56, 64, 6, 46, 0, 0, 0, 0, 0, 0, 0, 0, 56, SYNTH_TABLE_V(3), 40, 64}},        /* a pad of partials */
-    /* (0.19) WINDCORE, Vane's reed woodwind, its character at Vane's defaults (TONE Bell, RES Body, SUB Chiff, PLUCK
-     * Response, PW Embouchure, NOISE Air, MORPH Mouth, MORPH BY its strength) */
-    {"HORN", 1, {73, 30, 30, 20, 64, 64, 0, 13, 73, 0, 51, 25, 0, 0, 0, 62, SYNTH_TABLE_V(7), 64, 38}},
+    /* (0.19) WINDCORE, Vane's reed woodwind (an engine of its own: its sounds, its family). Its character on the
+     * values (synth.h): TONE Bell, REL, GLIDE, ATTACK, DECAY Bloom, RES Body, DETUNE Vibrato, SUB Chiff, PLUCK Response,
+     * WAVE HORNS, PW Embouchure, NOISE Air, FILTER Reed, ONSET, ONSET LVL, LEVEL, (WINDCORE), MORPH Mouth, MORPH BY
+     * Mouth strength. Not mono: PLAY says (POLY: up to HORNS notes). HORN is Vane's defaults; the others start from it */
+    {"HORN", 0, {73, 30, 30, 20, 57, 64, 0, 13, 73, SYNTH_HORNS_V(4), 51, 25, 60, 0, 0, 58, SYNTH_WIND_V, 64, 38}},
+    {"DARK REED", 0, {40, 30, 30, 24, 57, 80, 0, 8, 66, SYNTH_HORNS_V(4), 35, 35, 45, 0, 0, 58, SYNTH_WIND_V, 30, 50}},
+    {"BRIGHT REED", 0, {100, 26, 30, 14, 50, 60, 0, 25, 90, SYNTH_HORNS_V(4), 85, 18, 80, 0, 0, 56, SYNTH_WIND_V, 100, 45}},
+    {"BREATHY", 0, {60, 34, 30, 30, 80, 64, 20, 45, 70, SYNTH_HORNS_V(4), 40, 75, 55, 0, 0, 58, SYNTH_WIND_V, 50, 30}},
+    {"REED CHOIR", 0, {60, 60, 30, 50, 90, 70, 35, 10, 70, SYNTH_HORNS_V(4), 48, 30, 60, 0, 0, 58, SYNTH_WIND_V, 64, 38}},
 };
 const unsigned SYNTH_NSOUNDS = sizeof SYNTH_SOUNDS / sizeof SYNTH_SOUNDS[0];
 
@@ -178,6 +198,7 @@ void synth_panic(void)
 }
 
 static void onset_start(voice_t *v, uint32_t vel);
+static int32_t wind_slot(uint32_t j);
 static void voice_on(uint32_t ch, uint32_t note, uint32_t vel)
 {
     uint32_t i, best = 0, half[2] = {0, 0};
@@ -189,6 +210,8 @@ static void voice_on(uint32_t ch, uint32_t note, uint32_t vel)
     for (i = 0; i < NVOICE; i++) {       /* the same note again, else a free voice (nearest pitch: it glides), else the oldest */
         float score;
         v = &vc[i];
+        if (SYNTH_WIND(prm) && wind_slot(i) < 0)   /* (WINDCORE: only the horns' voices) */
+            continue;
         if (v->gate && v->ch == ch && v->note == note) {
             best = i;
             break;
@@ -415,80 +438,124 @@ static struct {
     uint32_t wave, fmode;
     uint32_t table;                      /* TABLE: 0 WAVE's shape, else Vane's table table - 1; SYNTH_TABLE_WIND */
     float morph, mmod;                   /* MORPH, 0..1; MORPH BY, 0..1 */
-    uint32_t wind_v;                     /* (WINDCORE) the voice that plays the horn: the newest held */
 } bk;
 
-/* ---- (0.19, stage 2) WINDCORE: Vane's WindCore (core/windcore.c), one horn ---- */
-static wc_engine wce;
-static float *wc_buf;
-static uint32_t wc_bufn;
-static uint8_t wc_ready, wc_idle = 1;
-static uint8_t wc_knob[9] = {255, 255, 255, 255, 255, 255, 255, 255, 255};   /* the values last made into its character */
-static uint32_t wc_quiet;                /* samples it has been silent (it rests after a second) */
+/* ---- (0.19, stage 2) WINDCORE: Vane's WindCore (core/windcore.c), up to four horns ---- */
+/* the horns' voices: two in each half, so a chord of them spreads over both cores (voices 0, 6, 1, 7); MONO: the
+ * first (vc[0], mono_to's) */
+static const uint8_t WC_VOICE[SYNTH_HORNS_MAX] = {0, NVOICE / 2u, 1, NVOICE / 2u + 1u};
+static wc_engine *wce[SYNTH_HORNS_MAX];  /* each horn's engine and delay line: the caller's memory (synth_wind_buffer) */
+static float *wc_line[SYNTH_HORNS_MAX];
+static uint32_t wc_have;                 /* horns the memory holds */
+static uint8_t wc_ready, wc_idle[SYNTH_HORNS_MAX] = {1, 1, 1, 1};
+static uint8_t wc_knob[11] = {255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};   /* the values last made into
+                                                                                       * its character */
+static uint32_t wc_quiet[SYNTH_HORNS_MAX];   /* samples each has been silent (it rests after a second) */
+typedef char wc_engine_fits[sizeof(wc_engine) <= SYNTH_WIND_ENG * sizeof(float) ? 1 : -1];
 void synth_wind_buffer(float *buf, uint32_t n)
 {
-    wc_buf = buf, wc_bufn = n, wc_ready = 0;
+    uint32_t k;
+    /* (the memory is only ever an engine's state and its line: a pool, carved) */
+    wc_have = buf ? n / SYNTH_WIND_PER : 0u;
+    if (wc_have > SYNTH_HORNS_MAX)
+        wc_have = SYNTH_HORNS_MAX;
+    for (k = 0; k < SYNTH_HORNS_MAX; k++) {
+        wce[k] = k < wc_have ? (wc_engine *)(void *)(buf + k * SYNTH_WIND_PER) : 0;
+        wc_line[k] = k < wc_have ? buf + k * SYNTH_WIND_PER + SYNTH_WIND_ENG : 0;
+        wc_idle[k] = 1;
+    }
+    wc_ready = 0;
+}
+uint32_t synth_wind_sounding(void)
+{
+    uint32_t k, n = 0;
+    if (!SYNTH_WIND(prm))
+        return 0u;
+    for (k = 0; k < wc_have; k++)
+        n += !wc_idle[k];
+    return n;
+}
+static uint32_t wind_horns(void)         /* the horns playing now: MONO one, POLY HORNS (as many as the memory holds) */
+{
+    uint32_t h = mono ? 1u : SYNTH_HORNS(prm[SP_WAVE]);
+    return h < wc_have ? h : wc_have;
+}
+static int32_t wind_slot(uint32_t j)     /* voice j's horn, or -1 */
+{
+    uint32_t k, h = wind_horns();
+    for (k = 0; k < h; k++)
+        if (WC_VOICE[k] == j)
+            return (int32_t)k;
+    return -1;
 }
 /* YARD's values as WindCore's controls: each 0..127 the control's 0..1 */
-static const uint8_t WC_FROM_SP[9] = {SP_NOISE, SP_PW, SP_PLUCK, SP_RES, SP_TONE, SP_DETUNE, SP_SUB, SP_MORPH, SP_MMOD};
-static const uint8_t WC_TO_CTL[9] = {WCC_AIR, WCC_BITE, WCC_RESPONSE, WCC_BODY, WCC_BELL, WCC_VIBRATO, WCC_CHIFF, WCC_MOUTH,
-                                     WCC_MOUTHDEPTH};
+static const uint8_t WC_FROM_SP[11] = {SP_NOISE, SP_PW, SP_PLUCK, SP_RES, SP_TONE, SP_DETUNE, SP_SUB, SP_MORPH, SP_MMOD,
+                                       SP_DECAY, SP_FMODE};
+static const uint8_t WC_TO_CTL[11] = {WCC_AIR, WCC_BITE, WCC_RESPONSE, WCC_BODY, WCC_BELL, WCC_VIBRATO, WCC_CHIFF, WCC_MOUTH,
+                                      WCC_MOUTHDEPTH, WCC_BLOOM, WCC_REED};
 static void wind_block(void)             /* (synth_render, before the cores split) ready, its character as the values */
 {
-    uint32_t i, changed = 0;
-    if (!wc_buf || wc_bufn < SYNTH_WIND_BUF)
+    uint32_t i, k, changed = 0;
+    if (!wc_have)
         return;
     if (!wc_ready) {
-        wce.seed = 74565u;                 /* (its noise's seed: any; decimal, not an address to the build's check) */
-        wc_prepare(&wce, SR, 1u, wc_buf, SYNTH_WIND_BUF);
-        wc_ready = 1, wc_idle = 1, changed = 1;
+        for (k = 0; k < wc_have; k++) {
+            wce[k]->seed = 74565u + 7919u * k;   /* (each horn's own noise) */
+            wc_prepare(wce[k], SR, 1u, wc_line[k], SYNTH_WIND_LINE);
+            wc_idle[k] = 1, wc_quiet[k] = 0;
+        }
+        wc_ready = 1, changed = 1;
     }
-    for (i = 0; i < 9u; i++)
+    for (i = 0; i < 11u; i++)
         changed |= wc_knob[i] != prm[WC_FROM_SP[i]];
     if (changed) {
         float pos[WC_NCONTROLS];
         for (i = 0; i < WC_NCONTROLS; i++)
             pos[i] = wc_control_default(i);
-        for (i = 0; i < 9u; i++)
+        for (i = 0; i < 11u; i++)
             wc_knob[i] = prm[WC_FROM_SP[i]], pos[WC_TO_CTL[i]] = (float)wc_knob[i] * (1.0f / 127.0f);
-        wc_character(&wce, pos);
+        for (k = 0; k < wc_have; k++)
+            wc_character(wce[k], pos);
     }
 }
 #define WIND_GAIN 1.6f                   /* (its level beside a YARD voice's; LEVEL measures each sound) */
-/* the horn's voice: the breath (POLY+BR, MONO+BR), or the envelope and the velocity with pressure adding; the note
- * and the bend; no filter (the horn has its own), ONSET over it */
-static void wind_voice(voice_t *v, float *acc)
+/* a horn's voice: the breath (POLY+BR, MONO+BR), or the envelope and the velocity with pressure adding; the note
+ * and the bend; no filter (the horn has its own), ONSET over it. Horn k is voice v's alone (either core) */
+static void wind_voice(voice_t *v, uint32_t k, float *acc)
 {
     uint32_t n = bk.n, i0, i;
+    wc_engine *e = wce[k];
     float p = fm_maxf(fm_maxf(press[v->ch], press[0]), v->poly), b = bend[v->ch] + (v->ch ? bend[0] : 0.0f);
     if (!wc_ready)
         return;
     if (v->gate)
-        wc_idle = 0, wc_quiet = 0;
-    if (wc_idle)
+        wc_idle[k] = 0, wc_quiet[k] = 0;
+    if (wc_idle[k]) {
+        v->level = 0.0f, v->on_n = 0;
         return;
+    }
     for (i0 = 0; i0 < n; i0 += 16u) {
         uint32_t end = i0 + 16u < n ? i0 + 16u : n;
         float bt = breath_of(v->ch), a = breath_on ? bk.batt : bk.att, wb;
         v->br1 += (bt - v->br1) * 0.15f, v->br += (v->br1 - v->br) * 0.15f;
         v->sp1 += (p - v->sp1) * 0.04f, v->sp += (v->sp1 - v->sp) * 0.04f;
         v->sb1 += (b - v->sb1) * 0.04f, v->sb += (v->sb1 - v->sb) * 0.04f;
-        wc_set_pitch(&wce, (float)v->note, v->sb);
+        wc_set_pitch(e, (float)v->note, v->sb);
         for (i = i0; i < end; i++) {
             float y;
             v->level += v->gate ? (v->vel - v->level) * a : -v->level * bk.rel;
             wb = breath_on ? v->br : v->level * (0.8f + 0.5f * v->sp);
-            wc_set_breath(&wce, wb);
-            wc_set_gate(&wce, v->gate || (!breath_on && v->level > 0.01f));
-            y = wc_tick(&wce) * WIND_GAIN;
+            wc_set_breath(e, wb);
+            wc_set_gate(e, v->gate || (!breath_on && v->level > 0.01f));
+            y = WC_FAR(wc_tick)(e) * WIND_GAIN;   /* (the FM-1: from RAM) */
             acc[i] += y;
             if (v->on_n)
                 acc[i] += onset_tick(v);
-            wc_quiet = fm_fabsf(y) < 1e-5f ? wc_quiet + 1u : 0u;
+            wc_quiet[k] = fm_fabsf(y) < 1e-5f ? wc_quiet[k] + 1u : 0u;
         }
     }
-    if (!v->gate && wc_quiet > (uint32_t)SR)   /* a second of silence: it rests (nothing to render) */
-        wc_idle = 1, v->level = 0.0f;
+    if (!v->gate && wc_quiet[k] > (uint32_t)SR)   /* a second of silence: it rests (nothing to render) */
+        wc_idle[k] = 1, v->level = 0.0f;
 }
 
 /* (TABLE) a voice's read of its table for these 16 samples: the level whose top harmonic stays under Nyquist at this
@@ -565,9 +632,10 @@ static void render_voices(uint32_t j0, uint32_t j1, float *acc)
         float p, b, k = bk.k, tone = bk.tone,
                     shape = -1.5f + 9.0f * tone * tone * (3.0f - 2.0f * tone) + 0.8f * (v->vel - 0.4f);
         uint32_t i0;
-        if (bk.table == SYNTH_TABLE_WIND) {   /* WINDCORE: one horn, the newest note's; the others silent */
-            if (j == bk.wind_v)
-                wind_voice(v, acc);
+        if (bk.table == SYNTH_TABLE_WIND) {   /* WINDCORE: a horn a voice (wind_slot's); the others silent */
+            int32_t k = wind_slot(j);
+            if (k >= 0)
+                wind_voice(v, (uint32_t)k, acc);
             else
                 v->level = 0.0f, v->on_n = 0;
             continue;
@@ -737,15 +805,8 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     bk.pw = 0.5f - 0.45f * (float)prm[SP_PW] * (1.0f / 127.0f);   /* 50% .. 5% */
     bk.noise = (float)prm[SP_NOISE] * (0.9f / 127.0f);
     bk.table = SYNTH_TABLE(prm[SP_TABLE]);
-    if (bk.table == SYNTH_TABLE_WIND) {  /* WINDCORE: its character; the horn follows the newest held note */
-        uint32_t best = NVOICE;
+    if (bk.table == SYNTH_TABLE_WIND)    /* WINDCORE: its character, for every horn */
         wind_block();
-        for (j = 0; j < NVOICE; j++)
-            if (vc[j].gate && (best == NVOICE || (int32_t)(vc[j].age - vc[best].age) > 0))
-                best = j;
-        if (best < NVOICE)
-            bk.wind_v = best;
-    }
     bk.morph = (float)prm[SP_MORPH] * (1.0f / 127.0f);
     bk.mmod = (float)prm[SP_MMOD] * (1.0f / 127.0f);
     bk.dmul = fm_exp2f(det * det * (0.3f / 12.0f) + 0.002f);   /* up to 30 cents sharp */
