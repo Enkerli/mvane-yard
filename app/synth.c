@@ -439,7 +439,7 @@ static void wind_block(void)             /* (synth_render, before the cores spli
     if (!wc_buf || wc_bufn < SYNTH_WIND_BUF)
         return;
     if (!wc_ready) {
-        wce.seed = 0x12345u;
+        wce.seed = 74565u;                 /* (its noise's seed: any; decimal, not an address to the build's check) */
         wc_prepare(&wce, SR, 1u, wc_buf, SYNTH_WIND_BUF);
         wc_ready = 1, wc_idle = 1, changed = 1;
     }

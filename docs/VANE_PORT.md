@@ -26,7 +26,7 @@ the oscillator (filter, envelope, PLUCK, ONSET, LEVEL) stays as it is.
 | Model | What it is in YARD | Memory | Status |
 |---|---|---|---|
 | **WT** | TABLE (0: the classic waves, WAVE; 1..6: Vane's tables), MORPH (where in the table), MORPH BY (pressure or breath moves it) | 42.7 KB of flash (6 tables, 42 frames, a mip pyramid from 256 samples, 16-bit); no RAM | stage 1: built (below) |
-| **WindCore** | TABLE's last choice, WINDCORE: one horn (a reed, a cone, a mouth); breath, or the keys, blow it; nine knobs its character | about 46 KB of flash on the desktop (code and calibration; the FM-1's still to measure), 1.9 KB of RAM, 8 KB of pool (its delay line) | stage 2: built (below) |
+| **WindCore** | TABLE's last choice, WINDCORE: one horn (a reed, a cone, a mouth); breath, or the keys, blow it; nine knobs its character | the image grows 82 KB with stage 1's tables (CI); 1.9 KB of RAM; 8 KB of pool (its delay line) | stage 2: built (below) |
 | **Frankensax** | Silverwood's model, extrapolated | private: not in this repository; a hook at most | later |
 
 ## What there is to spend (the CI build of 2026-12-02, 962eb0e)
@@ -147,10 +147,14 @@ known way to free it.
     reed), the mouth's band-pass, and the 3rd-order tap reads (linear for a held note).
 - **The checks:** `app/tests/windcore.txt` (HORN plays from the keys, through a legato step, falls silent; under
   MONO+BR, breath alone blows it); `make wt-test` covers the eighth TABLE; the whole of `tests/run_tests.sh` passes.
-- **Memory** (on the desktop's object; the firmware's will come from CI):
-  - flash: 46.5 KB on x86 in all, of it about 16 KB of calibration (the trims table, 8 KB, can shrink);
-  - RAM: the engine, 1.9 KB in .bss, from about 8 KB free;
-  - pool: the 8 KB delay line, from about 17 KB free.
+- **Memory, the firmware as CI builds it** (stages 1 and 2 together, against 962eb0e):
+  - image: 532,656 B, from 450,896 (+82 KB: the tables 43 KB, WindCore and its calibration the rest; about 16 KB of
+    it calibration, of which the trims table's 8 KB can shrink);
+  - RAM (.data + .bss): 92,352 of 98,304 B, about 6 KB still free;
+  - pool: 334,928 of 344,064 B, about 9 KB still free (the delay line took 8 KB).
+
+  So everything fits in one firmware so far. RAM and pool are now tight: a second horn, or 2x's larger delay line,
+  needs OPTIMIZATION.md's 64 KB history option first.
 
 ## Stage 3 and after
 - **WindCore's other character controls** and its curves.

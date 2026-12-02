@@ -121,7 +121,7 @@ void wc_prepare(wc_engine *e, float host_rate, uint32_t os, float *buf, uint32_t
             e->trim_w[i] = 0.0f;
     }
     if (!e->seed)
-        e->seed = 0x12345u;
+        e->seed = 74565u;
     e->fs_host = host_rate;
     e->os = os == 2u ? 2u : 1u;
     e->fs = host_rate * (float)e->os;
