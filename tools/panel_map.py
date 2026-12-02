@@ -61,11 +61,11 @@ t(418, 230, "and its four knobs", 12, CORAL, 600, "middle")
 for i in range(4):
     knob(610 + i * 104, 92, 22, f"K{i + 1}", ["as the", "screen says"] if i == 0 else [])
 r(568, 160, 404, 196, TRAY, 18)
-ROW1 = [("FX", ["effects;", "+SAVE: keep"]), ("SEL", ["SCALE", "layer"]), ("ENV", ["envelope;", "+SAVE: keep"]), ("LFO", ["(unused)"]),
+ROW1 = [("FX", ["effects;", "+SAVE: keep"]), ("SEL", ["SCALE", "layer"]), ("ENV", ["envelope;", "+SAVE: keep"]), ("LFO", ["RHYTHM", "layer"]),
         ("EDIT", ["CHORD /", "SOUND"]), ("GLO", ["SETTINGS /", "MORE"])]
 ROW2 = [("HOME", ["PLAY / SOUND", "page"]), ("SAVE", ["settings +", "recording"]), ("ARP", ["layer; lit:", "PLAY on/off"]),
         ("SEQ", ["RECORD-", "INGS layer"]), ("PLAY", ["play / stop;", "ARP lit: ARP"]), ("REC", ["tap: phrase", "hold: all"])]
-LAYER = {"FX", "SEL", "ENV", "EDIT", "GLO", "SEQ", "ARP"}
+LAYER = {"FX", "SEL", "ENV", "EDIT", "GLO", "SEQ", "ARP", "LFO"}
 for i, (n, role) in enumerate(ROW1):
     button(578 + i * 65, 172, 58, 82, n, role, CORAL if n in LAYER else (DIM if n == "LFO" else None))
 for i, (n, role) in enumerate(ROW2):
@@ -173,6 +173,9 @@ row("FX", [["DRIVE / SPACE", "SPACE: more reverb,", "delay and width"], ["CHORUS
 row("SEL", [["thousands", "0 to 4"], ["hundreds"], ["tens"], ["units"], ["the named list;", "SAVE: keep the", "number in yours"]],
     "SCALE: its number", CORAL)
 row("SEQ", [["SLOT", "1 to 8"], ["LOOP", "ON OFF"], [], [], ["the slot"]], "RECORDINGS", CORAL)
+row("LFO", [["STEPS 1-4 / SHORT", "a hex digit: a beat;", "SHORT: steps"], ["STEPS 5-8 / LONG", "LONG: steps"],
+           ["STEPS 9-12 / ROT BY", "ROT BY: a turn", "each loop"], ["STEPS 13-16 / ONS TO", "ONS TO: an onset", "each loop"],
+           ["the other page;", "SAVE: keep the", "rhythm in yours"]], "RHYTHM", CORAL)
 row("ARP", [["MODE / TEMPO / SOURCE", "SOURCE: LIVE TAKE BOTH"], ["RATE / LATCH / RHYTHM", "RHYTHM: TRESILLO,", "CLAVES, AKSAK ..."],
            ["GATE / VELO / ROTATE", "VELO: contrast kept", "ROTATE: the rhythm turned"], ["OCTAVES / FEEL / ONSETS", "FEEL: accents", "ONSETS: thinned, filled"], ["the next page (three);", "left: the one before"]],
     "lit: PLAY on, off", CORAL)
@@ -248,8 +251,9 @@ BUTTONS = [
     ("SELECT", "What the open layer lists; on the pages, the next or previous family's first sound."),
     ("MASTER", "The volume (GLO on SOUND, PHONES MAX: its top)."),
     ("HOME", "The knobs' page, PLAY or SOUND (lit). With GLO or EDIT open: their other half."),
-    ("FX, SEL, ENV, EDIT, GLO, SEQ, ARP", "Layers: hold and turn, or tap to open and tap to close. The screen names the open one."),
-    ("LFO", "Nothing yet."),
+    ("FX, SEL, ENV, EDIT, GLO, SEQ, ARP, LFO", "Layers: hold and turn, or tap to open and tap to close. The screen names the open one."),
+    ("LFO", "The RHYTHM layer: STEPS, then SHORT, LONG, ROT BY, ONS TO (SELECT: the other page). SAVE in it: the "
+            "rhythm playing kept in your list (14)."),
     ("OCT- / OCT+", "The octave, -2 to +2. Both together: panic, everything off."),
     ("REC", "Tap: keep the last phrase (since the last 3 s of silence). Hold: keep the whole history. "
             "While a recording loops: tap, overdub from now (again: stop at the pass's end); hold, undo the last layer."),

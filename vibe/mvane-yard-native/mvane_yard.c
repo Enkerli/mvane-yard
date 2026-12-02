@@ -1200,9 +1200,13 @@ static void settings_load(void)          /* (the defaults are set; a good record
 {
     uint32_t i, bad = 0;
     int n = vibe_store_read("settings", &rec, (int)sizeof rec);
-    if (n == (int)SETTINGS_17_SIZE && rec.magic == SET_MAGIC_17) {   /* (0.18) 0.11 to 0.17's record: grown, ROTATE and
-                                                                    * ONSETS 0 (the FM-1's RHYTHM; not played here yet) */
-        rec.magic = SET_MAGIC, rec.arp_rot = 0, rec.arp_ons = 0, rec.spare[0] = rec.spare[1] = 0;
+    if ((n == (int)SETTINGS_17_SIZE && rec.magic == SET_MAGIC_17)
+        || (n == (int)SETTINGS_18A_SIZE && rec.magic == SET_MAGIC_18A)) {   /* (0.18) an older record: grown, the rhythms
+                                                                          * empty (the FM-1's; not played here yet) */
+        if (n == (int)SETTINGS_17_SIZE)
+            rec.arp_rot = 0, rec.arp_ons = 0, rec.spare[0] = rec.spare[1] = 0;
+        memset(&rec.rhy, 0, sizeof rec - SETTINGS_18A_SIZE);
+        rec.rhy = (uint8_t)(rec.arp_latch >> 3), rec.magic = SET_MAGIC;
         n = (int)sizeof rec;
     }
     if (n != (int)sizeof rec || rec.magic != SET_MAGIC) {

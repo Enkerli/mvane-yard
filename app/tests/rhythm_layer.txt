@@ -1,0 +1,162 @@
+# The RHYTHM layer (0.18, the LFO button): STEPS, four hex digits on K1 to K4; then SHORT, LONG and the progressive
+# ROT BY and ONS TO. Expected patterns from the suite's parseUPI and shortLong (arp_mask: step i is bit i).
+# app/build/host/mvane-yard_host app/tests/rhythm_layer.txt app/build/host
+wait 600
+spin ALGO -1
+expect rhy_steps 44461
+# STEPS: a turn of K1 makes RHYTHM STEPS (from EVEN: 0xDADA as it was), K1's digit down one: 0xCADA
+tap LFO
+spin K1 -1
+expect arp_rhy 18
+expect rhy_steps 44460
+expect arp_len 16
+expect arp_mask 44460
+spin K1 1
+expect arp_mask 44461
+wait 30
+shot rhythm_steps.png
+tap LFO
+# AKSAK 2+2+3 (the ARP's third page, K2 eleven on), then SHORT 3 and LONG 4: 3 3 4; SHORT 4, LONG 3: 4 4 3
+press ARP
+spin SELECT -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+release ARP
+expect arp_rhy 11
+expect arp_mask 21
+expect arp_len 7
+tap LFO
+spin SELECT 1
+spin K1 1
+spin K1 1
+spin K1 1
+spin K2 1
+spin K2 1
+spin K2 1
+spin K2 1
+expect rhy_short 3
+expect rhy_long 4
+expect arp_len 10
+expect arp_mask 73
+spin K1 1
+spin K2 -1
+expect arp_len 11
+expect arp_mask 273
+wait 30
+shot rhythm_shape.png
+tap LFO
+# progressive: TRESILLO, ROT BY 1: turned one step a loop (1/16 at 120 BPM: a loop of eight steps is 1 s)
+press ARP
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+release ARP
+expect arp_rhy 1
+tap LFO
+spin K3 1
+tap LFO
+tap ARP
+tap PLAY
+tap ARP
+wait 20
+expect arp 1
+key 7 down 100
+wait 20
+expect arp_mask 73
+wait 1050
+expect arp_mask 146
+wait 1000
+expect arp_mask 37
+# ROT BY off, ONS TO 5: one onset a loop toward five (Barlow), then the base again: 3, 4, 5, 3
+tap LFO
+spin K3 -1
+spin K4 1
+spin K4 1
+spin K4 1
+spin K4 1
+spin K4 1
+tap LFO
+expect arp_onsets 3
+wait 1000
+expect arp_onsets 4
+wait 1000
+expect arp_onsets 5
+wait 1000
+expect arp_onsets 3
+key 7 up
+wait 200
+# SAVE on the RHYTHM layer: TRESILLO with ONS TO 5 kept as yours (after STEPS in the list: 19), its values with it
+tap LFO
+tap SAVE
+wait 200
+tap LFO
+expect rhy_user 1
+expect arp_rhy 19
+expect rhy_pons 5
+# another rhythm starts as written; yours again brings its values back
+press ARP
+spin K2 -1
+expect arp_rhy 18
+expect rhy_pons 0
+spin K2 1
+expect arp_rhy 19
+expect rhy_pons 5
+release ARP
+# a restart: yours still there, still chosen
+tap SAVE
+wait 200
+reboot
+wait 600
+expect rhy_user 1
+expect arp_rhy 19
+expect rhy_pons 5
+# TRESILLO again with the same values, SAVE: already yours, chosen, not kept twice
+press ARP
+spin SELECT -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 -1
+spin K2 1
+release ARP
+expect arp_rhy 1
+tap LFO
+spin SELECT 1
+spin K4 1
+spin K4 1
+spin K4 1
+spin K4 1
+spin K4 1
+expect rhy_pons 5
+tap SAVE
+wait 200
+tap LFO
+expect rhy_user 1
+expect arp_rhy 19

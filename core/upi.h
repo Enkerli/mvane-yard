@@ -45,6 +45,25 @@ uint32_t upi_ioi(const upi_pattern *p, uint32_t step);
  * as written), then ROTATE, to the right by that many steps (step 0 moves to step r). As the suite's barlowTransform
  * and rotate (packages/upi), checked against them in core/upi_test.c. Accents stay per onset. */
 void upi_transform(upi_pattern *p, uint32_t onsets, uint32_t rotate);
+/* SHORT and LONG (the suite's shortLong): the shortest intervals between onsets to `shrt` steps, the others to `lng`
+ * (0: as they are); the lead-in before the first onset kept; over UPI_MAX steps or no onset: unchanged */
+void upi_short_long(upi_pattern *p, uint32_t shrt, uint32_t lng);
+
+/* Progressive notation (Serpe's, the suite's progressive.js): a rhythm that changes each time it comes round.
+ *   base>N  baseB>N  baseW>N  baseE>N  baseD>N   one onset a trigger toward N (Barlow, Wolrab, Euclidean, its
+ *                                                complement), back to the base after reaching N
+ *   base%N  base+N                               turned N steps a trigger
+ * Trigger 1 is the base as written. base*N (lengthening, random) is not here: an error. */
+typedef struct {
+    uint8_t kind;                        /* 0 none, 1 transform (>N), 2 offset (%N) */
+    char type;                           /* the transform's: 'b' 'w' 'e' 'd' */
+    int16_t n;                           /* its target, or the offset's step */
+} upi_prog;
+/* the text, its progressive tail apart: the base into *p, the tail into *g (kind 0: none). 0: ok; -1: not understood */
+int upi_parse_prog(const char *text, upi_pattern *p, upi_prog *g);
+/* the next trigger's pattern from this one's (cur, at trigger k), toward k + 1; base: trigger 1's */
+void upi_prog_next(const upi_prog *g, const upi_pattern *base, upi_pattern *cur, uint32_t k);
+
 /* the k-th onset (counting from 0 and across loops) accented? */
 static inline int upi_accent(const upi_pattern *p, uint32_t k) { return p->acc_n ? (int)(p->acc >> (k % p->acc_n) & 1u) : 0; }
 

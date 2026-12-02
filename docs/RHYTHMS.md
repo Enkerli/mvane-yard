@@ -1,7 +1,9 @@
 # Your own rhythms: the mechanism and the playflow (a proposal, 2026-12-01)
 
-**Status:** ROTATE and ONSETS are built (0.18: K3 and K4 beside RHYTHM, kept with SAVE in the settings' 0.18
-record). Your own rhythms are not built yet: see "Storage". 0.18 gave the ARP RHYTHM: eighteen patterns in the firmware, written in UPI (Serpe's
+**Status (2026-12-02):** built in 0.18: ROTATE and ONSETS (beside RHYTHM); the RHYTHM layer (the LFO button) with
+STEPS (four hex digits), SHORT, LONG, ROT BY and ONS TO (progressive, as Serpe's); progressive text (`%N`, `>N`,
+`B>N W>N E>N D>N`); your rhythms (14) in the settings record (MVA<, 512 bytes), kept with SAVE on the layer. Next:
+the page's rhythm table, the saving fixes (D below), changes on the downbeat. 0.18 gave the ARP RHYTHM: eighteen patterns in the firmware, written in UPI (Serpe's
 notation) and parsed on the device by `core/upi.c`. This is how any rhythm could get there, as any pitch-class set
 already does. It follows the scales' path on purpose, so nothing new has to be learnt.
 

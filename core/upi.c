@@ -672,13 +672,36 @@ uint32_t upi_ioi(const upi_pattern *p, uint32_t step)
 
 /* ── ONSETS and ROTATE (rhythm.js barlowTransform's dilute and concentrate, with their defaults; upi.js rotate) ── */
 static uint32_t upi_rank(uint32_t n, uint32_t i) { return UPI_BARLOW_RANK[n * (n - 1u) / 2u + i]; }
+static void upi_barlow_to(upi_pattern *p, uint32_t onsets, int wolrab);
+static void upi_rotate(upi_pattern *p, int32_t by)   /* to the right (upi.js rotate) */
+{
+    uint32_t n = p->n, r;
+    uint64_t mask;
+    if (!n)
+        return;
+    r = (uint32_t)(((by % (int32_t)n) + (int32_t)n) % (int32_t)n);
+    if (!r)
+        return;
+    mask = n == 64u ? ~(uint64_t)0 : ((uint64_t)1u << n) - 1u;
+    p->on = ((p->on << r) | (p->on >> (n - r))) & mask;
+}
 void upi_transform(upi_pattern *p, uint32_t onsets, uint32_t rotate)
+{
+    if (!p->n)
+        return;
+    if (onsets)
+        upi_barlow_to(p, onsets, 0);
+    upi_rotate(p, (int32_t)(rotate % p->n));
+}
+/* toward that many onsets by Barlow's ranks (rhythm.js dilute and concentrate, their defaults); wolrab: the ranking
+ * the other way, and no downbeat kept (Wolrab, the W of W>N) */
+static void upi_barlow_to(upi_pattern *p, uint32_t onsets, int wolrab)
 {
     uint32_t n = p->n, cur = upi_onsets(p), i, j, m = 0;
     uint8_t pos[UPI_MAX];
     if (!n)
         return;
-    if (onsets && onsets != cur) {
+    if (onsets != cur) {
         int fill = onsets > cur;
         for (i = 0; i < n; i++)          /* the onsets (thinning) or the rests (filling), in step order */
             if ((uint32_t)(p->on >> i & 1u) != (uint32_t)fill)
@@ -688,12 +711,12 @@ void upi_transform(upi_pattern *p, uint32_t onsets, uint32_t rotate)
             for (j = i; j > 0; j--) {
                 uint32_t a = pos[j - 1u], b = v;
                 int after;               /* a after b? */
-                if (fill)                /* the strongest first */
-                    after = upi_rank(n, a) < upi_rank(n, b);
-                else if ((a == 0u) != (b == 0u))   /* thinning: the downbeat last */
+                if (fill)                /* the strongest first (Wolrab: the weakest) */
+                    after = wolrab ? upi_rank(n, a) > upi_rank(n, b) : upi_rank(n, a) < upi_rank(n, b);
+                else if (!wolrab && (a == 0u) != (b == 0u))   /* thinning: the downbeat last */
                     after = a == 0u;
-                else                     /* the weakest first */
-                    after = upi_rank(n, a) > upi_rank(n, b);
+                else                     /* the weakest first (Wolrab: the strongest) */
+                    after = wolrab ? upi_rank(n, a) < upi_rank(n, b) : upi_rank(n, a) > upi_rank(n, b);
                 if (!after)
                     break;
                 pos[j] = pos[j - 1u];
@@ -703,10 +726,137 @@ void upi_transform(upi_pattern *p, uint32_t onsets, uint32_t rotate)
         for (i = 0, j = fill ? onsets - cur : cur - onsets; i < m && i < j; i++)
             p->on = fill ? p->on | (uint64_t)1u << pos[i] : p->on & ~((uint64_t)1u << pos[i]);
     }
-    rotate %= n;
-    if (rotate) {
-        uint64_t mask = n == 64u ? ~(uint64_t)0 : ((uint64_t)1u << n) - 1u;
-        p->on = ((p->on << rotate) | (p->on >> (n - rotate))) & mask;
+}
+
+/* ── SHORT and LONG (upi.js shortLong) ──────────────────────────────────────────────────────────────────── */
+void upi_short_long(upi_pattern *p, uint32_t shrt, uint32_t lng)
+{
+    uint8_t on[UPI_MAX], len[UPI_MAX];
+    uint32_t n = p->n, k = 0, i, mn = 99u, total = 0, at = 0;
+    uint64_t out = 0;
+    for (i = 0; i < n; i++)
+        if (p->on >> i & 1u)
+            on[k++] = (uint8_t)i;
+    if (!k || (!shrt && !lng))
+        return;
+    for (i = 0; i < k; i++) {
+        uint32_t g = (i + 1u < k ? on[i + 1u] : on[0] + n) - on[i];
+        len[i] = (uint8_t)g;
+        if (g < mn)
+            mn = g;
+    }
+    for (i = 0; i < k; i++) {
+        uint32_t l = len[i] == mn ? (shrt ? shrt : len[i]) : (lng ? lng : len[i]);
+        len[i] = (uint8_t)(l > UPI_MAX ? UPI_MAX + 1u : l);
+        total += len[i];
+    }
+    if (total > UPI_MAX)
+        return;
+    for (i = 0; i < k; i++)
+        out |= (uint64_t)1u << at, at += len[i];
+    p->on = out, p->n = (uint8_t)total;
+    upi_rotate(p, (int32_t)(on[0] % total));
+}
+
+/* ── progressive (progressive.js parseProgressive, progressiveAt's steps) ──────────────────────────────────── */
+static int upi_tail_int(const char *s, uint32_t from, uint32_t to, int sign_ok, int32_t *v)
+{                                        /* s[from..to): spaces, -?digits, end */
+    int neg = 0, any = 0;
+    int32_t x = 0;
+    while (from < to && upi_is_space(s[from]))
+        from++;
+    if (sign_ok && from < to && s[from] == '-')
+        neg = 1, from++;
+    while (from < to && upi_is_digit(s[from])) {
+        x = x * 10 + (s[from] - '0');
+        if (x > 9999)
+            return 0;
+        from++, any = 1;
+    }
+    *v = neg ? -x : x;
+    return any && from == to;
+}
+int upi_parse_prog(const char *text, upi_pattern *p, upi_prog *g)
+{
+    char buf[96];
+    uint32_t n = text ? upi_strlen(text) : 0u, i, b, e;
+    int32_t v;
+    g->kind = 0, g->type = 'b', g->n = 0;
+    if (n >= sizeof buf)
+        return -1;
+    for (b = 0; b < n && upi_is_space(text[b]); b++)
+        ;
+    for (e = n; e > b && upi_is_space(text[e - 1u]); e--)
+        ;
+    for (i = e; i > b; i--)              /* base>N, baseB>N ...: the last '>' and a number after it */
+        if (text[i - 1u] == '>')
+            break;
+    if (i > b && upi_tail_int(text, i, e, 0, &v)) {
+        uint32_t m = i - 1u, k;
+        char t = 'b';
+        while (m > b && upi_is_space(text[m - 1u]))
+            m--;
+        if (m > b) {
+            int c = upi_lower(text[m - 1u]);
+            if (c == 'b' || c == 'w' || c == 'e' || c == 'd')
+                t = (char)c, m--;
+        }
+        for (k = b; k < m && upi_is_space(text[k]); k++)
+            ;
+        if (k < m) {                     /* (a base before it) */
+            mvane_copy(buf, text + b, m - b);
+            buf[m - b] = 0;
+            g->kind = 1, g->type = t, g->n = (int16_t)v;
+            return upi_parse(buf, p);
+        }
+    }
+    for (i = e; i > b; i--)              /* base%N, base+N (a number: else a combination) */
+        if (text[i - 1u] == '%' || text[i - 1u] == '+')
+            break;
+    if (i > b && upi_tail_int(text, i, e, 1, &v)) {
+        uint32_t m = i - 1u, k;
+        while (m > b && upi_is_space(text[m - 1u]))
+            m--;
+        for (k = b; k < m && upi_is_space(text[k]); k++)
+            ;
+        if (k < m) {
+            mvane_copy(buf, text + b, m - b);
+            buf[m - b] = 0;
+            g->kind = 2, g->n = (int16_t)v;
+            return upi_parse(buf, p);
+        }
+    }
+    for (i = e; i > b; i--)              /* base*N: lengthening, random: not here */
+        if (text[i - 1u] == '*')
+            break;
+    if (i > b && upi_tail_int(text, i, e, 0, &v))
+        return -1;
+    return upi_parse(text, p);
+}
+void upi_prog_next(const upi_prog *g, const upi_pattern *base, upi_pattern *cur, uint32_t k)
+{
+    if (g->kind == 2) {                  /* trigger k + 1: the base turned step * k */
+        uint32_t nb = base->n;
+        mvane_copy(cur, base, (unsigned)sizeof *cur);
+        if (nb)                          /* (step * k, mod n, in 32 bits) */
+            upi_rotate(cur, (int32_t)((uint32_t)(((int32_t)g->n % (int32_t)nb + (int32_t)nb) % (int32_t)nb) * (k % nb) % nb));
+    } else if (g->kind == 1) {           /* one onset toward the target; reached: the base again */
+        uint32_t c = upi_onsets(cur), t = g->n < 0 ? 0u : (uint32_t)g->n, nx, nn = cur->n;
+        if (c == t) {
+            mvane_copy(cur, base, (unsigned)sizeof *cur);
+            return;
+        }
+        nx = t > c ? c + 1u : c - 1u;
+        if (g->type == 'e' || g->type == 'd') {   /* Euclidean (its "complement": E(n - next, n), as rhythm.js has it) */
+            upi_steps_t st;
+            uint32_t i;
+            upi_euclid(g->type == 'e' ? nx : (nn >= nx ? nn - nx : 0u), nn, 0, &st);
+            cur->on = 0;
+            for (i = 0; i < nn; i++)
+                if (st.s[i])
+                    cur->on |= (uint64_t)1u << i;
+        } else
+            upi_barlow_to(cur, nx, g->type == 'w');
     }
 }
 

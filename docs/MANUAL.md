@@ -46,7 +46,7 @@ native (`mvane yard native`, below).
 
 **A sound's three layers** (0.17), the same for every sound, whatever its engine (the screen names the engine on
 each): **EDIT** on the SOUND page, the engine's own values; **ENV**, the envelope; **FX**, the effects. SAVE in any of
-them keeps the sound; SAVE held a moment keeps it as a favourite too. LFO does nothing in mvane yard yet.
+them keeps the sound; SAVE held a moment keeps it as a favourite too. LFO is the RHYTHM layer (0.18).
 
 ## Errands
 
@@ -126,7 +126,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | **SAVE** | The settings, and the recording into its slot (stop it first). With SEL open: the scale into your list. With EDIT on the SOUND page, ENV or FX open: the sound (held a moment: as a favourite too, or no longer one) |
 | **ARP** | Its layer, as the others; lit while open or running (PLAY then: the arpeggiator on, off) |
 | **FX, SEL, ENV, EDIT, GLO, SEQ, ARP** | Their layers (above) |
-| **LFO** | Nothing yet |
+| **LFO** | The RHYTHM layer (0.18): STEPS; SHORT, LONG, ROT BY, ONS TO; SAVE in it keeps the rhythm in your list |
 
 ## Playing
 
@@ -259,8 +259,24 @@ rhythms are written in UPI, the notation of Serpe, the suite's rhythm explorer (
 - **Order:** ONSETS acts first, then ROTATE, and the screen shows the result as you turn. A new RHYTHM starts as
   written.
 
-RHYTHM, ROTATE and ONSETS are kept with SAVE. Your own rhythms, typed on the page in the same notation, are next:
-the firmware already reads it all (`core/upi.h`).
+RHYTHM, ROTATE and ONSETS are kept with SAVE.
+
+**The RHYTHM layer** (0.18): **LFO**, held or tapped open like the other layers. SELECT moves between its two pages.
+- **STEPS**: K1 to K4 are four hex digits, `0xDADA` to start, so 16 steps written as UPI writes them. Each digit is a
+  beat of four sixteenths (K1 the first beat; within it, its lowest bit the first sixteenth). Turning one makes
+  RHYTHM STEPS, starting from the rhythm playing when it fits 16 steps.
+- **SHORT** and **LONG**: a pattern's gaps from one onset to the next are short (the shortest) or long (the
+  others); these set their lengths in steps, on any rhythm (AS WRITTEN: as they are). AKSAK 2+2+3 at 3 and 4 is
+  3 3 4; at 4 and 3 it is 4 4 3, long shorter than short. They act first, then ONSETS and ROTATE.
+- **ROT BY** and **ONS TO**: progressive, as in Serpe. Each loop the rhythm turns ROT BY steps more; or moves one
+  onset toward ONS TO, by Barlow's ranking, and starts again from the rhythm as shaped once it gets there. Your
+  own rhythms can also be written that way: `E(3,8)%1` turns a step a loop, `E(1,8)>8` grows an onset a loop.
+- **SAVE**, with the layer open: the rhythm playing, with all its values, kept in **your list** (up to 14, in the
+  settings: RHYTHM lists them after STEPS). Choosing one of yours brings its values back; SAVE on it again keeps
+  its new values in its place; the same rhythm and values kept twice: the one already there is chosen.
+
+The page will name your rhythms and take new ones typed in the same notation; the firmware already reads it all
+(`core/upi.h`).
 
 ### MPE, wind controllers, MIDI in
 
@@ -462,4 +478,4 @@ device. Meanwhile there is no computer: no USB audio, no files. GLO, SELECT left
   and crash (felucca-bsp's docs/CPU.md). If mvane yard crashes or glitches on Clipper's sounds, say so.
 - The FM-1's analog stage can distort at high levels with headphones: PHONES MAX lowers the top.
 - Clipper's sounds use both cores (half the voices each); some cost far more than others: watch CPU on the screen.
-- LFO is not used yet; YARD has no effects yet (FX says so); the knobs' CCs are fixed (a map that makes sense is on the roadmap).
+- YARD has no effects yet (FX says so); the knobs' CCs are fixed (a map that makes sense is on the roadmap).

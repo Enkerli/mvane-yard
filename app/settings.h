@@ -6,9 +6,10 @@
 #include <stdint.h>
 #include "synth.h"
 
-#define SET_MAGIC 0x4D56413Bu            /* "MVA;" (0.18: RHYTHM's ROTATE and ONSETS, 56 bytes); "MVA:" (0.11 to 0.17, 52
-                                          * bytes), MVA9 (PHONES MAX, 0.11-beta), MVA8 (YARD's thirteen, a 0.11 build),
-                                          * 0.10's MVA7 and 0.9's MVA6 are read and moved on */
+#define SET_MAGIC 0x4D56413Cu            /* "MVA<" (0.18: the rhythms, 512 bytes); "MVA;" (an 0.18 build's, 56 bytes),
+                                          * "MVA:" (0.11 to 0.17, 52 bytes), MVA9 (PHONES MAX, 0.11-beta), MVA8 (YARD's
+                                          * thirteen, a 0.11 build), 0.10's MVA7 and 0.9's MVA6 are read and moved on */
+#define SET_MAGIC_18A 0x4D56413Bu        /* "MVA;": an 0.18 build's, this record's first 56 bytes */
 #define SET_MAGIC_17 0x4D56413Au         /* "MVA:": 0.11 to 0.17's record, the first 52 bytes of this one */
 #define SET_MAGIC_11B 0x4D564139u
 #define SET_MAGIC_11 0x4D564138u
@@ -54,8 +55,24 @@ typedef struct {
     uint8_t arp_rot, arp_ons;            /* (0.18, MVA;) RHYTHM's ROTATE (steps) and ONSETS (0: as written), the ARP's
                                           * third page (docs/RHYTHMS.md): kept with SAVE, as the rhythm itself is */
     uint8_t spare[2];                    /* (0.18) zeros, for what comes next */
+    /* (0.18, MVA<) the rhythms (docs/RHYTHMS.md): which, how it is shaped, and yours */
+    uint8_t rhy;                         /* RHYTHM: the firmware's (app.c ARP_RHYTHMS), then STEPS, then yours; before
+                                          * MVA<, arp_latch's bits 3-7 */
+    uint8_t rhy_short, rhy_long;         /* SHORT and LONG, steps (0: as written) */
+    int8_t rhy_prot;                     /* progressive: ROT BY, steps a loop (0: off) */
+    uint8_t rhy_pons;                    /* progressive: ONS TO, one onset a loop toward it (0: off) */
+    uint8_t rhy_pad;
+    uint16_t rhy_steps;                  /* STEPS: bit i step i, so its four hex digits are K1 to K4 (0xDADA) */
+    struct {
+        char name[10];                   /* "": shown as its text */
+        char text[16];                   /* its UPI ("": the slot free), NUL-padded, not NUL-ended at 16 */
+        uint8_t rot, ons, shrt, lng;     /* ROTATE, ONSETS, SHORT, LONG as kept */
+        int8_t prot;
+        uint8_t pons;                    /* ROT BY, ONS TO */
+    } rhy_user[14];                      /* your rhythms: RHYTHM's list after STEPS */
 } settings_t;
-typedef char settings_same_size[sizeof(settings_t) == 56u ? 1 : -1];   /* (MVA;: 0.18; MVA:, 0.11 to 0.17: 52) */
+typedef char settings_same_size[sizeof(settings_t) == 512u ? 1 : -1];   /* (MVA<: 0.18; MVA;: 56; MVA:: 52) */
+#define SETTINGS_18A_SIZE 56u            /* (MVA;'s record: an 0.18 build's, before the rhythms) */
 #define SETTINGS_17_SIZE 52u             /* (MVA:'s record: this one without arp_rot, arp_ons, spare) */
 
 #endif

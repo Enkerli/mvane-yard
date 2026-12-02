@@ -25,6 +25,7 @@ typedef char app_block_fits_synth[APP_BLOCK <= SYNTH_BLOCK ? 1 : -1];   /* synth
 #define SLEEP_MS 4000u                   /* the history sleeps: a longer pause is kept as this long */
 #define ARP_NMODES 9u                    /* the ARP's modes (ARP_MODES) */
 static uint32_t arp_nrhy(void);          /* (0.18: RHYTHM's list, below with the ARP) */
+static void rhy_index(void);
 #define HOLD_KEY 25u                     /* F#5, the last black key */
 
 /* ---------------------------------------------------------------- settings --- */
@@ -103,6 +104,9 @@ static void settings_defaults(void)
     set.arp_mode = 0, set.arp_rate = 3, set.arp_gate = 50, set.arp_oct = 1, set.arp_bpm = 120;
     set.arp_vel = 0;
     set.arp_rot = 0, set.arp_ons = 0, set.spare[0] = set.spare[1] = 0;   /* (0.18) RHYTHM as written */
+    set.rhy = 0, set.rhy_short = set.rhy_long = 0, set.rhy_prot = 0, set.rhy_pons = 0, set.rhy_pad = 0;
+    set.rhy_steps = 0xADADu;             /* (STEPS starts as 0xDADA: K1 to K4 D A D A, K1 the lowest digit) */
+    mvane_zero(set.rhy_user, sizeof set.rhy_user);
 }
 
 static void settings_load(void)
@@ -111,6 +115,7 @@ static void settings_load(void)
     union {
         settings_t now;
         uint8_t v17[SETTINGS_17_SIZE];   /* (MVA:, 0.11 to 0.17: this record's first 52 bytes) */
+        uint8_t v18a[SETTINGS_18A_SIZE];   /* (MVA;, an 0.18 build's: its first 56) */
         settings_11b_t v11b;
         settings_11_t v11;
         settings_10_t v10;
@@ -119,10 +124,15 @@ static void settings_load(void)
     int n = plat_store_load(OBJ_SETTINGS, &r, sizeof r);
     if (n == (int)sizeof r.now && r.now.magic == SET_MAGIC)
         set = r.now;
-    else if (n == (int)SETTINGS_17_SIZE && r.now.magic == SET_MAGIC_17) {   /* 0.11 to 0.17's: ROTATE and ONSETS 0 */
+    else if (n == (int)SETTINGS_18A_SIZE && r.now.magic == SET_MAGIC_18A) {   /* an 0.18 build's: no rhythms of yours */
+        settings_defaults();
+        mvane_copy(&set, r.v18a, SETTINGS_18A_SIZE);
+        set.magic = SET_MAGIC, set.rhy = (uint8_t)(set.arp_latch >> 3);
+    } else if (n == (int)SETTINGS_17_SIZE && r.now.magic == SET_MAGIC_17) {   /* 0.11 to 0.17's: ROTATE and ONSETS 0 */
         settings_defaults();
         mvane_copy(&set, r.v17, SETTINGS_17_SIZE);
         set.magic = SET_MAGIC, set.arp_rot = 0, set.arp_ons = 0, set.spare[0] = set.spare[1] = 0;
+        set.rhy = (uint8_t)(set.arp_latch >> 3);
     } else if (n == (int)sizeof r.v11b && r.v11b.magic == SET_MAGIC_11B) {   /* 0.11-beta's: SPREAD 0 */
         settings_defaults();
         mvane_copy(&set, &r.v11b, sizeof r.v11b);
@@ -167,11 +177,17 @@ static void settings_load(void)
     if (set.arp_bpm < 40u || set.arp_bpm > 240u || set.arp_mode >= ARP_NMODES || set.arp_rate > 5u || set.arp_gate < 5u
         || set.arp_gate > 100u || set.arp_oct < 1u || set.arp_oct > 4u)   /* (before the ARP: its defaults) */
         set.arp_mode = 0, set.arp_rate = 3, set.arp_gate = 50, set.arp_oct = 1, set.arp_bpm = 120;
-    if ((set.arp_latch >> 1 & 3u) > 2u || (uint32_t)set.arp_latch >> 3 >= arp_nrhy())   /* (bit 0 LATCH; bits 1-2,
-                                          * 0.17.1: SOURCE, 0..2; bits 3-7, 0.18: RHYTHM) */
+    if ((set.arp_latch >> 1 & 3u) > 2u)  /* (bit 0 LATCH; bits 1-2, 0.17.1: SOURCE, 0..2) */
         set.arp_latch = 0;
+    set.arp_latch &= 7u;                 /* (bits 3-7: RHYTHM before MVA<, moved to set.rhy above) */
     if (set.arp_rot >= UPI_MAX || set.arp_ons > UPI_MAX)   /* (0.18) ROTATE and ONSETS: within a pattern's 64 steps */
         set.arp_rot = 0, set.arp_ons = 0;
+    if (set.rhy_short > UPI_MAX || set.rhy_long > UPI_MAX || set.rhy_pons > UPI_MAX || set.rhy_prot > 63
+        || set.rhy_prot < -63)
+        set.rhy_short = set.rhy_long = 0, set.rhy_prot = 0, set.rhy_pons = 0;
+    rhy_index();                         /* (your rhythms: which slots hold one) */
+    if (set.rhy >= arp_nrhy())
+        set.rhy = 0;
     if (!(set.pcs & 0x8000u)) {          /* (before 0.12: the named scale's set, in 0.11's list) */
         static const uint16_t OLD[8] = {2741, 1453, 1709, 2477, 661, 1723, 1267, 2925};
         set.pcs = (uint16_t)(0x8000u | OLD[set.scale % 8u]);
@@ -838,9 +854,14 @@ static struct {
     uint8_t snd_n, snd_note[ARP_SEQ], snd_ch[ARP_SEQ], snd_take[ARP_SEQ];   /* sounding now (CHORD: several) */
     uint32_t next_ms, off_ms, rnd, vrnd, step;   /* (vrnd: FEEL's, apart from RANDOM's; step: steps since the first) */
     int32_t pos, dir;                    /* where in the run, and which way (the bouncing modes) */
-    upi_pattern rhy;                     /* (0.18) RHYTHM's pattern, parsed from ARP_RHYTHMS[rhy_i] */
+    upi_pattern rhy;                     /* (0.18) RHYTHM's pattern as it plays now (this loop's, when progressive) */
+    upi_pattern rbase, rcur;             /* (its shaped base: SHORT LONG ONSETS ROTATE; the transform's cursor) */
+    upi_prog rg;                         /* (progressive: the text's, or the RHYTHM layer's ONS TO) */
+    uint32_t rk;                         /* (loops since it started: the progressive trigger, less one) */
     uint8_t rhy_i, rhy_ok, accent;       /* (which; parsed; this step's onset accented) */
-    uint8_t rhy_rot, rhy_ons;            /* (the ROTATE and ONSETS it was made with) */
+    uint8_t rhy_rot, rhy_ons, rhy_sh, rhy_lo, rhy_pons;   /* (the values it was made with) */
+    int8_t rhy_prot;
+    uint16_t rhy_st;
     uint32_t onsets;                     /* RHYTHM's onsets since the first step (the accents carry on across loops) */
 } arp;
 /* (0.17: "if the current arp is playing at vel 127 and I lightly hit a key, the effect is more jarring than it
@@ -884,21 +905,119 @@ static const struct {
                    {"SHUFFLE", "101"},
                    {"SOS", "M:sos"}};
 #define ARP_NRHY (sizeof ARP_RHYTHMS / sizeof ARP_RHYTHMS[0])
-typedef char arp_rhythms_fit[ARP_NRHY <= 32u ? 1 : -1];   /* (five bits) */
-static uint32_t arp_nrhy(void) { return (uint32_t)ARP_NRHY; }
-static uint32_t arp_rhy(void) { return ((uint32_t)set.arp_latch >> 3) % ARP_NRHY; }
+/* RHYTHM's list: the firmware's (ARP_RHYTHMS), then STEPS (four hex digits on the RHYTHM layer, set.rhy_steps), then
+ * yours (set.rhy_user, the slots that hold one, in slot order: RHYTHM's SAVE keeps one, the page names them) */
+#define RHY_STEPS ((uint32_t)ARP_NRHY)
+#define RHY_USER_N (sizeof set.rhy_user / sizeof set.rhy_user[0])
+static uint8_t rhy_slot[RHY_USER_N], nrhy_user;
+static void rhy_index(void)
+{
+    uint32_t k;
+    nrhy_user = 0;
+    for (k = 0; k < RHY_USER_N; k++)
+        if (set.rhy_user[k].text[0])
+            rhy_slot[nrhy_user++] = (uint8_t)k;
+}
+static uint32_t arp_nrhy(void) { return (uint32_t)ARP_NRHY + 1u + nrhy_user; }
+static uint32_t arp_rhy(void) { return set.rhy < arp_nrhy() ? set.rhy : 0u; }
+static const char HEXD[] = "0123456789ABCDEF";
+static void rhy_text(uint32_t i, char *t)  /* rhythm i's UPI, NUL-ended (24 bytes) */
+{
+    uint32_t k;
+    if (i < ARP_NRHY) {
+        for (k = 0; ARP_RHYTHMS[i].upi[k] && k < 23u; k++)
+            t[k] = ARP_RHYTHMS[i].upi[k];
+        t[k] = 0;
+    } else if (i == RHY_STEPS) {         /* 0x and four digits, K1 first (leftmost = the first steps) */
+        t[0] = '0', t[1] = 'x';
+        for (k = 0; k < 4u; k++)
+            t[2u + k] = HEXD[set.rhy_steps >> (4u * k) & 15u];
+        t[6] = 0;
+    } else {
+        const char *u = set.rhy_user[rhy_slot[(i - ARP_NRHY - 1u) % RHY_USER_N]].text;
+        for (k = 0; k < 16u && u[k]; k++)
+            t[k] = u[k];
+        t[k] = 0;
+    }
+}
+static void rhy_name(uint32_t i, char *t)  /* what the screen calls it (16 bytes) */
+{
+    uint32_t k;
+    if (i < ARP_NRHY) {
+        for (k = 0; ARP_RHYTHMS[i].name[k] && k < 15u; k++)
+            t[k] = ARP_RHYTHMS[i].name[k];
+        t[k] = 0;
+    } else if (i == RHY_STEPS) {         /* "STEPS 0xDADA" */
+        char x[24];
+        static const char S[] = "STEPS ";
+        rhy_text(i, x);
+        for (k = 0; k < 6u; k++)
+            t[k] = S[k], t[6u + k] = x[k];
+        t[12] = 0;
+    } else {
+        const char *u = set.rhy_user[rhy_slot[(i - ARP_NRHY - 1u) % RHY_USER_N]].name;
+        for (k = 0; k < 10u && u[k]; k++)
+            t[k] = u[k] >= ' ' && u[k] <= '~' ? u[k] : '?';
+        t[k] = 0;
+        if (!k) {                        /* no name: its text */
+            char x[24];
+            rhy_text(i, x);
+            for (k = 0; x[k] && k < 15u; k++)
+                t[k] = x[k];
+            t[k] = 0;
+        }
+    }
+}
 static uint32_t arp_rhy_written;         /* (0.18) the rhythm's onsets as written, before ONSETS */
-static void arp_rhythm(void)             /* RHYTHM's pattern, when the choice, ROTATE or ONSETS changed */
+static void arp_rhythm(void)             /* RHYTHM's pattern, when the choice or a value of its changed */
 {
     uint32_t i = arp_rhy();
-    if (arp.rhy_ok && arp.rhy_i == i && arp.rhy_rot == set.arp_rot && arp.rhy_ons == set.arp_ons)
+    char t[24];
+    if (arp.rhy_ok && arp.rhy_i == i && arp.rhy_rot == set.arp_rot && arp.rhy_ons == set.arp_ons
+        && arp.rhy_sh == set.rhy_short && arp.rhy_lo == set.rhy_long && arp.rhy_prot == set.rhy_prot
+        && arp.rhy_pons == set.rhy_pons && arp.rhy_st == set.rhy_steps)
         return;
     arp.rhy_i = (uint8_t)i, arp.rhy_ok = 1, arp.rhy_rot = set.arp_rot, arp.rhy_ons = set.arp_ons;
-    if (!ARP_RHYTHMS[i].upi[0] || upi_parse(ARP_RHYTHMS[i].upi, &arp.rhy) != 0)
-        arp.rhy.n = 0;                   /* EVEN (or not understood: as EVEN) */
-    arp_rhy_written = arp.rhy.n ? upi_onsets(&arp.rhy) : 0u;
-    if (arp.rhy.n)                       /* (0.18) ONSETS, then ROTATE: the same for every notation (core/upi.h) */
-        upi_transform(&arp.rhy, set.arp_ons, set.arp_rot);
+    arp.rhy_sh = set.rhy_short, arp.rhy_lo = set.rhy_long, arp.rhy_prot = set.rhy_prot, arp.rhy_pons = set.rhy_pons;
+    arp.rhy_st = set.rhy_steps, arp.rk = 0;
+    rhy_text(i, t);
+    if (!t[0] || upi_parse_prog(t, &arp.rbase, &arp.rg) != 0)
+        arp.rbase.n = 0, arp.rg.kind = 0; /* EVEN (or not understood: as EVEN) */
+    if (arp.rbase.n) {                   /* (0.18) SHORT and LONG, ONSETS, ROTATE: the same for every notation */
+        upi_short_long(&arp.rbase, set.rhy_short, set.rhy_long);
+        arp_rhy_written = upi_onsets(&arp.rbase);
+        upi_transform(&arp.rbase, set.arp_ons, set.arp_rot);
+    } else
+        arp_rhy_written = 0;
+    if (!arp.rg.kind && set.rhy_pons)    /* (the layer's ONS TO, when the text has no progression of its own) */
+        arp.rg.kind = 1, arp.rg.type = 'b', arp.rg.n = (int16_t)set.rhy_pons;
+    arp.rcur = arp.rbase, arp.rhy = arp.rbase;   /* (trigger 1: the base as shaped) */
+}
+static void rhy_select(uint32_t r)       /* RHYTHM r: the firmware's and STEPS as written; yours as you kept them */
+{
+    if (r == arp_rhy())
+        return;
+    set.rhy = (uint8_t)r;
+    set.arp_rot = set.arp_ons = set.rhy_short = set.rhy_long = set.rhy_pons = 0, set.rhy_prot = 0;
+    if (r > RHY_STEPS) {
+        const uint8_t k = rhy_slot[(r - RHY_STEPS - 1u) % RHY_USER_N];
+        set.arp_rot = set.rhy_user[k].rot, set.arp_ons = set.rhy_user[k].ons;
+        set.rhy_short = set.rhy_user[k].shrt, set.rhy_long = set.rhy_user[k].lng;
+        set.rhy_prot = set.rhy_user[k].prot, set.rhy_pons = set.rhy_user[k].pons;
+    }
+    set_dirty = 1;
+}
+static void arp_rhythm_loop(void)        /* (0.18) progressive: the next loop's pattern, at the pattern's start */
+{
+    if (!arp.rbase.n || (!arp.rg.kind && !set.rhy_prot))
+        return;
+    arp.rk++;
+    if (arp.rg.kind)
+        upi_prog_next(&arp.rg, &arp.rbase, &arp.rcur, arp.rk);
+    arp.rhy = arp.rcur;
+    if (set.rhy_prot && arp.rhy.n)       /* the layer's ROT BY: turned that much more each loop */
+        upi_transform(&arp.rhy, 0, (uint32_t)(((int32_t)set.rhy_prot * (int32_t)(arp.rk % arp.rhy.n)
+                                               % (int32_t)arp.rhy.n + (int32_t)arp.rhy.n) % (int32_t)arp.rhy.n));
 }
 static int arp_latch_on(void) { return set.arp_latch & 1u; }
 static int arp_wants(uint32_t to)        /* a note from here goes into the ARP (when it is on) */
@@ -1038,6 +1157,8 @@ static void arp_tick(uint32_t now)
     arp_rhythm();
     ioi = 1;
     arp.accent = 0;
+    if (arp.rhy.n && arp.step && arp.step % arp.rhy.n == 0u)
+        arp_rhythm_loop();               /* (0.18) progressive: a new loop */
     if (arp.rhy.n) {                     /* (0.18) RHYTHM: a rest plays nothing, the last note rings on */
         uint32_t s = arp.step % arp.rhy.n;
         if (!upi_onset(&arp.rhy, s)) {
@@ -1123,6 +1244,7 @@ static void arp_tick(uint32_t now)
     arp.step++;
 }
 static void all_off(void);
+static uint8_t rhy_pg;                   /* (0.18) the RHYTHM layer's (LFO's) page: 0 STEPS, 1 SHORT LONG ROT BY ONS TO */
 static uint8_t arp_pg;                   /* the ARP layer's page: 0 MODE RATE GATE OCTAVES, 1 TEMPO LATCH VELO FEEL,
                                           * 2 SOURCE (0.17.1) */
 static void arp_handover(uint32_t on);    /* (below, after the panel's state) */
@@ -1310,7 +1432,7 @@ static int take_save(void)               /* the RAM take into the current slot *
 void app_init(void)
 {
     settings_load();
-    arp_pg = 0;                          /* (the ARP layer opens on its first page; the host's reboot keeps statics) */
+    arp_pg = 0, rhy_pg = 0;              /* (the layers open on their first page; the host's reboot keeps statics) */
     phones_apply();
     sq_forget();
     set_p_get(knob);                     /* (the settings' YARD values, ONSET's two with them) */
@@ -2043,6 +2165,78 @@ static void sound_pick(int32_t e)        /* PRESETS (or SELECT, by family): the 
 /* FX held, SAVE: the YARD sound as the knobs have it into the user's bank: over itself if it is a user sound, else
  * into the first free slot (USER n, mono as its source); the bank saved, the new one playing */
 static void yard_bank_load(void);
+static uint16_t sound_to_store(void);
+static void rt_flash(void);
+/* (0.18) SAVE on the RHYTHM layer: the rhythm playing, with its ROTATE ONSETS SHORT LONG ROT BY ONS TO, kept in your
+ * list (in the settings record; the page names them). One of yours: kept again in its place; the same as one already
+ * kept: that one chosen; fourteen kept: full */
+static void rhy_store(void)
+{
+    uint32_t i = arp_rhy(), k, j, slot = RHY_USER_N, same;
+    char t[24], nm[16];
+    if (!i) {
+        app_say("RHYTHM", "EVEN: NOTHING TO KEEP");
+        return;
+    }
+    rhy_text(i, t);
+    if (i <= RHY_STEPS) {
+        for (k = 0; k < nrhy_user; k++) {   /* (the same text and values: already yours) */
+            const uint8_t u = rhy_slot[k];
+            same = set.rhy_user[u].rot == set.arp_rot && set.rhy_user[u].ons == set.arp_ons
+                   && set.rhy_user[u].shrt == set.rhy_short && set.rhy_user[u].lng == set.rhy_long
+                   && set.rhy_user[u].prot == set.rhy_prot && set.rhy_user[u].pons == set.rhy_pons;
+            for (j = 0; same && j < 16u && t[j]; j++)
+                same = set.rhy_user[u].text[j] == t[j];
+            if (same && (j == 16u || !set.rhy_user[u].text[j])) {
+                set.rhy = (uint8_t)(RHY_STEPS + 1u + k);
+                rhy_name(set.rhy, nm);
+                app_say("RHYTHM: LISTED", nm);
+                return;
+            }
+        }
+        for (k = 0; k < RHY_USER_N && slot == RHY_USER_N; k++)
+            if (!set.rhy_user[k].text[0])
+                slot = k;
+        if (slot >= RHY_USER_N) {
+            app_say("RHYTHMS", "14 KEPT: FULL");
+            return;
+        }
+        for (k = 0; t[k]; k++)
+            ;
+        if (k > 16u) {
+            app_say("RHYTHM", "TEXT TOO LONG");
+            return;
+        }
+        mvane_zero(&set.rhy_user[slot], sizeof set.rhy_user[slot]);
+        for (k = 0; k < 16u && t[k]; k++)
+            set.rhy_user[slot].text[k] = t[k];
+        if (i < RHY_STEPS)               /* (the firmware's: its name, to ten letters) */
+            for (k = 0; k < 10u && ARP_RHYTHMS[i].name[k]; k++)
+                set.rhy_user[slot].name[k] = ARP_RHYTHMS[i].name[k];
+    } else
+        slot = rhy_slot[(i - RHY_STEPS - 1u) % RHY_USER_N];
+    set.rhy_user[slot].rot = set.arp_rot, set.rhy_user[slot].ons = set.arp_ons;
+    set.rhy_user[slot].shrt = set.rhy_short, set.rhy_user[slot].lng = set.rhy_long;
+    set.rhy_user[slot].prot = set.rhy_prot, set.rhy_user[slot].pons = set.rhy_pons;
+    rhy_index();
+    for (k = 0; k < nrhy_user; k++)
+        if (rhy_slot[k] == slot)
+            set.rhy = (uint8_t)(RHY_STEPS + 1u + k);
+    rt_flash();
+    {
+        settings_t st = set;
+        st.sound = sound_to_store();
+        if (plat_store_save(OBJ_SETTINGS, &st, sizeof st)) {
+            app_say("RHYTHM", "NOT SAVED");
+            return;
+        }
+    }
+    set_dirty = 0;
+    arp.rhy_ok = 0;
+    rhy_name(set.rhy, nm);
+    app_say("RHYTHM SAVED", nm);
+    ui.redraw = 1;
+}
 static void scale_store(void)            /* SAVE on SEL's SCALE layer: the number set kept in the list (once) */
 {
     uint32_t i, slot = US_N;
@@ -2290,7 +2484,7 @@ static const char *layer_name(int32_t l)
 {
     return l == B_EDIT ? (sound_edit() ? "SOUND" : "CHORD") : l == B_FX ? "FX" : l == B_ENV ? "ENVELOPE"
            : l == B_GLO ? (set.page ? "MORE" : "SETTINGS")
-           : l == B_SEQ ? "RECORDINGS" : l == B_SEL ? "SCALE" : l == B_ARP ? "ARP" : 0;
+           : l == B_SEQ ? "RECORDINGS" : l == B_SEL ? "SCALE" : l == B_ARP ? "ARP" : l == B_LFO ? "RHYTHM" : 0;
 }
 /* YARD's values as the layers show and turn them (EDIT's three pages, ENV) */
 static const uint8_t YED_P[3][4] = {{SP_DETUNE, SP_SUB, SP_RES, SP_PLUCK}, {SP_WAVE, SP_PW, SP_NOISE, SP_FMODE},
@@ -2470,24 +2664,44 @@ static void knob_info(uint32_t i, const char **label, char *val)
             text_cat(val, set.mpe_out ? "ON" : "OFF");
         else
             int_text(BEND_RANGES[set.bend & 3u], val);
+    } else if (l == B_LFO && !rhy_pg) {   /* (0.18) RHYTHM: STEPS, a hex digit a knob, a beat of four sixteenths each */
+        static const char *const N[4] = {"STEPS 1-4", "STEPS 5-8", "STEPS 9-12", "STEPS 13-16"};
+        uint32_t v = set.rhy_steps >> (4u * i) & 15u, b;
+        *label = N[i];
+        val[0] = HEXD[v], val[1] = ' ';
+        for (b = 0; b < 4u; b++)
+            val[2u + b] = v >> b & 1u ? 'X' : '.';
+        val[6] = 0;
+    } else if (l == B_LFO) {             /* (0.18) RHYTHM: SHORT LONG, then progressive ROT BY, ONS TO */
+        static const char *const N[4] = {"SHORT", "LONG", "ROT BY", "ONS TO"};
+        int32_t v = i == 0 ? set.rhy_short : i == 1 ? set.rhy_long : i == 2 ? set.rhy_prot : set.rhy_pons;
+        *label = N[i];
+        if (!v)
+            text_cat(val, i < 2u ? "AS WRITTEN" : "OFF");
+        else {
+            int_text(v, val);
+            text_cat(val, i == 2u ? " A LOOP" : i == 3u ? " ONSETS" : " STEPS");
+        }
     } else if (l == B_ARP && arp_pg == 2u) {   /* ARP's third page (0.17.1): SOURCE; (0.18) RHYTHM */
         static const char *const N[4] = {"SOURCE", "RHYTHM", "ROTATE", "ONSETS"};
         *label = N[i];
         arp_rhythm();
         if (i == 0)
             text_cat(val, ARP_SOURCES[arp_source()]);
-        else if (i == 1)
-            text_cat(val, ARP_RHYTHMS[arp_rhy()].name);
-        else if (!arp.rhy.n)             /* (EVEN: nothing to turn) */
+        else if (i == 1) {
+            char nm[16];
+            rhy_name(arp_rhy(), nm);
+            text_cat(val, nm);
+        } else if (!arp.rbase.n)         /* (EVEN: nothing to turn) */
             text_cat(val, "-");
         else if (i == 2)                 /* (0.18) ROTATE: steps */
             int_text((int32_t)set.arp_rot, val);
         else {                           /* ONSETS: how many of the steps */
-            int_text((int32_t)upi_onsets(&arp.rhy), val);
+            int_text((int32_t)upi_onsets(&arp.rbase), val);
             text_cat(val, " OF ");
             {
                 char n[6];
-                int_text((int32_t)arp.rhy.n, n);
+                int_text((int32_t)arp.rbase.n, n);
                 text_cat(val, n);
             }
         }
@@ -2673,6 +2887,32 @@ static void knob_turn(uint32_t i, int32_t e)
             mpe_config();
         }
         set_dirty = 1;
+    } else if (l == B_LFO && !rhy_pg) {   /* (0.18) STEPS: the digit up or down; RHYTHM becomes STEPS */
+        if (arp_rhy() != RHY_STEPS) {    /* (from the rhythm playing, when it fits sixteen steps: repeated to fill) */
+            uint32_t k, n;
+            uint16_t v = 0;
+            arp_rhythm();
+            n = arp.rbase.n;
+            if (n && n <= 16u) {
+                for (k = 0; k < (16u % n ? n : 16u); k++)
+                    v |= (uint16_t)((uint32_t)upi_onset(&arp.rbase, k) << k);
+                set.rhy_steps = v;
+            }
+            rhy_select(RHY_STEPS);
+        }
+        set.rhy_steps = (uint16_t)((set.rhy_steps & ~(15u << (4u * i)))
+                                   | (((set.rhy_steps >> (4u * i)) + (uint32_t)d) & 15u) << (4u * i));
+        set_dirty = 1;
+    } else if (l == B_LFO) {             /* (0.18) SHORT, LONG (0 as written, to 16), ROT BY (-15 to 15), ONS TO (0 to 64) */
+        if (i == 0)
+            set.rhy_short = (uint8_t)clamp((int32_t)set.rhy_short + d, 0, 16);
+        else if (i == 1)
+            set.rhy_long = (uint8_t)clamp((int32_t)set.rhy_long + d, 0, 16);
+        else if (i == 2)
+            set.rhy_prot = (int8_t)clamp((int32_t)set.rhy_prot + d, -15, 15);
+        else
+            set.rhy_pons = (uint8_t)clamp((int32_t)set.rhy_pons + d, 0, (int32_t)UPI_MAX);
+        set_dirty = 1;
     } else if (l == B_ARP && arp_pg == 2u) {   /* SOURCE: LIVE, TAKE, BOTH; what sounds moves to its side at once */
         if (i == 0) {
             uint32_t src = (uint32_t)clamp((int32_t)arp_source() + d, 0, 2);
@@ -2681,17 +2921,14 @@ static void knob_turn(uint32_t i, int32_t e)
                 if (arp.on)
                     arp_handover(arp.on);
             }
-        } else if (i == 1) {             /* (0.18) RHYTHM: the list, not wrapping; a new one as written */
-            int32_t r = clamp((int32_t)arp_rhy() + d, 0, (int32_t)ARP_NRHY - 1);
-            if ((uint32_t)r != arp_rhy())
-                set.arp_rot = 0, set.arp_ons = 0;
-            set.arp_latch = (uint8_t)((set.arp_latch & 7u) | (uint32_t)r << 3);
-        } else {                         /* (0.18) ROTATE, ONSETS: on whatever the rhythm is written in */
+        } else if (i == 1)               /* (0.18) RHYTHM: the list, not wrapping */
+            rhy_select((uint32_t)clamp((int32_t)arp_rhy() + d, 0, (int32_t)arp_nrhy() - 1));
+        else {                           /* (0.18) ROTATE, ONSETS: on whatever the rhythm is written in */
             arp_rhythm();
-            if (arp.rhy.n && i == 2)     /* ROTATE: round the pattern */
-                set.arp_rot = (uint8_t)((set.arp_rot + arp.rhy.n + (uint32_t)d) % arp.rhy.n);
-            else if (arp.rhy.n) {        /* ONSETS: 1 to its steps; as written again: 0 */
-                int32_t k = clamp((int32_t)upi_onsets(&arp.rhy) + d, 1, (int32_t)arp.rhy.n);
+            if (arp.rbase.n && i == 2)   /* ROTATE: round the pattern */
+                set.arp_rot = (uint8_t)((set.arp_rot + arp.rbase.n + (uint32_t)d) % arp.rbase.n);
+            else if (arp.rbase.n) {      /* ONSETS: 1 to its steps; as written again: 0 */
+                int32_t k = clamp((int32_t)upi_onsets(&arp.rbase) + d, 1, (int32_t)arp.rbase.n);
                 set.arp_ons = (uint8_t)((uint32_t)k == arp_rhy_written ? 0u : (uint32_t)k);
             }
         }
@@ -2819,7 +3056,11 @@ static void select_turn(int32_t e)       /* SELECT: what the context lists */
         app_say("USB", e > 0 ? "HOST: A DEVICE" : "TO A COMPUTER");
     } else if (l == B_SEQ)
         slot_step(d);
-    else if (l == B_ARP) {               /* ARP: its other page */
+    else if (l == B_LFO) {               /* (0.18) RHYTHM: its other page */
+        rhy_pg ^= 1u;
+        app_say("RHYTHM", rhy_pg ? "SHORT LONG ROT BY ONS TO" : "STEPS");
+        ui.redraw = 1;
+    } else if (l == B_ARP) {             /* ARP: its other page */
         static const char *const PG[3] = {"MODE RATE GATE OCTAVES", "TEMPO LATCH VELO FEEL", "SOURCE RHYTHM"};
         arp_pg = (uint8_t)((arp_pg + 3u + (uint32_t)d) % 3u);
         app_say("ARP", PG[arp_pg]);
@@ -3012,7 +3253,8 @@ static void input(void)
                     app_say("OCTAVE", t);
                 }
             }
-        } else if (k == B_EDIT || k == B_FX || k == B_ENV || k == B_GLO || k == B_SEQ || k == B_SEL || k == B_ARP) {   /* a layer: held, or a tap opens it */
+        } else if (k == B_EDIT || k == B_FX || k == B_ENV || k == B_GLO || k == B_SEQ || k == B_SEL || k == B_ARP
+                   || k == B_LFO) {      /* a layer: held, or a tap opens it (0.18: LFO is RHYTHM's) */
             ui.held = (int8_t)k;
             ui.held_used = 0;
         } else if (k == B_HOME) {        /* the knobs' page: PLAY / SOUND (GLO and EDIT, which follow it, stay open) */
@@ -3048,6 +3290,10 @@ static void input(void)
                 app_say("RECORDING", "PLAYING");
             } else
                 app_say("RECORDING", "EMPTY");
+        } else if (k == B_SAVE && layer_now() == B_LFO) {   /* (0.18) RHYTHM and SAVE: the rhythm kept in your list */
+            if (ui.held >= 0)
+                ui.held_used = 1;
+            rhy_store();
         } else if (k == B_SAVE && layer_now() == B_SEL) {   /* SEL (SCALE) and SAVE: the scale kept in the list */
             if (ui.held >= 0)
                 ui.held_used = 1;
@@ -3221,6 +3467,23 @@ static void draw(void)
             cv_text(x + 8, 13, &FONT_S, d, full ? C_BLACK : i == set.slot ? C_HI : C_GRAY);
         }
         cv_text(10, 44, &FONT_XS, "FILLED: A RECORDING   SELECT: SLOT   K2: LOOP", C_GRAY);
+    } else if (lay == B_LFO) {           /* (0.18) RHYTHM: its name and UPI, its steps as it plays now, the pages */
+        char nm[16], tx[24], pat[UPI_MAX + 1u];
+        uint32_t k, c = 0, ons = 0;
+        arp_rhythm();
+        rhy_name(arp_rhy(), nm), rhy_text(arp_rhy(), tx);
+        cv_text(10, 2, &FONT_S, nm, C_WHITE);
+        if (tx[0] && arp_rhy() != RHY_STEPS)
+            cv_text(130, 4, &FONT_XS, tx, C_GRAY);
+        for (k = 0; k < arp.rhy.n && k < 40u; k++) {
+            int o = upi_onset(&arp.rhy, k);
+            pat[c++] = !o ? '.' : upi_accent(&arp.rhy, ons) ? '>' : 'X';
+            ons += (uint32_t)o;
+        }
+        pat[c] = 0;
+        cv_text(10, 24, &FONT_XS, arp.rhy.n ? pat : "EVERY STEP (EVEN)", C_GRAY);
+        cv_text(10, 44, &FONT_XS, rhy_pg ? "SELECT: STEPS   SAVE: KEEP IT" : "SELECT: SHORT, LONG, ROT BY, ONS TO",
+                C_GRAY);
     } else if (lay == B_ARP) {           /* ARP: its modes, the one set lit; the tempo; on / latch */
         int32_t x = 10;
         char bp[32];
@@ -3228,9 +3491,13 @@ static void draw(void)
             char pat[UPI_MAX + 1u];
             uint32_t k, c = 0, ons = 0;
             arp_rhythm();
-            cv_text(10, 2, &FONT_XS, ARP_RHYTHMS[arp_rhy()].name, C_WHITE);
-            if (ARP_RHYTHMS[arp_rhy()].upi[0])
-                cv_text(120, 2, &FONT_XS, ARP_RHYTHMS[arp_rhy()].upi, C_GRAY);
+            {
+                char nm[16], tx[24];
+                rhy_name(arp_rhy(), nm), rhy_text(arp_rhy(), tx);
+                cv_text(10, 2, &FONT_XS, nm, C_WHITE);
+                if (tx[0])
+                    cv_text(120, 2, &FONT_XS, tx, C_GRAY);
+            }
             for (k = 0; k < arp.rhy.n && k < 40u; k++) {
                 int o = upi_onset(&arp.rhy, k);
                 pat[c++] = !o ? '.' : upi_accent(&arp.rhy, ons) ? '>' : 'X';
@@ -3718,6 +3985,13 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         printf(plat_store_save(OBJ_SETTINGS, &o, sizeof o) ? "fail\n" : "ok\n");
         return 1;
     }
+    if (!strcmp(cmd, "settings_18a")) {  /* (0.18) an 0.18 build's record (MVA;, 56 bytes): RHYTHM TRESILLO in arp_latch,
+                                          * ROTATE 2; then reboot: both kept, no rhythms of yours */
+        settings_t o = set;
+        o.magic = SET_MAGIC_18A, o.arp_latch = (uint8_t)((o.arp_latch & 7u) | 1u << 3), o.arp_rot = 2, o.arp_ons = 0;
+        printf(plat_store_save(OBJ_SETTINGS, &o, SETTINGS_18A_SIZE) ? "fail\n" : "ok\n");
+        return 1;
+    }
     if (!strcmp(cmd, "settings_17")) {   /* (0.18) a 0.17 record (MVA:, 52 bytes): these settings, RHYTHM TRESILLO, then
                                           * reboot: RHYTHM kept, ROTATE and ONSETS 0 */
         settings_t o = set;
@@ -3783,7 +4057,23 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "arp_vel"))   /* (0.17) the last step's velocity */
         *got = arp_last_vel;
     else if (!strcmp(what, "arp_rhy"))   /* (0.18) RHYTHM: its place in the list (0 EVEN) */
-        *got = (int)arp_rhy();
+        *got = (int)arp_rhy();   /* (MVA<: set.rhy) */
+    else if (!strcmp(what, "arp_mask"))  /* (0.18) the pattern as it plays now: its steps' bits (step 0 bit 0; 31 at most) */
+        *got = (int)(arp_rhythm(), (uint32_t)(arp.rhy.on & 0x7FFFFFFFu));
+    else if (!strcmp(what, "arp_len"))   /* its steps */
+        *got = (int)(arp_rhythm(), arp.rhy.n);
+    else if (!strcmp(what, "rhy_steps")) /* STEPS as a number: bit i step i (0xDADA, K1 to K4 D A D A: 0xADAD, 44461) */
+        *got = set.rhy_steps;
+    else if (!strcmp(what, "rhy_pons"))
+        *got = set.rhy_pons;
+    else if (!strcmp(what, "rhy_prot"))
+        *got = set.rhy_prot;
+    else if (!strcmp(what, "rhy_user"))  /* your rhythms kept */
+        *got = nrhy_user;
+    else if (!strcmp(what, "rhy_short"))
+        *got = set.rhy_short;
+    else if (!strcmp(what, "rhy_long"))
+        *got = set.rhy_long;
     else if (!strcmp(what, "arp_rot"))   /* (0.18) RHYTHM's ROTATE */
         *got = set.arp_rot;
     else if (!strcmp(what, "arp_ons"))   /* (0.18) RHYTHM's ONSETS (0: as written) */

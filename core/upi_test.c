@@ -65,6 +65,63 @@ int main(void)
         }
         n += nt;
     }
+    {                                    /* SHORT and LONG, against the suite's shortLong */
+        unsigned t, nt = sizeof UPI_SL_VECTORS / sizeof UPI_SL_VECTORS[0];
+        for (t = 0; t < nt; t++) {
+            upi_pattern p;
+            char got[UPI_MAX + 1];
+            unsigned k;
+            upi_parse(UPI_SL_VECTORS[t].text, &p);
+            upi_short_long(&p, (uint32_t)UPI_SL_VECTORS[t].shrt, (uint32_t)UPI_SL_VECTORS[t].lng);
+            for (k = 0; k < p.n; k++)
+                got[k] = (char)('0' + (int)(p.on >> k & 1u));
+            got[p.n] = 0;
+            if (strcmp(got, UPI_SL_VECTORS[t].steps)) {
+                printf("FAIL %-18s short %d long %d: %s, expected %s\n", UPI_SL_VECTORS[t].text, UPI_SL_VECTORS[t].shrt,
+                       UPI_SL_VECTORS[t].lng, got, UPI_SL_VECTORS[t].steps);
+                fails++;
+            }
+        }
+        n += nt;
+    }
+    {                                    /* progressive, triggers 1..12, against the suite's progressiveAt */
+        unsigned t, nt = sizeof UPI_PG_VECTORS / sizeof UPI_PG_VECTORS[0];
+        for (t = 0; t < nt; t++) {
+            upi_pattern base, cur;
+            upi_prog g;
+            unsigned k, j;
+            if (upi_parse_prog(UPI_PG_VECTORS[t].text, &base, &g) != 0 || !g.kind) {
+                printf("FAIL %-18s not progressive\n", UPI_PG_VECTORS[t].text);
+                fails++;
+                continue;
+            }
+            cur = base;
+            for (k = 0; k < 12u; k++) {
+                char got[UPI_MAX + 1];
+                if (k)
+                    upi_prog_next(&g, &base, &cur, k);
+                for (j = 0; j < cur.n; j++)
+                    got[j] = (char)('0' + (int)(cur.on >> j & 1u));
+                got[cur.n] = 0;
+                if (strcmp(got, UPI_PG_VECTORS[t].steps[k])) {
+                    printf("FAIL %-18s trigger %u: %s, expected %s\n", UPI_PG_VECTORS[t].text, k + 1u, got,
+                           UPI_PG_VECTORS[t].steps[k]);
+                    fails++;
+                    break;
+                }
+            }
+        }
+        n += nt;
+        {
+            upi_pattern p;
+            upi_prog g;
+            if (upi_parse_prog("E(3,8)*2", &p, &g) == 0 || upi_parse_prog("E(3,8)", &p, &g) != 0 || g.kind
+                || upi_parse_prog("E(3,8)+E(1,8)", &p, &g) != 0 || g.kind) {
+                printf("FAIL progressive edges\n");
+                fails++;
+            }
+        }
+    }
     printf("upi_test: %u cases, %u failed\n", n, fails);
     return fails != 0;
 }

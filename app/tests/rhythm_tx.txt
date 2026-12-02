@@ -55,3 +55,11 @@ expect arp_rhy 1
 expect arp_rot 0
 expect arp_ons 0
 expect arp_steps 10010010
+# an 0.18 build's record (MVA;, 56 bytes): RHYTHM from arp_latch's bits, ROTATE kept, no rhythms of yours
+settings_18a
+reboot
+wait 600
+expect arp_rhy 1
+expect arp_rot 2
+expect rhy_user 0
+expect arp_steps 10100100
