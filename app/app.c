@@ -855,9 +855,13 @@ static struct {
     uint32_t next_ms, off_ms, rnd, vrnd, step;   /* (vrnd: FEEL's, apart from RANDOM's; step: steps since the first) */
     int32_t pos, dir;                    /* where in the run, and which way (the bouncing modes) */
     upi_pattern rhy;                     /* (0.18) RHYTHM's pattern as it plays now (this loop's, when progressive) */
-    upi_pattern rbase, rcur;             /* (its shaped base: SHORT LONG ONSETS ROTATE; the transform's cursor) */
-    upi_prog rg;                         /* (progressive: the text's, or the RHYTHM layer's ONS TO) */
-    uint32_t rk;                         /* (loops since it started: the progressive trigger, less one) */
+    upi_pattern rbase;                   /* (as set now: shaped by SHORT LONG ONSETS ROTATE; the screen shows it) */
+    upi_prog rg;                         /* (its progression: the text's, or the RHYTHM layer's ONS TO) */
+    upi_pattern pbase, pcur;             /* (as it plays: the one adopted at a pattern's start; the transform's cursor) */
+    upi_prog pg;
+    int8_t pprot;                        /* (its ROT BY) */
+    uint16_t rgen, pgen;                 /* (made, adopted: a change waits for the pattern's next start) */
+    uint32_t rk, rpos;                   /* (loops since it was adopted; steps since then) */
     uint8_t rhy_i, rhy_ok, accent;       /* (which; parsed; this step's onset accented) */
     uint8_t rhy_rot, rhy_ons, rhy_sh, rhy_lo, rhy_pons;   /* (the values it was made with) */
     int8_t rhy_prot;
@@ -969,6 +973,11 @@ static void rhy_name(uint32_t i, char *t)  /* what the screen calls it (16 bytes
     }
 }
 static uint32_t arp_rhy_written;         /* (0.18) the rhythm's onsets as written, before ONSETS */
+static void arp_rhythm_adopt(void)      /* (0.18) the rhythm as set becomes the one playing, from its first step */
+{
+    arp.pbase = arp.rbase, arp.pcur = arp.rbase, arp.pg = arp.rg, arp.pprot = set.rhy_prot;
+    arp.rhy = arp.rbase, arp.rk = 0, arp.rpos = 0, arp.pgen = arp.rgen;
+}
 static void arp_rhythm(void)             /* RHYTHM's pattern, when the choice or a value of its changed */
 {
     uint32_t i = arp_rhy();
@@ -979,7 +988,7 @@ static void arp_rhythm(void)             /* RHYTHM's pattern, when the choice or
         return;
     arp.rhy_i = (uint8_t)i, arp.rhy_ok = 1, arp.rhy_rot = set.arp_rot, arp.rhy_ons = set.arp_ons;
     arp.rhy_sh = set.rhy_short, arp.rhy_lo = set.rhy_long, arp.rhy_prot = set.rhy_prot, arp.rhy_pons = set.rhy_pons;
-    arp.rhy_st = set.rhy_steps, arp.rk = 0;
+    arp.rhy_st = set.rhy_steps, arp.rgen++;
     rhy_text(i, t);
     if (!t[0] || upi_parse_prog(t, &arp.rbase, &arp.rg) != 0)
         arp.rbase.n = 0, arp.rg.kind = 0; /* EVEN (or not understood: as EVEN) */
@@ -991,7 +1000,8 @@ static void arp_rhythm(void)             /* RHYTHM's pattern, when the choice or
         arp_rhy_written = 0;
     if (!arp.rg.kind && set.rhy_pons)    /* (the layer's ONS TO, when the text has no progression of its own) */
         arp.rg.kind = 1, arp.rg.type = 'b', arp.rg.n = (int16_t)set.rhy_pons;
-    arp.rcur = arp.rbase, arp.rhy = arp.rbase;   /* (trigger 1: the base as shaped) */
+    if (!arp.on || !arp.n)               /* (nothing playing: at once; playing: at the pattern's next start, arp_tick) */
+        arp_rhythm_adopt();
 }
 static void rhy_select(uint32_t r)       /* RHYTHM r: the firmware's and STEPS as written; yours as you kept them */
 {
@@ -1007,16 +1017,20 @@ static void rhy_select(uint32_t r)       /* RHYTHM r: the firmware's and STEPS a
     }
     set_dirty = 1;
 }
-static void arp_rhythm_loop(void)        /* (0.18) progressive: the next loop's pattern, at the pattern's start */
+static void arp_rhythm_loop(void)        /* (0.18) a pattern's start: a change made meanwhile, or progressive's next */
 {
-    if (!arp.rbase.n || (!arp.rg.kind && !set.rhy_prot))
+    if (arp.pgen != arp.rgen) {          /* (changes while it played land here, on the downbeat) */
+        arp_rhythm_adopt();
+        return;
+    }
+    if (!arp.pbase.n || (!arp.pg.kind && !arp.pprot))
         return;
     arp.rk++;
-    if (arp.rg.kind)
-        upi_prog_next(&arp.rg, &arp.rbase, &arp.rcur, arp.rk);
-    arp.rhy = arp.rcur;
-    if (set.rhy_prot && arp.rhy.n)       /* the layer's ROT BY: turned that much more each loop */
-        upi_transform(&arp.rhy, 0, (uint32_t)(((int32_t)set.rhy_prot * (int32_t)(arp.rk % arp.rhy.n)
+    if (arp.pg.kind)
+        upi_prog_next(&arp.pg, &arp.pbase, &arp.pcur, arp.rk);
+    arp.rhy = arp.pcur;
+    if (arp.pprot && arp.rhy.n)          /* the layer's ROT BY: turned that much more each loop */
+        upi_transform(&arp.rhy, 0, (uint32_t)(((int32_t)arp.pprot * (int32_t)(arp.rk % arp.rhy.n)
                                                % (int32_t)arp.rhy.n + (int32_t)arp.rhy.n) % (int32_t)arp.rhy.n));
 }
 static int arp_latch_on(void) { return set.arp_latch & 1u; }
@@ -1157,10 +1171,13 @@ static void arp_tick(uint32_t now)
     arp_rhythm();
     ioi = 1;
     arp.accent = 0;
-    if (arp.rhy.n && arp.step && arp.step % arp.rhy.n == 0u)
-        arp_rhythm_loop();               /* (0.18) progressive: a new loop */
+    if (!arp.step)                       /* (the first step: the rhythm as set, from its start) */
+        arp_rhythm_adopt();
+    else if (arp.rhy.n ? arp.rpos % arp.rhy.n == 0u : arp.pgen != arp.rgen)
+        arp_rhythm_loop();               /* (0.18) a pattern's start (EVEN: any step): a change, or progressive's next */
     if (arp.rhy.n) {                     /* (0.18) RHYTHM: a rest plays nothing, the last note rings on */
-        uint32_t s = arp.step % arp.rhy.n;
+        uint32_t s = arp.rpos % arp.rhy.n;
+        arp.rpos++;
         if (!upi_onset(&arp.rhy, s)) {
             arp.next_ms += step;
             arp.step++;
@@ -3491,13 +3508,13 @@ static void draw(void)
         cv_text(10, 2, &FONT_S, nm, C_WHITE);
         if (tx[0] && arp_rhy() != RHY_STEPS)
             cv_text(130, 4, &FONT_XS, tx, C_GRAY);
-        for (k = 0; k < arp.rhy.n && k < 40u; k++) {
-            int o = upi_onset(&arp.rhy, k);
-            pat[c++] = !o ? '.' : upi_accent(&arp.rhy, ons) ? '>' : 'X';
+        for (k = 0; k < arp.rbase.n && k < 40u; k++) {   /* (as set: heard from the pattern's next start) */
+            int o = upi_onset(&arp.rbase, k);
+            pat[c++] = !o ? '.' : upi_accent(&arp.rbase, ons) ? '>' : 'X';
             ons += (uint32_t)o;
         }
         pat[c] = 0;
-        cv_text(10, 24, &FONT_XS, arp.rhy.n ? pat : "EVERY STEP (EVEN)", C_GRAY);
+        cv_text(10, 24, &FONT_XS, arp.rbase.n ? pat : "EVERY STEP (EVEN)", C_GRAY);
         cv_text(10, 44, &FONT_XS, rhy_pg ? "SELECT: STEPS   SAVE: KEEP IT" : "SELECT: SHORT, LONG, ROT BY, ONS TO",
                 C_GRAY);
     } else if (lay == B_ARP) {           /* ARP: its modes, the one set lit; the tempo; on / latch */
@@ -3514,13 +3531,13 @@ static void draw(void)
                 if (tx[0])
                     cv_text(120, 2, &FONT_XS, tx, C_GRAY);
             }
-            for (k = 0; k < arp.rhy.n && k < 40u; k++) {
-                int o = upi_onset(&arp.rhy, k);
-                pat[c++] = !o ? '.' : upi_accent(&arp.rhy, ons) ? '>' : 'X';
+            for (k = 0; k < arp.rbase.n && k < 40u; k++) {
+                int o = upi_onset(&arp.rbase, k);
+                pat[c++] = !o ? '.' : upi_accent(&arp.rbase, ons) ? '>' : 'X';
                 ons += (uint32_t)o;
             }
             pat[c] = 0;
-            cv_text(10, 18, &FONT_XS, arp.rhy.n ? pat : "EVERY STEP", C_GRAY);
+            cv_text(10, 18, &FONT_XS, arp.rbase.n ? pat : "EVERY STEP", C_GRAY);
         } else
             for (i = 0; i < ARP_NMODES; i++) {   /* (SCALE, the ninth: at the end of the first row) */
                 uint32_t m = i < 4u ? i : i == 4u ? 8u : i - 1u;

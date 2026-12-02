@@ -259,7 +259,9 @@ rhythms are written in UPI, the notation of Serpe, the suite's rhythm explorer (
 - **Order:** ONSETS acts first, then ROTATE, and the screen shows the result as you turn. A new RHYTHM starts as
   written.
 
-RHYTHM, ROTATE and ONSETS are kept with SAVE.
+RHYTHM, ROTATE and ONSETS are kept with SAVE. **On the downbeat** (0.18): while the ARP plays, a change of rhythm
+or of any of its values shows on the screen at once and is heard from the pattern's next start, so a switch stays in
+time; with nothing playing it is at once.
 
 **The RHYTHM layer** (0.18): **LFO**, held or tapped open like the other layers. SELECT moves between its two pages.
 - **STEPS**: K1 to K4 are four hex digits, `0xDADA` to start, so 16 steps written as UPI writes them. Each digit is a

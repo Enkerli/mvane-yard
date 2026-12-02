@@ -1,0 +1,35 @@
+# On the downbeat (0.18): a change of rhythm while the ARP plays waits for the pattern's next start; with nothing
+# playing it is at once. arp_mask: the pattern playing (step i bit i). TRESILLO 73, CINQUILLO 109.
+# app/build/host/mvane-yard_host app/tests/rhythm_downbeat.txt app/build/host
+wait 600
+spin ALGO -1
+press ARP
+spin SELECT -1
+spin K2 1
+release ARP
+expect arp_mask 73
+tap ARP
+tap PLAY
+tap ARP
+wait 20
+expect arp 1
+# UP at 1/16, 120 BPM: TRESILLO's loop of eight steps is 1 s, from 12 ms after the key
+key 7 down 100
+wait 300
+press ARP
+spin K2 1
+release ARP
+expect arp_rhy 2
+# mid-loop: still TRESILLO
+wait 300
+expect arp_mask 73
+# the next start (1012 ms): CINQUILLO
+wait 500
+expect arp_mask 109
+key 7 up
+wait 200
+# nothing playing: at once
+press ARP
+spin K2 -1
+release ARP
+expect arp_mask 73

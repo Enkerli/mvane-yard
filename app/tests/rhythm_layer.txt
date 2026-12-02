@@ -89,6 +89,9 @@ spin K4 1
 spin K4 1
 tap LFO
 expect arp_onsets 3
+# (a change while it plays lands on the pattern's next start: the base there, then one a loop)
+wait 1000
+expect arp_onsets 3
 wait 1000
 expect arp_onsets 4
 wait 1000
