@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "../app/synth.c"
+static float wind_buf_[SYNTH_WIND_BUF];   /* (0.19) WINDCORE's delay line */
 
 int main(int argc, char **argv)
 {
@@ -21,6 +22,7 @@ int main(int argc, char **argv)
     if (!out || !blocks)
         return fprintf(stderr, "usage: vibe_cmp OUT.raw BLOCKS < events\n"), 2;
     synth_rate(44100.0f);
+    synth_wind_buffer(wind_buf_, SYNTH_WIND_BUF);
     synth_init(START_P);
     synth_mode(SYNTH_SOUNDS[0].mono, 0);   /* (the .wasm's first sound, loaded as it loads it) */
     for (i = 0; i < SP_N; i++)

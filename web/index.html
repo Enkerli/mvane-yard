@@ -687,8 +687,8 @@ function showSounds() {
         x.setAttribute("aria-label", "level in dB"); cell(x);
         continue;
       }
-      if (k === "table") {                       // (0.19) WAVE and Vane's six: each one's middle value (synth.h SYNTH_TABLE)
-        const T = ["WAVE", "OBOE", "VIOLIN", "STACK", "STRINGS", "PLUCK", "PERFECT"];
+      if (k === "table") {                       // (0.19) WAVE, Vane's six tables and WINDCORE: each one's middle value (synth.h SYNTH_TABLE_V)
+        const T = ["WAVE", "OBOE", "VIOLIN", "STACK", "STRINGS", "PLUCK", "PERFECT", "WINDCORE"];
         const sel = document.createElement("select"), now = s[k] ?? 0, t = Math.floor((now * T.length) / 128);
         T.forEach((name, z) => sel.append(Object.assign(document.createElement("option"),
           { value: Math.floor((z * 128 + 64) / T.length), textContent: name, selected: z === t })));

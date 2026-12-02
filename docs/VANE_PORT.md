@@ -26,7 +26,7 @@ the oscillator (filter, envelope, PLUCK, ONSET, LEVEL) stays as it is.
 | Model | What it is in YARD | Memory | Status |
 |---|---|---|---|
 | **WT** | TABLE (0: the classic waves, WAVE; 1..6: Vane's tables), MORPH (where in the table), MORPH BY (pressure or breath moves it) | 42.7 KB of flash (6 tables, 42 frames, a mip pyramid from 256 samples, 16-bit); no RAM | stage 1: built (below) |
-| **WindCore** | a source of its own: mono, a reed, cone and mouth; breath blows it | its delay lines in the pool (a few KB at the FM-1's rate) | stage 2: barebones, then the character controls |
+| **WindCore** | TABLE's last choice, WINDCORE: one horn (a reed, a cone, a mouth); breath, or the keys, blow it; nine knobs its character | about 46 KB of flash on the desktop (code and calibration; the FM-1's still to measure), 1.9 KB of RAM, 8 KB of pool (its delay line) | stage 2: built (below) |
 | **Frankensax** | Silverwood's model, extrapolated | private: not in this repository; a hook at most | later |
 
 ## What there is to spend (the CI build of 2026-12-02, 962eb0e)
@@ -110,6 +110,47 @@ known way to free it.
      "Play" depth of Vane's brief.
 4. **CPU on the FM-1:** at most a mono WindCore voice beside a light chord sound (VANE.md); POLY COMP and the two cores
    as they are.
+
+### Stage 2 as built (2026-12-02)
+- **The port** (`core/windcore.c`, `core/windcore.h`): Vane's `WindCore/WindCore.h` Engine, part for part, in
+  freestanding C99 float (fastmath in place of libm). The internal rate is the host's times 1 or 2 (Vane: always 2).
+  The delay line is the caller's: 2048 floats (8 KB) reach F#1 at 44.1 kHz and 1x. Left out for now: the mouth input
+  (a voice into the tract) and the third and fourth vowels.
+- **The calibration** (`tools/gen_windcore.py` → `core/windcore_data.h`): Vane's Params, its Character controls (27,
+  with their curves and trims), and its per-note tuning and level, from `WindCore.h` and `WindCoreData.h`.
+- **At 1x, a correction:** Vane tuned WindCore at 2x, and at 1x the bore's delay and losses shift each note a little.
+  `make windcore-cal` measures that, note by note, against the C++, and writes `core/windcore_os1.h`.
+- **The comparison** (`make windcore-cmp`, `tools/windcore_cmp.cpp`; it needs Vane beside mvane-yard, `VANE=`): the
+  C++ and the port play the same phrase (74 segments: notes, slurs, breath swells, bends). Results:
+  - at 2x, within 0.01 cent and 0.00 dB of the C++ on average;
+  - at 1x, within 1.7 cents and 0.5 dB (worst 7 cents, 1.5 dB).
+
+  Both renders are kept in `build/desktop` to listen to. This one is not in CI: CI has no Vane checkout.
+- **In YARD:**
+  - TABLE's eighth choice is WINDCORE (`SYNTH_TABLES` 8; the stage-1 values on this branch moved with it).
+  - One horn plays, the newest held note's, mono whatever PLAY says.
+  - Breath blows it under POLY+BR and MONO+BR; otherwise the envelope and the velocity do, and pressure blows harder.
+  - Bend every 16 samples; a legato step is a key moving (Vane's tap crossfade); ONSET over it.
+  - No YARD filter. The nine knobs are its character (MANUAL: NOISE AIR, PW EMBOUCHURE, PLUCK RESPONSE, RES BODY, TONE
+    BELL, DETUNE VIBRATO, SUB CHIFF, MORPH MOUTH, MORPH BY MOUTH STR); the screen names them so, and shows - for
+    WAVE, FILTER and DECAY.
+  - After a second of silence it rests and costs nothing.
+- **The sound:** HORN (LEADS HRD), its LEVEL measured to -20.6 LUFS beside LEAD's -20.7.
+- **CPU, on this computer:**
+  - optimised from about 8 to 6.4 ms of CPU per second of sound standalone, with the same comparison figures:
+    - the chamber's division and the bore's W once a control period;
+    - zetaE's pow once a period, ramped;
+    - the denormal flushes once a period;
+  - in YARD (`make yard-render`), HORN costs 6.05x SAW's chord, about 1,060 instructions a sample (callgrind). The
+    FM-1's figure is still to come.
+  - If it is too heavy there, the next candidates are the body's five peaks (the largest per-sample cost after the
+    reed), the mouth's band-pass, and the 3rd-order tap reads (linear for a held note).
+- **The checks:** `app/tests/windcore.txt` (HORN plays from the keys, through a legato step, falls silent; under
+  MONO+BR, breath alone blows it); `make wt-test` covers the eighth TABLE; the whole of `tests/run_tests.sh` passes.
+- **Memory** (on the desktop's object; the firmware's will come from CI):
+  - flash: 46.5 KB on x86 in all, of it about 16 KB of calibration (the trims table, 8 KB, can shrink);
+  - RAM: the engine, 1.9 KB in .bss, from about 8 KB free;
+  - pool: the 8 KB delay line, from about 17 KB free.
 
 ## Stage 3 and after
 - **WindCore's other character controls** and its curves.

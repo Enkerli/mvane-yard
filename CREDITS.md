@@ -53,6 +53,14 @@ The harmony and voice-leading ideas come from the [music-suite](https://github.c
 ProgGenie (see [docs/CONTEXT.md](docs/CONTEXT.md)); the maintainer's pitch-class sets PCO and Noodling come from their Exquis
 layouts; the PAIRS voicing (3rd and 7th under root and 5th) is how the maintainer voices sevenths.
 
+YARD's TABLE and WINDCORE (0.19) come from the maintainer's [Vane](https://github.com/Enkerli/vane) (public domain,
+the Unlicense):
+- **The wavetables:** read from Vane's library by `tools/gen_wt.py` into `app/wt_tables.h`. They are Adventure Kid
+  Waveforms (AKWF, CC0) and Vane's Harmonic Stack.
+- **WindCore**, Vane's reed woodwind: ported to C in `core/windcore.c`, with its calibration (per-note tuning and
+  level, the Character controls' curves and trims) generated from Vane's `WindCore/WindCoreData.h` by
+  `tools/gen_windcore.py`.
+
 ## Fonts and words
 
 The screen's fonts and the screen reader's words come with fm1-base (Barlow, SIL OFL 1.1; fm1-reader).

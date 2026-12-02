@@ -18,6 +18,7 @@ app/build/host/mvane-yard_host app/tests/migrate.txt app/build/host >> build/hos
 app/build/host/mvane-yard_host app/tests/queue.txt app/build/host >> build/host.log
 app/build/host/mvane-yard_host app/tests/combos.txt app/build/host >> build/host.log
 app/build/host/mvane-yard_host app/tests/yard.txt app/build/host >> build/host.log
+app/build/host/mvane-yard_host app/tests/windcore.txt app/build/host >> build/host.log
 app/build/host/mvane-yard_host app/tests/glide.txt app/build/host >> build/host.log
 app/build/host/mvane-yard_host app/tests/scale.txt app/build/host >> build/host.log
 app/build/host/mvane-yard_host app/tests/transpose.txt app/build/host >> build/host.log

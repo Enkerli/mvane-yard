@@ -9,7 +9,7 @@ A custom firmware for the M-VAVE FM-1, on [fm1-base](https://github.com/charlesv
 - **Pitch:** notes, or chords from any pitch-class set (all 4096; the named scales first, then up to 16 of yours) on the
   white keys, their qualities latched and combined on the black keys as on Coral Flower, over a separate bass with
   smooth voice leading.
-- **Sound:** YARD, mvane yard's own light synth (16 sounds, three on Vane's wavetables), and Clipper's 337 factory sounds, with your own versions
+- **Sound:** YARD, mvane yard's own light synth (17 sounds: three on Vane's wavetables, one on Vane's WindCore reed model), and Clipper's 337 factory sounds, with your own versions
   of both, effects and house effects; MPE in and out over USB; breath from a wind controller.
 - **The arpeggiator:** nine modes, VELO and FEEL, SOURCE (live, the recording, or both) and RHYTHM: patterns written in
   UPI, the notation of the suite's rhythm explorer, Serpe.

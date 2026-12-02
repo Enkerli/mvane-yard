@@ -2,7 +2,7 @@
 
 mvane yard is a performance firmware for the M-VAVE FM-1, on [The Firmware Hub](https://thefirmwarehub.com/). Play
 notes or chords from any pitch-class set (all 4096: the familiar scales, and sets
-no one calls a scale), through YARD (mvane yard's own synth, 16 sounds) or Clipper's 337 factory
+no one calls a scale), through YARD (mvane yard's own synth, 17 sounds) or Clipper's 337 factory
 sounds, with MPE and breath, while a recorder keeps everything you play: keep a phrase after the fact, loop it,
 overdub it, move it to another key or scale, save it in one of eight slots, take it to your computer as MIDI.
 
@@ -358,8 +358,8 @@ width PW, or a TRIANGLE), a second one detuned (DETUNE), a square two octaves do
 the breath's), through a filter that follows the note (TONE dark to bright, RES its resonance; FILTER: LOW 18 dB/oct,
 BAND or HIGH 12 dB/oct); PLUCK lowers the sustain and opens the filter from five octaves up at each note, falling at
 DECAY: one knob from a pad to a pluck. Pressure brightens and narrows the pulse, slide moves the cutoff, breath is the
-level. 16 sounds: SAW, PAD, ENSEMBLE, KEYS, PLUCK, BRASS, HOLLOW, CLAV, STACK; LEAD, BASS, WIND, FLUTE, REED, OBOE,
-VIOLIN (mono).
+level. 17 sounds: SAW, PAD, ENSEMBLE, KEYS, PLUCK, BRASS, HOLLOW, CLAV, STACK; LEAD, BASS, WIND, FLUTE, REED, OBOE,
+VIOLIN, HORN (mono).
 
 - **ONSET** (0.15): a short noise burst at the start of each note, Vane's ten synthesised attack transients (TONGUE,
   CLICK, CHIFF, KNOCK, PICK, BUZZ, PING, SQUEAK, SCRATCH, TICK), over the note whatever its envelope, so a slow pad
@@ -372,6 +372,27 @@ VIOLIN (mono).
   is where in the table (its frames, blended); **MORPH BY** lets each note's pressure, or the breath, move MORPH up,
   as Vane's Play does. DETUNE, SUB, NOISE, the filter and ONSET work over a table as over a wave. OBOE, VIOLIN and
   STACK are made this way.
+- **WINDCORE** (0.19, TABLE's last choice): not a table but Vane's WindCore, a physical model of a reed woodwind (a
+  reed, a conical bore, tone holes, a mouth), played as one horn: mono whatever PLAY says, the newest note's. Breath
+  (POLY+BR or MONO+BR) blows it; from the keys, the envelope and the velocity do, and pressure blows harder. MPE bend
+  bends it; a legato step moves its key, as a finger does. It has its own filter and resonances, so YARD's filter,
+  WAVE and DECAY are left out (the screen shows -), and the knobs become its character:
+
+  | Knob | Under WINDCORE |
+  | --- | --- |
+  | NOISE | AIR: breath noise |
+  | PW | EMBOUCHURE: the lip on the reed (a softer to a pinched tone) |
+  | PLUCK | RESPONSE: how quickly the reed speaks |
+  | RES | BODY: the instrument's resonances |
+  | TONE | BELL: the bell's brightness |
+  | DETUNE | VIBRATO |
+  | SUB | CHIFF: the onset's breath |
+  | MORPH | MOUTH: the vowel shaped in the mouth |
+  | MORPH BY | MOUTH STR: how much of it |
+
+  ONSET plays over it; ATTACK and RELEASE shape the breath when the keys blow it; LEVEL its level. HORN is made this
+  way, in LEADS HRD: it weighs on the CPU about six times SAW's chord (measured on a computer; the FM-1's figure is
+  still to come).
 - Every value is a CC on channel 1, recorded with what you play: TONE 74, ATTACK 73, DECAY 75, RELEASE 72, RES 71,
   DETUNE 20, SUB 21, PLUCK 22, WAVE 23, PW 24, NOISE 25, FILTER 26, ONSET 27, ONSET LVL 28, LEVEL 29, TABLE 30,
   MORPH 31, MORPH BY 85.

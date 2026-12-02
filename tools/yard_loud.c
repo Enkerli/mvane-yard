@@ -7,11 +7,13 @@
 #include <stdio.h>
 #include <string.h>
 #include "../app/synth.c"
+static float wind_buf_[SYNTH_WIND_BUF];   /* (0.19) WINDCORE's delay line */
 #include "loud_phrase.h"
 static void ev(uint32_t a, uint32_t b, uint32_t c) { synth_event(a, b & 127u, c & 127u); }
 static void ren(int32_t *lr, uint32_t n) { synth_render(lr, n, 4096u); }
 static void fresh(unsigned s, int breath)
 {
+    synth_wind_buffer(wind_buf_, SYNTH_WIND_BUF);
     synth_init(SYNTH_SOUNDS[s].p);
     synth_mode(SYNTH_SOUNDS[s].mono, (uint32_t)breath);
 }
@@ -22,7 +24,8 @@ static int report(void)
         const synth_sound_t *y = &SYNTH_SOUNDS[s];
         unsigned off = y->p[SP_SUB] > 60u ? 24u : 0u;
         int mono = y->mono;
-        const char *fam = mono ? "LEADS EZ" : y->p[SP_PLUCK] >= 64u ? "HITS EZ" : "CHORDS EZ";
+        const char *fam = SYNTH_TABLE(y->p[SP_TABLE]) == SYNTH_TABLE_WIND ? "LEADS HRD"
+                          : mono ? "LEADS EZ" : y->p[SP_PLUCK] >= 64u ? "HITS EZ" : "CHORDS EZ";
         double pk, worst = -99.0, cal, one, att, v64, v127, br;
 #define PK (worst = pk > worst ? pk : worst)
         fresh(s, 0), lp_play(ev, ren, mono, 100, 64, off, &pk), cal = lp_mmax, PK;
@@ -65,10 +68,12 @@ int main(int argc, char **argv)
     for (s = 0; s < SYNTH_NSOUNDS; s++) {
         double pk, pk0, l, l0, mm;
         unsigned off = SYNTH_SOUNDS[s].p[SP_SUB] > 60u ? 24u : 0u;
+        synth_wind_buffer(wind_buf_, SYNTH_WIND_BUF);
         synth_init(SYNTH_SOUNDS[s].p);
         synth_mode(SYNTH_SOUNDS[s].mono, 0);
         l = lp_play(ev, ren, SYNTH_SOUNDS[s].mono, 100, 64, off, &pk);
         mm = lp_mmax;
+        synth_wind_buffer(wind_buf_, SYNTH_WIND_BUF);
         synth_init(SYNTH_SOUNDS[s].p);
         synth_mode(SYNTH_SOUNDS[s].mono, 0);
         l0 = lp_play(ev, ren, SYNTH_SOUNDS[s].mono, 100, 0, off, &pk0);

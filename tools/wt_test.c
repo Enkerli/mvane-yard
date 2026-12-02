@@ -52,7 +52,7 @@ int main(void)
             bad++, printf("FAIL note %u: level %u (%u harmonics at %.4f of the rate)\n", note, l, WT_HARM[l], inc);
         checked++;
     }
-    for (t = 1; t < SYNTH_TABLES; t++) {   /* each table, at its ends and middle, low to high */
+    for (t = 1; t < SYNTH_TABLE_WIND; t++) {   /* each table, at its ends and middle, low to high */
         double b0, b1, r0, r1;
         static const uint32_t NOTES[] = {24, 48, 60, 84, 108, 120};
         for (l = 0; l < sizeof NOTES / sizeof NOTES[0]; l++) {

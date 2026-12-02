@@ -14,6 +14,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "../app/synth.c"
+static float wind_buf_[SYNTH_WIND_BUF];   /* (0.19) WINDCORE's delay line */
 
 #define BLK 256u
 static int32_t lr[2 * BLK];
@@ -72,6 +73,7 @@ static void phrase(unsigned s)
     static const uint8_t CH[4][5] = {{48, 64, 67, 71, 74}, {45, 64, 67, 69, 72}, {50, 62, 65, 69, 72}, {43, 62, 65, 67, 71}};
     static const uint8_t LINE[8] = {60, 62, 64, 67, 69, 67, 64, 62};
     unsigned k, c;
+    synth_wind_buffer(wind_buf_, SYNTH_WIND_BUF);
     synth_init(SYNTH_SOUNDS[s].p);
     synth_mode(SYNTH_SOUNDS[s].mono, 0);
     if (!SYNTH_SOUNDS[s].mono) {

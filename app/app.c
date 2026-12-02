@@ -471,8 +471,11 @@ static void yard_bank_load(void)
 static uint16_t plist[PL_MAX];
 static uint8_t pfam[PL_MAX];
 static uint32_t plist_n;
-static uint32_t yard_fam(const synth_sound_t *y)   /* YARD's: mono a lead, PLUCK up a hit, else chords (all EZ) */
+static uint32_t yard_fam(const synth_sound_t *y)   /* YARD's: mono a lead, PLUCK up a hit, else chords (EZ; WINDCORE's
+                                                    * horn, much heavier, LEADS HRD) */
 {
+    if (SYNTH_TABLE(y->p[SP_TABLE]) == SYNTH_TABLE_WIND)
+        return 4u;
     return y->mono ? 1u : y->p[SP_PLUCK] >= 64u ? 2u : 0u;
 }
 #define FAM_FAV 7u                       /* (0.17) FAVOURITES: the user's sounds marked so, before every family */
@@ -805,6 +808,7 @@ static void glide_engines_to(uint32_t to);   /* (below: the engines' own glide, 
 #define TO_OUT 2u
 #define TO_HIST 4u
 static uint32_t hist_buf[HIST_WORDS] PLAT_POOL;
+static float wind_buf[SYNTH_WIND_BUF] PLAT_POOL;   /* (0.19) WINDCORE's delay line: 8 KB of the pool */
 static rec_ring hist;
 static rec_take take;                   /* a capture (in the history, locked) or a saved take (in the flash) */
 static rec_player player;
@@ -1557,6 +1561,7 @@ void app_init(void)
     phones_apply();
     sq_forget();
     set_p_get(knob);                     /* (the settings' YARD values, ONSET's two with them) */
+    synth_wind_buffer(wind_buf, SYNTH_WIND_BUF);
     synth_init(knob);
     rec_init(&hist, hist_buf, HIST_WORDS);
     hist.sleep_ms = SLEEP_MS;
@@ -2659,12 +2664,34 @@ static void house_set(int on)
     ui.redraw = 1;
 }
 
+/* (0.19) WINDCORE: YARD's values are its character's controls (synth.h); the names as the screen says them, those
+ * it leaves alone "-" */
+static const char *yard_label(uint32_t w, const char *name)
+{
+    if (SYNTH_TABLE(synth_param(SP_TABLE)) != SYNTH_TABLE_WIND)
+        return name;
+    switch (w) {
+    case SP_NOISE: return "AIR";
+    case SP_PW: return "EMBOUCHURE";
+    case SP_PLUCK: return "RESPONSE";
+    case SP_RES: return "BODY";
+    case SP_TONE: return "BELL";
+    case SP_DETUNE: return "VIBRATO";
+    case SP_SUB: return "CHIFF";
+    case SP_MORPH: return "MOUTH";
+    case SP_MMOD: return "MOUTH STR";
+    case SP_WAVE: case SP_FMODE: case SP_DECAY: return "-";
+    default: return name;
+    }
+}
 static void yard_text(uint32_t w, char *val)   /* a YARD value as the screen says it */
 {
     static const char *const WAVE_N[3] = {"SAW", "PULSE", "TRI"}, *const FMODE_N[3] = {"LOW", "BAND", "HIGH"};
     uint32_t v = w < SP_N ? synth_param(w) : 0u;
     if (w >= SP_N)
         ;
+    else if (yard_label(w, "")[0] == '-')   /* (WINDCORE: a knob it doesn't use) */
+        text_cat(val, "-");
     else if (w == SP_ONSET)
         text_cat(val, SYNTH_ONSET_NAMES[SYNTH_ONSET(v) % SYNTH_ONSETS]);
     else if (w == SP_LEVEL)              /* in dB, half steps */
@@ -2727,11 +2754,11 @@ static void knob_info(uint32_t i, const char **label, char *val)
         *label = clp_edit_label(CLP_ENV_PAGE, i);
         clp_edit_text(CLP_ENV_PAGE, i, val);
     } else if (l == B_ENV) {             /* ENV: YARD's */
-        *label = YENV_N[i];
+        *label = yard_label(YENV_P[i], YENV_N[i]);
         yard_text(YENV_P[i], val);
     } else if (l == L_YEDIT) {           /* YARD's editing: its three pages, SELECT between */
         uint32_t pg = ui.yfx % YED_PAGES;
-        *label = YED_N[pg][i];
+        *label = yard_label(YED_P[pg][i], YED_N[pg][i]);
         yard_text(YED_P[pg][i], val);
     } else if (l == B_FX && clp_on()) {  /* the effects: the sends; then SPACE and ROOM */
         *label = FX_N[fx_pg & 1u][i];
@@ -2910,7 +2937,7 @@ static void knob_info(uint32_t i, const char **label, char *val)
         *label = MAC_N[i];
         int_text((int32_t)clp_macro(i), val);
     } else {                             /* SOUND: YARD's */
-        *label = SAW_N[i];
+        *label = yard_label(SAW_P[i], SAW_N[i]);
         int_text((int32_t)synth_param(SAW_P[i]), val);
     }
 }
@@ -2990,7 +3017,7 @@ static void knob_turn(uint32_t i, int32_t e)
         harmony_changed();
     } else if (l == L_YEDIT) {           /* YARD's editing: its three pages */
         uint32_t pg = ui.yfx % YED_PAGES;
-        yard_turn(YED_P[pg][i], YED_CC[pg][i], YED_N[pg][i], e);
+        yard_turn(YED_P[pg][i], YED_CC[pg][i], yard_label(YED_P[pg][i], YED_N[pg][i]), e);
         return;
     } else if (l == B_ENV) {             /* the envelope: Clipper's, or YARD's (recorded, its CCs) */
         if (clp_on()) {
@@ -2999,7 +3026,7 @@ static void knob_turn(uint32_t i, int32_t e)
             knob_info(i, &label, val);
             app_say(label, val);
         } else
-            yard_turn(YENV_P[i], YENV_CC[i], YENV_N[i], e);
+            yard_turn(YENV_P[i], YENV_CC[i], yard_label(YENV_P[i], YENV_N[i]), e);
         return;
     } else if (l == B_FX) {
         static const uint8_t CC[4] = {12, 93, 94, 91};   /* DRIVE (mvane yard's CC 12), CHORUS, DELAY, REVERB */
@@ -3187,7 +3214,7 @@ static void knob_turn(uint32_t i, int32_t e)
         static const uint8_t P[4] = {SP_TONE, SP_ATTACK, SP_DECAY, SP_REL};
         static const uint8_t CC[4] = {SYNTH_CC_TONE, SYNTH_CC_ATTACK, SYNTH_CC_DECAY, SYNTH_CC_REL};
         static const char *const N[4] = {"TONE", "ATTACK", "DECAY", "RELEASE"};
-        turn_knob(P[i], CC[i], e, N[i]);
+        turn_knob(P[i], CC[i], e, yard_label(P[i], N[i]));
         return;
     }
     knob_info(i, &label, val);

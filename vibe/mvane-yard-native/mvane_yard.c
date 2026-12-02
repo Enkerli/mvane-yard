@@ -67,6 +67,7 @@ static void send(uint32_t st, uint32_t d1, uint32_t d2)   /* (control flow) full
     qw = w + 1u;
 }
 
+static float wind_buf[SYNTH_WIND_BUF];  /* (0.19) WINDCORE's delay line */
 static const uint8_t SP_CC[SP_N] = {SYNTH_CC_TONE, SYNTH_CC_REL, SYNTH_CC_GLIDE, SYNTH_CC_ATTACK, SYNTH_CC_DECAY,
                                     SYNTH_CC_RES, SYNTH_CC_DETUNE, SYNTH_CC_SUB, SYNTH_CC_PLUCK, SYNTH_CC_WAVE,
                                     SYNTH_CC_PW, SYNTH_CC_NOISE, SYNTH_CC_FMODE, SYNTH_CC_ONSET, SYNTH_CC_ONSET_LVL,
@@ -1290,6 +1291,7 @@ void vibe_on_init(float sample_rate)
 {
     static const uint8_t START_P[SP_N] = {56, 60, 30, 24, 64, 0, 0, 0, 0, 0, 0, 0, 0};   /* (as the FM-1's first start) */
     synth_rate(sample_rate);
+    synth_wind_buffer(wind_buf, SYNTH_WIND_BUF);
     synth_init(START_P);
     clp_init();                          /* (Clipper at its own 44.1 kHz: clp_out resamples) */
     vibe_notes(VIBE_NOTES);

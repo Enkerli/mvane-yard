@@ -2,6 +2,7 @@
 #include "synth.h"
 #include "fastmath.h"
 #include "wt_tables.h"
+#include "../core/windcore.c"            /* (0.19) WINDCORE: Vane's WindCore, the C port (this unit, at -O2) */
 
 static float SR = 44100.0f;              /* the sample rate: the FM-1's; another host's with synth_rate */
 #define NVOICE 12u
@@ -41,8 +42,9 @@ static const struct { float lo, hi, rise, fall, len, drive, gain; } ONSET[SYNTH_
     {400, 1800, 3.0f, 45, 90, 2.5f, 0.97f},       /* SCRATCH: a bow */
     {1200, 0, 0.2f, 14, 35, 0, 0.47f},            /* TICK: a snare's */
 };
-const char *const SYNTH_TABLE_NAMES[SYNTH_TABLES] = {"WAVE", "OBOE", "VIOLIN", "STACK", "STRINGS", "PLUCK", "PERFECT"};
-typedef char wt_tables_match[WT_N + 1u == SYNTH_TABLES ? 1 : -1];
+const char *const SYNTH_TABLE_NAMES[SYNTH_TABLES] = {"WAVE", "OBOE", "VIOLIN", "STACK", "STRINGS", "PLUCK", "PERFECT",
+                                                     "WINDCORE"};
+typedef char wt_tables_match[WT_N + 2u == SYNTH_TABLES ? 1 : -1];
 const char *const SYNTH_ONSET_NAMES[SYNTH_ONSETS] = {"OFF", "TONGUE", "CLICK", "CHIFF", "KNOCK", "PICK", "BUZZ",
                                                      "PING", "SQUEAK", "SCRATCH", "TICK"};
 
@@ -69,11 +71,14 @@ const synth_sound_t SYNTH_SOUNDS[] = {
     {"FLUTE", 1, {64, 30, 30, 30, 64, 5, 0, 0, 0, 127, 0, 55, 0, [SP_LEVEL] = 63}},       /* a triangle, breath noise */
     {"REED", 1, {58, 28, 30, 12, 64, 35, 10, 0, 0, 64, 110, 20, 64, [SP_LEVEL] = 51}},    /* a narrow pulse through the bandpass */
     {"CLAV", 0, {80, 20, 30, 0, 30, 40, 0, 0, 100, 64, 100, 0, 127, [SP_LEVEL] = 72}},    /* a narrow pulse, highpassed, plucked */
-    /* (0.19) Vane's wavetables (TABLE: the middle of each one's zone, 27 OBOE 45 VIOLIN 64 STACK); MORPH BY: pressure
-     * or breath moves through the table, as Vane's Play */
-    {"OBOE", 1, {70, 28, 30, 14, 64, 10, 0, 0, 0, 0, 0, 12, 0, 17, 50, 69, 27, 16, 80}},     /* TONGUE at the start */
-    {"VIOLIN", 1, {72, 40, 30, 40, 64, 8, 18, 0, 0, 0, 0, 0, 0, 110, 36, 63, 45, 8, 96}},     /* SCRATCH: a bow */
-    {"STACK", 0, {66, 84, 30, 56, 64, 6, 46, 0, 0, 0, 0, 0, 0, 0, 0, 56, 64, 40, 64}},        /* a pad of partials */
+    /* (0.19) Vane's wavetables (TABLE: the middle of each one's zone); MORPH BY: pressure or breath moves through the
+     * table, as Vane's Play */
+    {"OBOE", 1, {70, 28, 30, 14, 64, 10, 0, 0, 0, 0, 0, 12, 0, 17, 50, 69, SYNTH_TABLE_V(1), 16, 80}},     /* TONGUE at the start */
+    {"VIOLIN", 1, {72, 40, 30, 40, 64, 8, 18, 0, 0, 0, 0, 0, 0, 110, 36, 63, SYNTH_TABLE_V(2), 8, 96}},     /* SCRATCH: a bow */
+    {"STACK", 0, {66, 84, 30, 56, 64, 6, 46, 0, 0, 0, 0, 0, 0, 0, 0, 56, SYNTH_TABLE_V(3), 40, 64}},        /* a pad of partials */
+    /* (0.19) WINDCORE, Vane's reed woodwind, its character at Vane's defaults (TONE Bell, RES Body, SUB Chiff, PLUCK
+     * Response, PW Embouchure, NOISE Air, MORPH Mouth, MORPH BY its strength) */
+    {"HORN", 1, {73, 30, 30, 20, 64, 64, 0, 13, 73, 0, 51, 25, 0, 0, 0, 62, SYNTH_TABLE_V(7), 64, 38}},
 };
 const unsigned SYNTH_NSOUNDS = sizeof SYNTH_SOUNDS / sizeof SYNTH_SOUNDS[0];
 
@@ -408,9 +413,83 @@ static struct {
     uint32_t n;
     float rel, att, glide, tone, batt, k, rgain, dec, pluck, sus, sub, det, dmul, g2, pw, noise;
     uint32_t wave, fmode;
-    uint32_t table;                      /* TABLE: 0 WAVE's shape, else Vane's table table - 1 */
+    uint32_t table;                      /* TABLE: 0 WAVE's shape, else Vane's table table - 1; SYNTH_TABLE_WIND */
     float morph, mmod;                   /* MORPH, 0..1; MORPH BY, 0..1 */
+    uint32_t wind_v;                     /* (WINDCORE) the voice that plays the horn: the newest held */
 } bk;
+
+/* ---- (0.19, stage 2) WINDCORE: Vane's WindCore (core/windcore.c), one horn ---- */
+static wc_engine wce;
+static float *wc_buf;
+static uint32_t wc_bufn;
+static uint8_t wc_ready, wc_idle = 1;
+static uint8_t wc_knob[9] = {255, 255, 255, 255, 255, 255, 255, 255, 255};   /* the values last made into its character */
+static uint32_t wc_quiet;                /* samples it has been silent (it rests after a second) */
+void synth_wind_buffer(float *buf, uint32_t n)
+{
+    wc_buf = buf, wc_bufn = n, wc_ready = 0;
+}
+/* YARD's values as WindCore's controls: each 0..127 the control's 0..1 */
+static const uint8_t WC_FROM_SP[9] = {SP_NOISE, SP_PW, SP_PLUCK, SP_RES, SP_TONE, SP_DETUNE, SP_SUB, SP_MORPH, SP_MMOD};
+static const uint8_t WC_TO_CTL[9] = {WCC_AIR, WCC_BITE, WCC_RESPONSE, WCC_BODY, WCC_BELL, WCC_VIBRATO, WCC_CHIFF, WCC_MOUTH,
+                                     WCC_MOUTHDEPTH};
+static void wind_block(void)             /* (synth_render, before the cores split) ready, its character as the values */
+{
+    uint32_t i, changed = 0;
+    if (!wc_buf || wc_bufn < SYNTH_WIND_BUF)
+        return;
+    if (!wc_ready) {
+        wce.seed = 0x12345u;
+        wc_prepare(&wce, SR, 1u, wc_buf, SYNTH_WIND_BUF);
+        wc_ready = 1, wc_idle = 1, changed = 1;
+    }
+    for (i = 0; i < 9u; i++)
+        changed |= wc_knob[i] != prm[WC_FROM_SP[i]];
+    if (changed) {
+        float pos[WC_NCONTROLS];
+        for (i = 0; i < WC_NCONTROLS; i++)
+            pos[i] = wc_control_default(i);
+        for (i = 0; i < 9u; i++)
+            wc_knob[i] = prm[WC_FROM_SP[i]], pos[WC_TO_CTL[i]] = (float)wc_knob[i] * (1.0f / 127.0f);
+        wc_character(&wce, pos);
+    }
+}
+#define WIND_GAIN 1.6f                   /* (its level beside a YARD voice's; LEVEL measures each sound) */
+/* the horn's voice: the breath (POLY+BR, MONO+BR), or the envelope and the velocity with pressure adding; the note
+ * and the bend; no filter (the horn has its own), ONSET over it */
+static void wind_voice(voice_t *v, float *acc)
+{
+    uint32_t n = bk.n, i0, i;
+    float p = fm_maxf(fm_maxf(press[v->ch], press[0]), v->poly), b = bend[v->ch] + (v->ch ? bend[0] : 0.0f);
+    if (!wc_ready)
+        return;
+    if (v->gate)
+        wc_idle = 0, wc_quiet = 0;
+    if (wc_idle)
+        return;
+    for (i0 = 0; i0 < n; i0 += 16u) {
+        uint32_t end = i0 + 16u < n ? i0 + 16u : n;
+        float bt = breath_of(v->ch), a = breath_on ? bk.batt : bk.att, wb;
+        v->br1 += (bt - v->br1) * 0.15f, v->br += (v->br1 - v->br) * 0.15f;
+        v->sp1 += (p - v->sp1) * 0.04f, v->sp += (v->sp1 - v->sp) * 0.04f;
+        v->sb1 += (b - v->sb1) * 0.04f, v->sb += (v->sb1 - v->sb) * 0.04f;
+        wc_set_pitch(&wce, (float)v->note, v->sb);
+        for (i = i0; i < end; i++) {
+            float y;
+            v->level += v->gate ? (v->vel - v->level) * a : -v->level * bk.rel;
+            wb = breath_on ? v->br : v->level * (0.8f + 0.5f * v->sp);
+            wc_set_breath(&wce, wb);
+            wc_set_gate(&wce, v->gate || (!breath_on && v->level > 0.01f));
+            y = wc_tick(&wce) * WIND_GAIN;
+            acc[i] += y;
+            if (v->on_n)
+                acc[i] += onset_tick(v);
+            wc_quiet = fm_fabsf(y) < 1e-5f ? wc_quiet + 1u : 0u;
+        }
+    }
+    if (!v->gate && wc_quiet > (uint32_t)SR)   /* a second of silence: it rests (nothing to render) */
+        wc_idle = 1, v->level = 0.0f;
+}
 
 /* (TABLE) a voice's read of its table for these 16 samples: the level whose top harmonic stays under Nyquist at this
  * pitch (the highest of them that does: WT_HARM[l] x inc under 0.45), and the two frames either side of MORPH */
@@ -486,6 +565,13 @@ static void render_voices(uint32_t j0, uint32_t j1, float *acc)
         float p, b, k = bk.k, tone = bk.tone,
                     shape = -1.5f + 9.0f * tone * tone * (3.0f - 2.0f * tone) + 0.8f * (v->vel - 0.4f);
         uint32_t i0;
+        if (bk.table == SYNTH_TABLE_WIND) {   /* WINDCORE: one horn, the newest note's; the others silent */
+            if (j == bk.wind_v)
+                wind_voice(v, acc);
+            else
+                v->level = 0.0f, v->on_n = 0;
+            continue;
+        }
         if (!v->gate && v->level < 1e-4f && !v->on_n)
             continue;
         p = fm_maxf(fm_maxf(press[v->ch], press[0]), v->poly);
@@ -651,6 +737,15 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     bk.pw = 0.5f - 0.45f * (float)prm[SP_PW] * (1.0f / 127.0f);   /* 50% .. 5% */
     bk.noise = (float)prm[SP_NOISE] * (0.9f / 127.0f);
     bk.table = SYNTH_TABLE(prm[SP_TABLE]);
+    if (bk.table == SYNTH_TABLE_WIND) {  /* WINDCORE: its character; the horn follows the newest held note */
+        uint32_t best = NVOICE;
+        wind_block();
+        for (j = 0; j < NVOICE; j++)
+            if (vc[j].gate && (best == NVOICE || (int32_t)(vc[j].age - vc[best].age) > 0))
+                best = j;
+        if (best < NVOICE)
+            bk.wind_v = best;
+    }
     bk.morph = (float)prm[SP_MORPH] * (1.0f / 127.0f);
     bk.mmod = (float)prm[SP_MMOD] * (1.0f / 127.0f);
     bk.dmul = fm_exp2f(det * det * (0.3f / 12.0f) + 0.002f);   /* up to 30 cents sharp */

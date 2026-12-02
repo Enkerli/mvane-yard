@@ -2,7 +2,7 @@
 CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -Wsign-compare
 B = build/desktop
-.PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test
+.PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal
 check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test $(B)/upi_test
 	$(B)/harmony_demo
 	$(B)/rec_test
@@ -127,6 +127,16 @@ wt-test:   # (0.19) YARD's TABLE: Vane's wavetables play, morph, and stay under 
 	@mkdir -p $(B)
 	$(CC) -O2 -std=gnu99 -Wall -Wextra -Werror -Ibase/include tools/wt_test.c -o $(B)/wt_test -lm
 	$(B)/wt_test
+
+VANE ?= ../vane
+$(B)/windcore_cmp: core/windcore.c core/windcore.h core/windcore_data.h core/windcore_os1.h tools/windcore_cmp.cpp
+	@mkdir -p $(B)
+	$(CC) -O2 -std=c99 -Wall -Wextra -Werror -Icore -Ibase/include -c core/windcore.c -o $(B)/windcore.o
+	$(CXX) -O2 -std=c++17 -I$(VANE)/WindCore -Icore -Ibase/include tools/windcore_cmp.cpp $(B)/windcore.o -o $@
+windcore-cmp: $(B)/windcore_cmp   # (0.19) WindCore's C port against Vane's C++ (needs Vane beside: VANE=../vane)
+	$(B)/windcore_cmp $(B)
+windcore-cal: $(B)/windcore_cmp   # (0.19) WindCore at one times the rate: its tuning and level per note against Vane's
+	$(B)/windcore_cmp --cal > $(B)/windcore_os1.h && mv $(B)/windcore_os1.h core/windcore_os1.h
 
 clp-trim:   # each Clipper sound's trim: a chord of six under the master limiter (app/clipper/gen/clp_trim.h)
 	@mkdir -p $(B)

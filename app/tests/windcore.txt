@@ -1,0 +1,52 @@
+# WINDCORE (0.19, Vane port stage 2): HORN's TABLE is WINDCORE, Vane's reed model as YARD's source. It plays from the
+# keys (the envelope and the velocity blow it), falls silent when let go, and under MONO+BR breath alone blows it.
+# app/build/host/mvane-yard_host app/tests/windcore.txt app/build/host
+wait 600
+sound HORN
+wait 100
+expect table 7
+expect mono 1
+shot yard_windcore.png
+# from the keys: a note sounds, a legato step to another still sounds, and let go it falls silent
+midi 90 3C 64
+wait 400
+peakreset
+wait 200
+expect peak_db_min -40
+midi 90 3E 64
+midi 80 3C 00
+wait 200
+peakreset
+wait 200
+expect peak_db_min -40
+midi 80 3E 00
+wait 1500
+peakreset
+wait 200
+expect peak_db_max -60
+# MONO+BR: breath blows it; no breath, no sound, the key held
+spin ALGO -1
+press GLO
+spin K1 1
+spin K1 1
+spin K1 1
+release GLO
+wait 50
+expect play 3
+midi B0 02 00
+midi 90 3C 64
+wait 600
+peakreset
+wait 200
+expect peak_db_max -55
+midi B0 02 7F
+wait 400
+peakreset
+wait 200
+expect peak_db_min -40
+midi B0 02 00
+wait 1500
+peakreset
+wait 200
+expect peak_db_max -55
+midi 80 3C 00

@@ -51,8 +51,18 @@ extern const char *const SYNTH_ONSET_NAMES[SYNTH_ONSETS];
  * (app/wt_tables.h: OBOE VIOLIN STACK STRINGS PLUCK PERFECT), a turn a step. MORPH: where in the table (its frames,
  * interpolated). MORPH BY: per-note pressure (MPE) or breath moves MORPH up, by up to the whole table. Each at 0
  * leaves a sound as 0.18 made it */
-#define SYNTH_TABLES 7u                  /* WAVE, then the six */
+/* (0.19, stage 2) TABLE's last: WINDCORE, Vane's reed woodwind (core/windcore.c) in place of the oscillators and the
+ * filter: one horn, played by the newest note (mono), blown by the breath (POLY+BR, MONO+BR) or, from the keys, by
+ * the envelope (ATTACK, RELEASE) and the velocity, pressure adding to it. Its character on YARD's own values (each
+ * 0..127 a control's 0..1, docs/VANE_PORT.md): NOISE Air, PW Embouchure, PLUCK Response, RES Body, TONE Bell,
+ * DETUNE Vibrato, SUB Chiff, MORPH Mouth (oo ah ee), MORPH BY Mouth strength; ONSET and LEVEL as for any sound */
+#define SYNTH_TABLES 8u                  /* WAVE, the six, WINDCORE */
+#define SYNTH_TABLE_WIND 7u
 #define SYNTH_TABLE(v) ((v) * SYNTH_TABLES / 128u)
+#define SYNTH_TABLE_V(t) (((t) * 128u + 64u) / SYNTH_TABLES)   /* a choice's middle value */
+#define SYNTH_WIND_BUF 2048u             /* WINDCORE's delay line, floats (synth_wind_buffer): F#1 at 44.1 kHz */
+/* WINDCORE's delay line, the caller's (the FM-1's pool: 8 KB); without one, WINDCORE is silent */
+void synth_wind_buffer(float *buf, uint32_t n);
 extern const char *const SYNTH_TABLE_NAMES[SYNTH_TABLES];
 #define SYNTH_CC_TABLE 30u
 #define SYNTH_CC_MORPH 31u

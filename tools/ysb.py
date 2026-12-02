@@ -51,7 +51,7 @@ SIZE4 = SIZE + 16
 LMAGIC, LN = 0x424C564D, 112                        # (0.17.1) the user's levels of factory sounds' block, after the house
 SIZE5 = SIZE4 + 8 + 3 * LN
 YARD_NAMES = ["SAW", "PAD", "ENSEMBLE", "KEYS", "PLUCK", "BRASS", "LEAD", "BASS", "WIND", "HOLLOW", "FLUTE", "REED",
-              "CLAV", "OBOE", "VIOLIN", "STACK"]                               # (YARD's factory sounds in app/synth.c's order: their level's key)
+              "CLAV", "OBOE", "VIOLIN", "STACK", "HORN"]                               # (YARD's factory sounds in app/synth.c's order: their level's key)
 PARAMS = ["tone", "release", "glide", "attack", "decay", "res", "detune", "sub", "pluck",   # synth.h SP_*
           "wave", "pw", "noise", "filter",          # (0.11: 0 leaves a sound as 0.10 made it)
           "onset", "onset_level", "level", "table", "morph", "morph_by"]   # (0.19: Vane's wavetables, 0: WAVE's shape)
