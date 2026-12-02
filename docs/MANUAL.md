@@ -123,7 +123,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | **OCT- / OCT+** | The octave (-2 to +2); both together: panic, everything off |
 | **REC** | Tap: keep the last phrase (everything since the last 3 s of silence). Hold: keep the whole history. While a recording loops: tap, overdub from now (again: stop at the pass's end); hold, undo the last layer |
 | **PLAY** | Play / stop the recording. While ARP is lit (its layer open or held, or the arpeggiator running): the arpeggiator on, off; with SEQ's open or held as well: both together |
-| **SAVE** | The settings, and the recording into its slot (stop it first). With SEL open: the scale into your list. With EDIT on the SOUND page, ENV or FX open: the sound (held a moment: as a favourite too, or no longer one) |
+| **SAVE** | The settings, and a recording not yet saved into its slot (playing: at its end); the screen says what it kept. A recording also saves itself once you rest (nothing playing, 4 s without a note), since a flash write pauses the sound. With SEL open: the scale into your list. With EDIT on the SOUND page, ENV or FX open: the sound (held a moment: as a favourite too, or no longer one) |
 | **ARP** | Its layer, as the others; lit while open or running (PLAY then: the arpeggiator on, off) |
 | **FX, SEL, ENV, EDIT, GLO, SEQ, ARP** | Their layers (above) |
 | **LFO** | The RHYTHM layer (0.18): STEPS; SHORT, LONG, ROT BY, ONS TO; SAVE in it keeps the rhythm in your list |
@@ -439,7 +439,7 @@ level 64 is 0 dB, a half dB a step), a Clipper sound `{"slot", "name", "sound" (
   with the recording (OVERDUB 1, 2 ...), and at the end of each pass that pass becomes the recording, whole from its
   top: a layer. Tap REC again to stop at the end of the pass; PLAY stops at once (the pass under way is not kept). **Hold REC** while it
   loops: the last layer undone. Each layer is a copy in the history, so a long, busy loop fills it sooner.
-- **SAVE** writes the recording into the current slot (stop it first; the sound pauses while the flash is written).
+- **SAVE** writes the recording into the current slot (playing: at its end). It also saves itself once you rest: nothing playing, 4 s without a note (0.18). The sound pauses while the flash is written, which is why it waits for quiet.
 - **Slots**: SEQ, then SELECT (or K1), picks one of eight. Moving away from a recording not saved: the first turn
   warns, a second within 3 s drops it. A recording sent from the computer makes its slot the current one.
 

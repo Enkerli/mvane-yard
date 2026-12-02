@@ -259,7 +259,8 @@ BUTTONS = [
             "While a recording loops: tap, overdub from now (again: stop at the pass's end); hold, undo the last layer."),
     ("PLAY", "Play or stop the recording. While ARP is lit (its layer open or held, or running): the ARP on, off. "
              "With SEQ open or held too: both together."),
-    ("SAVE", "The settings, and the recording into its slot (stop it first). With SEL open: the scale into your list. "
+    ("SAVE", "The settings, and a recording not yet saved (playing: at its end); it says what it kept. A recording also "
+             "saves itself once you rest (4 s without a note). With SEL open: the scale into your list. With LFO open: the rhythm into yours. "
              "With EDIT on SOUND, ENV or FX open: the sound (held a moment: a favourite too, or no longer)."),
 ]
 CHEAT_CSS = """.cheat { overflow-x: auto; }

@@ -1402,6 +1402,7 @@ static void take_load(void)              /* the current slot's take into RAM (no
     take_dirty = 0;
 }
 
+static uint8_t take_pending;             /* (0.18) SAVE while the recording played: kept as soon as it stops */
 static int take_save(void)               /* the RAM take into the current slot */
 {
     uint32_t head[REC_HEAD_WORDS], chunk[128], size = rec_file_size(&take), crc, i, k;
@@ -3317,9 +3318,24 @@ static void input(void)
             }
             if (!bad)
                 set_dirty = 0;
-            if (take_dirty && !player.playing)
-                bad |= take_save() != 0;
-            app_say(bad ? "SAVE" : "SAVED", bad ? "FAILED" : take_dirty && player.playing ? "RECORDING: STOP IT FIRST" : "");
+            {                            /* (0.18) what it kept, said: the settings, and the recording when it changed */
+                char t[48];                  /* ("SETTINGS + RECORDING 8", "SETTINGS, REC 8 AT END": 22) */
+                int took = take_dirty && !player.playing;
+                if (took)
+                    bad |= take_save() != 0;
+                else if (take_dirty)     /* playing: kept as soon as it stops (take_autosave) */
+                    take_pending = 1;
+                t[0] = 0;
+                text_cat(t, "SETTINGS");
+                if (took || take_pending) {
+                    char n[4] = {(char)('1' + set.slot), 0, 0, 0};
+                    text_cat(t, took ? " + RECORDING " : ", REC ");   /* (23 a line at most) */
+                    text_cat(t, n);
+                    if (!took)
+                        text_cat(t, " AT END");
+                }
+                app_say(bad ? "SAVE" : "SAVED", bad ? "FAILED" : t);
+            }
         }
     }
     if (ui.held >= 0 && !(btn >> ui.held & 1u)) {   /* a layer button let go: a tap opens or closes its page */
@@ -3793,6 +3809,33 @@ void app_ui_init(void)
     ui.redraw = 1;
 }
 
+/* (0.18, the maintainer: "still not clear what saves a take") A recording captured (REC), overdubbed or sent from the
+ * computer, and not saved yet, is kept in its slot by itself once the playing rests: nothing playing, no overdub,
+ * the history asleep (SLEEP_MS without a note). A flash write silences the sound while it erases (fm1-base), so it
+ * waits for silence; SAVE while the recording plays asks for the same, at its end. A write that fails is not
+ * retried until the recording changes again */
+static uint8_t take_save_failed;
+static void take_autosave(uint32_t now)
+{
+    if (!take_dirty) {
+        take_save_failed = 0, take_pending = 0;
+        return;
+    }
+    if (player.playing || ov.on || ov.armed || take_save_failed || !MVY_TAKE_FLASH)
+        return;
+    if (take_pending || rec_sleeping(&hist, now)) {
+        char n[4] = {(char)('1' + set.slot), 0, 0, 0};
+        rt_flash();
+        take_pending = 0;
+        if (take_save() != 0) {
+            take_save_failed = 1;
+            app_say("RECORDING", "NOT SAVED");
+            return;
+        }
+        app_say("RECORDING SAVED", n);
+        ui.redraw = 1;
+    }
+}
 void app_frame(void)
 {
     uint32_t now = plat_ms();
@@ -3803,6 +3846,7 @@ void app_frame(void)
         ui.hist_ms = rec_span_ms(&hist, now);
         ui.redraw = 1;
     }
+    take_autosave(now);
     if (ui.msg_until && now >= ui.msg_until) {
         ui.msg_until = 0;
         ui.redraw = 1;
@@ -4064,6 +4108,10 @@ int app_expect(const char *what, int *got)
         *got = (int)(arp_rhythm(), arp.rhy.n);
     else if (!strcmp(what, "rhy_steps")) /* STEPS as a number: bit i step i (0xDADA, K1 to K4 D A D A: 0xADAD, 44461) */
         *got = set.rhy_steps;
+    else if (!strcmp(what, "take_dirty"))   /* (0.18) the recording not saved yet */
+        *got = take_dirty;
+    else if (!strcmp(what, "take_pending"))   /* SAVE while it played: kept at its end */
+        *got = take_pending;
     else if (!strcmp(what, "rhy_pons"))
         *got = set.rhy_pons;
     else if (!strcmp(what, "rhy_prot"))

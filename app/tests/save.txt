@@ -1,0 +1,44 @@
+# Saving (0.18): a recording kept by REC is saved in its slot by itself once the playing rests (nothing playing, the
+# history asleep: 4 s without a note); SAVE while it plays keeps it at its end, and says so.
+# app/build/host/mvane-yard_host app/tests/save.txt app/build/host
+wait 600
+spin ALGO -1
+# a phrase, kept by REC: not saved yet
+key 11 down 100
+wait 300
+key 11 up
+wait 50
+tap REC
+wait 50
+expect take >0
+expect take_dirty 1
+# still within the history's four seconds: not yet
+wait 2000
+expect take_dirty 1
+# resting: saved by itself
+wait 3000
+expect take_dirty 0
+reboot
+wait 600
+expect take >0
+expect take_ms >290
+# SAVE while it plays (LOOP off: it stops at its end): pending, then kept as it stops
+key 7 down 100
+wait 600
+key 7 up
+wait 50
+tap REC
+wait 50
+expect take_dirty 1
+tap PLAY
+wait 100
+tap SAVE
+wait 50
+expect take_pending 1
+expect take_dirty 1
+wait 1000
+expect take_pending 0
+expect take_dirty 0
+reboot
+wait 600
+expect take_ms >590
