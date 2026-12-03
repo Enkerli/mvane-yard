@@ -115,7 +115,7 @@ static void rec__track(rec__held_set *notes, rec__held_set *ctls, uint32_t w)
         return;
     if (kind == 0x80u || kind == 0x90u)
         rec__held_note(notes, st, W_D1(w), W_D2(w));
-    else if (kind == 0xB0u || kind == 0xD0u || kind == 0xE0u)
+    else if (kind == 0xB0u || kind == 0xC0u || kind == 0xD0u || kind == 0xE0u)   /* (0xC0: the sound, 0.20) */
         rec__held_ctl(ctls, st, W_D1(w), W_D2(w));
 }
 
@@ -135,7 +135,7 @@ uint32_t rec_word(const rec_take *k, uint32_t i)
 
 /* the take from the history's word start to its head: what sounds at start as its prefix; t, the time of its
  * end; last_t, of its last event; the count of notes still held at its end */
-static uint32_t rec__build(rec_ring *r, uint32_t start, rec_take *take, uint32_t *t_end, uint32_t *last_end);
+static uint32_t rec__build(rec_ring *r, uint32_t start, rec_take *take, uint32_t *t_end, uint32_t *last_end, int trim);
 
 uint32_t rec_capture(rec_ring *r, uint32_t now_ms, uint32_t gap_ms, rec_take *take)
 {
@@ -149,6 +149,8 @@ uint32_t rec_capture(rec_ring *r, uint32_t now_ms, uint32_t gap_ms, rec_take *ta
             uint32_t w = r->buf[i & r->mask];
             if (W_ST(w) == REC_TIME)
                 run += W_GAP(w);
+            else if ((W_ST(w) & 0xF0u) == 0xC0u)   /* (a change of sound breaks no silence: it goes in the prefix) */
+                run += W_DT(w);
             else
                 ev = i, run = W_DT(w);
             if (run >= gap_ms && ev != r->head) {
@@ -157,7 +159,15 @@ uint32_t rec_capture(rec_ring *r, uint32_t now_ms, uint32_t gap_ms, rec_take *ta
             }
         }
     }
-    held = rec__build(r, start, take, &t, &last_t);
+    /* (0.20) it starts on its first event that is not a change of sound: those before it go in the prefix (the
+     * latest), so a change of sound just before a phrase adds no silence ahead of it */
+    while (start != r->head && (W_ST(r->buf[start & r->mask]) == REC_TIME || (W_ST(r->buf[start & r->mask]) & 0xF0u) == 0xC0u))
+        start++;
+    held = rec__build(r, start, take, &t, &last_t, 1);
+    if (!take->nring) {                  /* (changes of sound only: nothing played) */
+        take->count = 0;
+        return 0;
+    }
     /* notes still held at the press last until the press; otherwise the take ends on its last event */
     {
         uint32_t tail = now_ms - r->last_ms;
@@ -215,14 +225,14 @@ uint32_t rec_capture_from(rec_ring *r, uint32_t start, uint32_t duration_ms, rec
     if (!n || r->head - start > n || r->head == start)
         return 0;
     rec_unlock(r);
-    rec__build(r, start, take, &t, &last_t);
+    rec__build(r, start, take, &t, &last_t, 0);   /* (a layer: its pass's length, whatever comes last) */
     take->duration_ms = duration_ms;
     r->lock = start;
     r->locked = 1;
     return take->count;
 }
 
-static uint32_t rec__build(rec_ring *r, uint32_t start, rec_take *take, uint32_t *t_end, uint32_t *last_end)
+static uint32_t rec__build(rec_ring *r, uint32_t start, rec_take *take, uint32_t *t_end, uint32_t *last_end, int trim)
 {
     uint32_t n = rec_count(r), oldest = r->head - n, i, out, t, last_t;
     rec__held_set pre_n, pre_c, end_n;
@@ -245,13 +255,32 @@ static uint32_t rec__build(rec_ring *r, uint32_t start, rec_take *take, uint32_t
     for (i = 0; i < pre_n.n; i++)
         rec__held_note(&end_n, pre_n.st[i], pre_n.d1[i], pre_n.d2[i]);
     t = last_t = 0;
-    for (i = 0; i < take->nring; i++) {
-        uint32_t w = rec_word(take, take->npre + i);
-        t += rec__word_dt(w);
-        if (W_ST(w) != REC_TIME) {
-            last_t = t;
-            rec__track(&end_n, &pre_c, w);
+    {
+        uint32_t last_i = 0, pcs = 0, pcs_in = 0;   /* past the last event that is not a change of sound; the changes
+                                                     * of sound in it, and before that event */
+        for (i = 0; i < take->nring; i++) {
+            uint32_t w = rec_word(take, take->npre + i);
+            t += rec__word_dt(w);
+            if (W_ST(w) != REC_TIME) {
+                if ((W_ST(w) & 0xF0u) != 0xC0u)
+                    last_t = t, last_i = i + 1u, pcs_in = pcs;
+                else
+                    pcs++;
+                rec__track(&end_n, &pre_c, w);
+            }
         }
+        if (trim && !end_n.n)            /* nothing held at the end: it ends on its last note (a change of sound after it,
+                                          * the next take's) */
+            take->nring = last_i, pcs = pcs_in;
+        if (!pcs) {                      /* no change of sound in it: it plays through the sound set, whatever it is
+                                          * (its own sound in the prefix only for a take that changes sound) */
+            uint32_t k, w2 = 0;
+            for (k = 0; k < take->npre; k++)
+                if ((W_ST(take->pre[k]) & 0xF0u) != 0xC0u)
+                    take->pre[w2++] = take->pre[k];
+            take->npre = w2;
+        }
+        take->count = take->npre + take->nring;
     }
     *t_end = t, *last_end = last_t;
     return end_n.n;

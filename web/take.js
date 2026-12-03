@@ -65,8 +65,23 @@ export function flatten(events) {
     } else if (kind === 0xa0) out.push([t, 0xa0, d1, d2]);
     else if (kind === 0xb0) { if (![100, 101, 6, 38].includes(d1)) out.push([t, 0xb0, d1, d2]); }
     else if (kind === 0xe0) out.push([t, 0xe0, d1, d2]);
+    else if (kind === 0xc0) out.push([t, 0xc0, d1, d2]);   // (a change of sound, kept: writeMid makes it MIDI's)
   }
   return out;
+}
+
+// (0.20) a change of sound: in a take, 0xC0 with the sound's 14-bit code in both data bytes (its kind, 0 YARD, 1 your
+// YARD sounds, 2 Clipper, 3 your Clipper sounds, over its index's 12 bits); in a .mid file, Bank Select and Program
+// Change: CC0 1 + the kind, CC32 the index's top bits, the program its low 7. The FM-1 reads them back the same way
+// (from a file sent to a slot, and from MIDI in)
+export function programToMidi([t, st, d1, d2]) {
+  const code = (d1 << 7) | d2, kind = code >> 12, idx = code & 0xfff, ch = st & 15;
+  return [[t, 0xb0 | ch, 0, 1 + kind], [t, 0xb0 | ch, 32, idx >> 7], [t, 0xc0 | ch, idx & 0x7f, 0]];
+}
+export function programFromMidi(bank0, bank32, prog) {   // -> the take's [d1, d2], or null (no bank: not a code)
+  if (bank0 < 1 || bank0 > 4) return null;
+  const code = ((bank0 - 1) << 12) | (((bank32 << 7) | prog) & 0xfff);
+  return [code >> 7, code & 0x7f];
 }
 
 const vlq = (n) => { const o = [n & 0x7f]; while ((n >>>= 7)) o.unshift(0x80 | (n & 0x7f)); return o; };
@@ -74,7 +89,8 @@ const vlq = (n) => { const o = [n & 0x7f]; while ((n >>>= 7)) o.unshift(0x80 | (
 export function writeMid({ events, duration }) { // a format-0 MIDI file, 120 bpm, 500 ticks a beat
   const trk = [0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20];
   let last = 0;
-  for (const [t, st, d1, d2] of events) {
+  for (const ev of events.flatMap((e) => ((e[1] & 0xf0) === 0xc0 ? programToMidi(e) : [e]))) {
+    const [t, st, d1, d2] = ev;
     trk.push(...vlq(t - last), st, d1, ...((st & 0xf0) === 0xc0 || (st & 0xf0) === 0xd0 ? [] : [d2]));
     last = t;
   }
@@ -122,8 +138,21 @@ export function readMid(bytes) {                // a standard MIDI file -> [[ms,
     for (const [tt, u] of tempos) { if (tt >= t) break; out += ((tt - lastT) * us) / div / 1000; lastT = tt; us = u; }
     return out + ((t - lastT) * us) / div / 1000;
   };
-  return events.filter((e) => (e[1] & 0xf0) !== 0xc0).map(([t, ...r]) => [Math.round(ms(t)), ...r])
-    .sort((a, b) => a[0] - b[0]);
+  // Bank Select and Program Change, as writeMid writes them: the take's change of sound; a program without such a
+  // bank (another file's) dropped, as before; CC0 and CC32 themselves are not kept
+  events.sort((a, b) => a[0] - b[0]);
+  const bank = Array.from({ length: 16 }, () => [0, 0]), kept = [];
+  for (const [t, st, d1, d2] of events) {
+    const kind = st & 0xf0, ch = st & 15;
+    if (kind === 0xb0 && (d1 === 0 || d1 === 32)) { bank[ch][d1 ? 1 : 0] = d2; continue; }
+    if (kind === 0xc0) {
+      const p = programFromMidi(bank[ch][0], bank[ch][1], d1);
+      if (p) kept.push([t, 0xc0 | ch, ...p]);
+      continue;
+    }
+    kept.push([t, st, d1, d2]);
+  }
+  return kept.map(([t, ...r]) => [Math.round(ms(t)), ...r]);
 }
 
 export function notesOf(events, duration) {     // -> [{ on, off, note, vel, ch }] for a piano roll

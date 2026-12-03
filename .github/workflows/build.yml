@@ -62,6 +62,7 @@ jobs:
           app/build/host/mvane-yard_host app/tests/dub_ch.txt app/build/host | tee -a host.log
           app/build/host/mvane-yard_host app/tests/breath.txt app/build/host | tee -a host.log
           app/build/host/mvane-yard_host app/tests/onset.txt app/build/host | tee -a host.log
+          app/build/host/mvane-yard_host app/tests/program.txt app/build/host | tee -a host.log
           app/build/host/mvane-yard_host app/tests/arp_vel.txt app/build/host | tee -a host.log
           app/build/host/mvane-yard_host app/tests/rhythm.txt app/build/host | tee -a host.log
           app/build/host/mvane-yard_host app/tests/rhythm_tx.txt app/build/host | tee -a host.log

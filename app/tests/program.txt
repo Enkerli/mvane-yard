@@ -1,0 +1,60 @@
+# Changes of sound in a take (0.20): PRESETS turned while playing goes into the history; the take plays it back, from
+# the sound it started on. MIDI in's Program Change picks a sound: without a bank, by its place on PRESETS; with Bank
+# Select 1 to 4 (as the .mid files write it), by the sound's own code.
+# app/build/host/mvane-yard_host app/tests/program.txt app/build/host
+wait 600
+spin ALGO -1
+expect sound 0
+key 11 down 100
+wait 200
+key 11 up
+wait 100
+sound PAD
+expect sound >0
+key 7 down 100
+wait 200
+key 7 up
+wait 100
+# the phrase: SAW's E, then PAD's C
+tap REC
+wait 50
+expect take >0
+# back to SAW: the take starts on its own sound, and changes where it changed
+sound SAW
+expect sound 0
+press SEQ
+spin K2 1
+release SEQ
+tap PLAY
+wait 60
+expect sound 0
+wait 300
+expect sound >0
+tap PLAY
+wait 100
+# MIDI in: CC0 0, CC32 0, program 2: the third sound on PRESETS
+midi B0 00 00
+midi B0 20 00
+midi C0 02 00
+wait 20
+expect sound 2
+# CC0 1 (YARD's factory sounds), CC32 0, program 0: SAW, by its code
+midi B0 00 01
+midi C0 00 00
+wait 20
+expect sound 0
+# a take with no change of sound in it plays through the sound set, as before (try it through different sounds)
+expect playing 0
+wait 3200
+key 9 down 100
+wait 200
+key 9 up
+wait 100
+tap REC
+wait 50
+sound PAD
+expect sound 1
+tap PLAY
+wait 150
+expect sound 1
+tap PLAY

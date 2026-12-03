@@ -52,6 +52,12 @@ def main():
         fev = yard.read_mid(flat)
         assert {e[1] & 15 for e in fev} == {0}, "one channel"
         assert sum(1 for e in fev if e[1] & 0xF0 == 0x90 and e[3]) <= len(notes), "a note held twice sounds once"
+        # (0.20) a change of sound in a take: Bank Select and Program Change in the .mid, and back
+        pc = [(0, 0xC0, 0x20, 5), (0, 0x90, 60, 100), (300, 0xC0, 1, 3), (600, 0x80, 60, 0)]
+        for one in (False, True):
+            pmid = os.path.join(d, "pc.mid")
+            yard.mvt2mid.write_mid(yard.mvt2mid.flatten(pc) if one else pc, 600, pmid)
+            assert yard.read_mid(pmid) == pc, "program round trip"
         # a MIDI file of our own to the FM-1: three notes; PLAY plays them
         trk = b"".join([b"\x00\x90\x3c\x64", b"\x83\x60\x80\x3c\x00", b"\x00\x90\x40\x64", b"\x83\x60\x80\x40\x00",
                         b"\x00\x90\x43\x64", b"\x83\x60\x80\x43\x00", b"\x00\xff\x2f\x00"])

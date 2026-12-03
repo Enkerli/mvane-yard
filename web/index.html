@@ -558,6 +558,8 @@ $("getMpe").onclick = () => download(writeMid(take), `yard-recording${slot}-${st
 $("getMvt").onclick = () => download(takeBytes, `yard-recording${slot}-${stamp()}.mvt`, "application/octet-stream");
 const REC_README = "recordingN.mid: slot N on one channel (each note's pressure as poly aftertouch): one clip in a DAW.\n" +
   "recordingN-mpe.mid: a channel a note, as played (MPE).\n" +
+  "In both, a change of sound in the recording is Bank Select (CC0 1 to 4, CC32) and Program Change: sent back to\n" +
+  "the FM-1, or played into its MIDI in, they pick the same sound again.\n" +
   "recordingN.mvt: mvane yard's own format, the recording whole, exactly as the FM-1 keeps it: every event a 32-bit\n" +
   "word (the milliseconds since the one before, a MIDI message) after a header (MVT1, version, count, length).\n" +
   "Send it back to a slot from the page to have it on the FM-1 again. https://github.com/Enkerli/mvane-yard\n";

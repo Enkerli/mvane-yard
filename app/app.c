@@ -847,10 +847,17 @@ static void set_p_put(const uint8_t p[SP_N])
 #define FROM_ARP 16u                     /* (bus: the ARP's own notes, not arpeggiated again) */
 #define FROM_TAKE 32u                    /* (a recording playing: never arpeggiated) */
 static int arp_take(uint32_t st, uint32_t d1, uint32_t d2, uint32_t to);   /* (the ARP's: a note it takes in, 1) */
+static void sound_by_code(uint16_t code);   /* (below: a sound by its code, as a take's change of sound asks) */
+static uint16_t pc_code16(uint32_t c14);
 static void bus(uint32_t st, uint32_t d1, uint32_t d2, uint32_t to)
 {
     uint32_t kind = st & 0xF0u, ch = st & 0x0Fu;
     d1 &= 0x7Fu, d2 &= 0x7Fu;
+    if (kind == 0xC0u) {                 /* (0.20) a change of sound, a take's (pc_log writes the history's own) */
+        if ((to & FROM_TAKE) && (to & TO_SYNTH))
+            sound_by_code(pc_code16(d1 << 7 | d2));
+        return;
+    }
     if (kind == 0x90u && d2)             /* (the ARP's notes and the keys it takes both count: a key keeps its channel) */
         ch_notes[ch]++;
     else if ((kind == 0x80u || kind == 0x90u) && ch_notes[ch]) {
@@ -2280,11 +2287,10 @@ static void sound_step(int32_t e)
         s = (s + ns + (e > 0 ? 1u : ns - 1u)) % ns;
     set.sound = (uint16_t)s;
 }
-static void sound_pick(int32_t e)        /* PRESETS (or SELECT, by family): the next sound, said; a YARD sound brings
-                                          * its parameters (GLIDE stays the PLAY page's) */
+static void sound_taken(void)            /* the sound set.sound names, on: a YARD sound brings its parameters (GLIDE
+                                          * stays the PLAY page's), said */
 {
     uint32_t i;
-    sound_step(e);
     if (!clp_on())
         for (i = 0; i < SP_N; i++)
             if (i != SP_GLIDE) {
@@ -2297,6 +2303,40 @@ static void sound_pick(int32_t e)        /* PRESETS (or SELECT, by family): the 
     set_dirty = 1;
     sound_change_hold();
     app_say(fam_name(pfam[set.sound < plist_n ? set.sound : 0u]), sound_name());
+}
+static void sound_pick(int32_t e) { sound_step(e), sound_taken(); }   /* PRESETS (or SELECT, by family): the next */
+
+/* (0.20) changes of sound in a take, a performance's gesture: a 0xC0 event whose two data bytes hold the sound's code
+ * in 14 bits (data1 its top seven): PL_KIND's two bits over the index's twelve. The code, not the place in PRESETS'
+ * list: a favourite added moves the places, never the codes. The history hears of every change, from whatever
+ * cause (pc_log, the main loop: PRESETS, SELECT, a save, MIDI in, a take playing), so a capture's prefix starts on
+ * the sound its notes were played with. The .mid files carry it as Bank Select and Program Change (web/take.js) */
+static uint32_t pc_code14(uint16_t code) { return (uint32_t)(code >> 14) << 12 | (code & 0x0FFFu); }
+static uint16_t pc_code16(uint32_t c14) { return (uint16_t)((c14 >> 12 & 3u) << 14 | (c14 & 0x0FFFu)); }
+static void sound_by_code(uint16_t code) /* the sound of that code, if this FM-1 has it (a take from another may not) */
+{
+    uint32_t i;
+    for (i = 0; i < plist_n && plist[i] != code; i++)
+        ;
+    if (i == plist_n || i == set.sound)
+        return;
+    set.sound = (uint16_t)i;
+    sound_taken();
+}
+static void sound_by_place(uint32_t i)   /* MIDI in's Program Change without a bank: the place in PRESETS' list */
+{
+    if (i < plist_n && i != set.sound)
+        set.sound = (uint16_t)i, sound_taken();
+}
+static uint16_t pc_logged = 0xFFFFu;     /* the sound the history last heard of (none yet: the first loop tells it) */
+static void pc_log(void)                 /* main loop */
+{
+    uint16_t c = pl_now();
+    if (c != pc_logged) {
+        uint32_t x = pc_code14(c);
+        pc_logged = c;
+        rec_put(&hist, plat_ms(), 0xC0u, (uint8_t)(x >> 7), (uint8_t)(x & 0x7Fu));
+    }
 }
 
 /* FX held, SAVE: the YARD sound as the knobs have it into the user's bank: over itself if it is a user sound, else
@@ -3418,6 +3458,7 @@ static void input(void)
     sq_recover();                        /* a lost event: the engine set right, once the render has caught up */
     arp_tick(now);
     xr_watch();
+    pc_log();
     glide_tick();
     if (plat_midi_out_link() != ui.link) {   /* a new USB connection: tell it this is MPE */
         ui.link = plat_midi_out_link();
@@ -3432,7 +3473,20 @@ static void input(void)
             all_off();
     }
     while (plat_midi_in(&pkt, &port)) {  /* MIDI in plays the synth and goes into the history (not echoed) */
-        uint32_t st = (pkt >> 8) & 0xFFu;
+        static uint8_t bank[2];          /* (0.20) Bank Select's CC0 and CC32, for the next Program Change */
+        uint32_t st = (pkt >> 8) & 0xFFu, d1 = (pkt >> 16) & 0x7Fu, d2 = pkt >> 24 & 0x7Fu;
+        if ((st & 0xF0u) == 0xB0u && (d1 == 0u || d1 == 32u)) {
+            bank[d1 ? 1 : 0] = (uint8_t)d2;
+            continue;
+        }
+        if ((st & 0xF0u) == 0xC0u) {     /* CC0 0: the place in PRESETS' list (CC32 x 128 + the program); CC0 1 to 4:
+                                          * a sound by its code, as the .mid files write it (pc_code14) */
+            if (!bank[0])
+                sound_by_place(bank[1] * 128u + d1);
+            else if (bank[0] <= 4u)
+                sound_by_code(pc_code16((uint32_t)(bank[0] - 1u) << 12 | ((uint32_t)bank[1] << 7 | d1) & 0x0FFFu));
+            continue;
+        }
         if (st >= 0x80u && st < 0xF0u) {
             uint32_t out = midi_in_ch(st);   /* (first: its channel, while its note is still held) */
             bus(out, midi_in_note(st, (pkt >> 16) & 0x7Fu, pkt >> 24), pkt >> 24, TO_SYNTH | TO_HIST);
@@ -3781,12 +3835,14 @@ static void draw(void)
             pat[c] = 0;
             cv_text(10, 18, &FONT_XS, arp.rbase.n ? pat : "EVERY STEP", C_GRAY);
         } else
-            for (i = 0; i < ARP_NMODES; i++) {   /* (SCALE, the ninth: at the end of the first row) */
-                uint32_t m = i < 4u ? i : i == 4u ? 8u : i - 1u;
-                x = cv_text(x, i < 5u ? 2 : 18, &FONT_XS, ARP_MODES[m], m == set.arp_mode ? C_WHITE : C_GRAY) + 8;
-                if (i == 4u)
-                    x = 10;
+        {   /* the modes in the knob's order, a second row when the next would not fit */
+            int32_t y = 2;
+            for (i = 0; i < ARP_NMODES; i++) {
+                if (x + text_w(&FONT_XS, ARP_MODES[i]) > 236)
+                    x = 10, y = 18;
+                x = cv_text(x, y, &FONT_XS, ARP_MODES[i], i == set.arp_mode ? C_WHITE : C_GRAY) + 8;
             }
+        }
         bp[0] = 0;
         text_cat(bp, arp.on ? "ARP ON" : "ARP OFF");
         text_cat(bp, arp_latch_on() ? ", LATCH" : "");

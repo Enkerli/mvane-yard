@@ -59,7 +59,26 @@ def flatten(events):
                 out.append((t, 0xB0, d1, d2))
         elif kind == 0xE0:
             out.append((t, 0xE0, d1, d2))
+        elif kind == 0xC0:  # a change of sound, kept (write_mid makes it MIDI's)
+            out.append((t, 0xC0, d1, d2))
     return out
+
+
+def program_to_midi(t, st, d1, d2):
+    """(0.20) a take's change of sound (0xC0, the sound's 14-bit code in both data bytes: its kind, 0 YARD, 1 the
+    user's YARD sounds, 2 Clipper, 3 the user's Clipper sounds, over its index's 12 bits) as Bank Select and Program
+    Change: CC0 1 + the kind, CC32 the index's top bits, the program its low 7 (as web/take.js)"""
+    code, ch = d1 << 7 | d2, st & 15
+    kind, idx = code >> 12, code & 0xFFF
+    return [(t, 0xB0 | ch, 0, 1 + kind), (t, 0xB0 | ch, 32, idx >> 7), (t, 0xC0 | ch, idx & 0x7F, 0)]
+
+
+def program_from_midi(bank0, bank32, prog):
+    """Bank Select and Program Change -> the take's (d1, d2); None without such a bank (another file's program)"""
+    if not 1 <= bank0 <= 4:
+        return None
+    code = (bank0 - 1) << 12 | ((bank32 << 7 | prog) & 0xFFF)
+    return code >> 7, code & 0x7F
 
 
 def vlq(n):
@@ -71,7 +90,7 @@ def vlq(n):
 
 def write_mid(events, dur, path):
     trk, last = bytearray(b"\x00\xff\x51\x03\x07\xa1\x20"), 0  # tempo 120 bpm
-    for t, st, d1, d2 in events:
+    for t, st, d1, d2 in [m for e in events for m in (program_to_midi(*e) if e[1] & 0xF0 == 0xC0 else [e])]:
         trk += vlq(t - last) + bytes([st, d1] if st & 0xF0 in (0xC0, 0xD0) else [st, d1, d2])
         last = t
     trk += vlq(max(0, dur - last)) + b"\xff\x2f\x00"

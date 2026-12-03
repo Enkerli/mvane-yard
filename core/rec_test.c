@@ -185,6 +185,49 @@ int main(void)
         assert(seen == 15);
         rec_unlock(&r);
     }
+    /* (0.20) changes of sound (0xC0, the sound's 14-bit code in both data bytes) */
+    {
+        static uint32_t buf2[1u << 10];
+        rec_ring q;
+        uint32_t t = 5000u;
+        rec_init(&q, buf2, 1u << 10);
+        rec_put(&q, t, 0xC0, 0x00, 0x03);              /* at boot: the sound playing */
+        assert(!rec_capture(&q, t + 10000u, 3000, &take));   /* changes of sound only: nothing to keep */
+        rec_unlock(&q);
+        rec_put(&q, t += 1000u, 0x90, 60, 100);
+        rec_put(&q, t += 500u, 0x80, 60, 0);
+        rec_put(&q, t += 4000u, 0xC0, 0x20, 0x05);     /* a change in the silence: the next phrase's sound */
+        rec_put(&q, t += 4000u, 0x90, 62, 100);
+        rec_put(&q, t += 300u, 0xC0, 0x20, 0x07);      /* a change within the phrase: kept where it was */
+        rec_put(&q, t += 300u, 0x80, 62, 0);
+        rec_put(&q, t += 2000u, 0xC0, 0x20, 0x09);     /* after its last note: not in it (the next take's) */
+        assert(rec_capture(&q, t + 100u, 3000, &take));
+        assert(take.duration_ms == 600u);
+        play(&take);
+        assert(ngot == 4);
+        assert(got[0].st == 0xC0 && got[0].d1 == 0x20 && got[0].d2 == 0x05 && got[0].t == 1000000u);   /* the prefix */
+        assert(got[1].st == 0x90 && got[1].d1 == 62 && got[1].t == 1000000u);
+        assert(got[2].st == 0xC0 && got[2].d2 == 0x07 && got[2].t == 1000300u);
+        assert(got[3].st == 0x80 && got[3].t == 1000600u);
+        rec_unlock(&q);
+        rec_put(&q, t += 4000u, 0x90, 65, 100);        /* no change of sound in it: it plays through the sound set */
+        rec_put(&q, t += 100u, 0x80, 65, 0);
+        assert(rec_capture(&q, t + 100u, 3000, &take));
+        play(&take);
+        assert(ngot == 2 && got[0].st == 0x90 && got[0].d1 == 65);
+        rec_unlock(&q);
+        rec_put(&q, t += 50u, 0x90, 64, 100);          /* held at the press: a change after it is kept */
+        rec_put(&q, t += 200u, 0xC0, 0x20, 0x0B);
+        assert(rec_capture(&q, t + 100u, 1000, &take));
+        play(&take);
+        {
+            unsigned i, c = 0;
+            for (i = 0; i < ngot; i++)
+                c += got[i].st == 0xC0 && got[i].d2 == 0x0B;
+            assert(c == 1);
+        }
+        rec_unlock(&q);
+    }
     /* unlocked, the ring keeps the newest */
     for (unsigned i = 0; i < 10000; i++)
         rec_put(&r, now += 5, 0xD1, (uint8_t)(i & 127), 0);

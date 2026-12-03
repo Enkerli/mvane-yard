@@ -126,8 +126,21 @@ def read_mid(path):
             last_t, us = tt, u
         return out + (t - last_t) * us / div / 1000.0
 
-    return sorted(((round(ms(t)), st, d1, d2) for t, st, d1, d2 in events if st & 0xF0 != 0xC0),
-                  key=lambda e: e[0])
+    # Bank Select and Program Change as mvt2mid writes them: the take's change of sound (0.20); a program without such
+    # a bank (another file's) dropped, as before; CC0 and CC32 themselves not kept
+    events.sort(key=lambda e: e[0])
+    bank, kept = [[0, 0] for _ in range(16)], []
+    for t, st, d1, d2 in events:
+        kind, ch = st & 0xF0, st & 15
+        if kind == 0xB0 and d1 in (0, 32):
+            bank[ch][1 if d1 else 0] = d2
+        elif kind == 0xC0:
+            p = mvt2mid.program_from_midi(bank[ch][0], bank[ch][1], d1)
+            if p:
+                kept.append((t, 0xC0 | ch) + p)
+        else:
+            kept.append((t, st, d1, d2))
+    return [(round(ms(t)), st, d1, d2) for t, st, d1, d2 in kept]
 
 
 def take_words(events):
