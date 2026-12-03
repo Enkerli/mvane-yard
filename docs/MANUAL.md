@@ -1,4 +1,4 @@
-# mvane yard manual (0.18)
+# mvane yard manual (0.20)
 
 mvane yard is a performance firmware for the M-VAVE FM-1, on [The Firmware Hub](https://thefirmwarehub.com/). Play
 notes or chords from any pitch-class set (all 4096: the familiar scales, and sets
@@ -31,6 +31,52 @@ native (`mvane yard native`, below).
 - **Pick the slot before you keep a recording**: changing slots with a recording not saved warns (NOT SAVED, AGAIN:
   LEAVE IT) and a second turn leaves it unsaved; what you played is still in the history, so REC can keep it again.
 - **SAVE** keeps the settings as they are now; without it, a restart brings back the last ones saved.
+
+## Exploring scales
+
+mvane yard plays any scale that fits in the twelve notes of an octave, not only the familiar ones, so it can be a
+way to explore scales: dial one, hear it, change it, hear the difference. Three parts of the firmware do this
+together: the scale's number, the SEL layer that dials it, and the ARP's SCALE mode.
+
+**A scale is a number.** Think of the twelve notes from the key up as twelve switches, each with a value: the key
+note 1, the next semitone 2, then 4, 8, 16, and so on, doubling up to 2048 for the major seventh. Add up the values
+of the notes that are on and you have the scale's number. C major is 2741 (1 + 4 + 16 + 32 + 128 + 512 + 2048).
+Change one note and the number changes by that note's value: take away the E (16) and put in the E flat (8), and
+2741 becomes 2733, the melodic minor. Music theory calls these numbers pitch-class sets, and there are 4096 of them.
+mvane yard always keeps the key note, so 2048 of them sound different (an even number plays as the next odd one).
+
+**Dialling one: the SEL layer.** Hold SEL, or tap it to leave it open. The four knobs are the number's four digits:
+K1 the thousands (0 to 4), K2 the hundreds, K3 the tens, K4 the units. The scale changes as you turn. The screen
+shows the number, the twelve notes as squares from the key (lit: in the scale), and a name when the set has one
+(about 60 are known, among them HIRAJOSHI 397, PERSIAN 2419 and Messiaen's modes). SELECT steps through the named
+list instead, and SAVE keeps the number in your own list (up to 16), which the PLAY page's SCALE knob reaches after
+the named scales.
+
+Choosing a scale by its decimal digits is a strange way to do it, and a useful one. The digits do not line up with
+the notes, so a knob does not add or remove one particular note. A turn of K4 often changes only the notes just
+above the key, and a turn of K2 or K1 lands on a rather different set. That makes it a way to wander through sets
+you would not have thought to pick, with the name on the screen when you land on a known one.
+
+**Hearing it.**
+
+- **CHORDS** (QUANT BASIC, the default): the white keys are the scale's degrees. A five-note scale has five degrees
+  to the octave, a nine-note one nine. The qualities on the black keys stay what they are; with QUANT FULL they
+  follow the scale too, which is where an unusual set shows its colour in harmony.
+- **NOTES** (QUANT BASIC or FULL): each key snaps to the nearest note of the scale, so the keyboard plays that scale
+  and nothing else.
+- **The ARP's SCALE mode** (the ARP layer, K1 MODE, the last of the modes): hold a note and the arpeggiator plays
+  random notes of the scale, from that note up OCTAVES octaves, never the same one twice in a row. This is an
+  unusual mode for an arpeggiator: it does not go through the notes you hold, it improvises on the scale above the
+  lowest of them. Leave it running and turn SEL's knobs: each new number is heard at once, as a line, without your
+  choosing its notes. RATE, GATE, OCTAVES, RHYTHM and FEEL shape it as they shape the other modes.
+- **A recording** plays in the scale set now: loop a phrase played in MAJOR and dial other numbers while it plays;
+  each note moves to the same degree of the new scale.
+
+**Where the numbers come from.** The same numbering runs through the [Music Suite](https://github.com/Enkerli/music-suite)'s
+tools ([docs/CONTEXT.md](CONTEXT.md)), and [Ian Ring's list](https://ianring.com/musictheory/scales/) describes all
+4096 sets by the same numbers: their names, their modes, which of them are scales in the usual sense. The page's
+scale editor ticks notes and shows the number, or the other way round. The reference is under
+[Scales: pitch-class sets](#scales-pitch-class-sets) below.
 
 ## The panel in three ideas
 
@@ -309,6 +355,10 @@ the settings stay as they are. The page needs the settings in 0.18's form: SAVE 
 - **MIDI in** (USB or the TRS jack) plays the sound with MPE: per-note pitch bend (the range from RPN 0, 48 by default
   on member channels), slide (CC 74 on a member channel, centred on 64), channel and poly pressure. mvane yard sends
   an MPE configuration message when a computer connects.
+- **Program Change** (0.20) picks a sound. Without Bank Select (or with CC0 at 0), it counts places on PRESETS' list:
+  program 0 is the first sound, and CC32 adds 128 for each step (CC32 1, program 4: the 133rd). With CC0 at 1 to 4,
+  it names a sound the way the recordings' MIDI files do (below), so it finds the same sound even after your
+  favourites have moved the list.
 - **Breath** (GLO, K1: POLY+BR or MONO+BR): CC 2 or CC 11 from a wind controller sets the level and the brightness;
   notes are silent until you blow (tried with a Diosynth). Each channel's breath is its own; the panel's keys follow
   the latest from any. POLY+BR plays the sound's voices, MONO+BR one, legato.
@@ -490,6 +540,11 @@ level 64 is 0 dB, a half dB a step), a Clipper sound `{"slot", "name", "sound" (
 - **REC** keeps a recording from the history: a tap, the last phrase; held, everything. Nothing is copied: it is
   protected in the history until you save it (FULL: SAVE if you play on until the history reaches it).
 - **PLAY** replays it through the current sound: try a recording through different sounds.
+- **Changes of sound** (0.20): turning PRESETS while you play is part of the recording. A recording with a change of
+  sound in it starts on the sound it started on and changes where you changed, each time it loops; a recording with
+  no change in it plays through whatever sound is on, as before. A change made just before a phrase is its opening
+  sound (it adds no silence ahead of it); one made after its last note belongs to the next recording. A change while
+  overdubbing goes into the layer. MIDI in's Program Change counts as a change of sound too.
 - **In any scale**: while a recording plays, change the KEY or the SCALE and it follows, each note to the same
   degree of the new scale (from C major to C minor, E becomes Eb). A scale with fewer or more tones takes the degrees
   in proportion.
@@ -509,6 +564,10 @@ level 64 is 0 dB, a half dB a step), a Clipper sound `{"slot", "name", "sound" (
   (stop PLAY first): Connect; the eight slots; a piano roll; **Download as MIDI** (one channel, each note's pressure
   as poly aftertouch), **MIDI with MPE channels**, **Download .mvt**; **Send a MIDI or .mvt file to this slot**;
   **Download all (ZIP)**; your sounds and scales; the settings, out and back.
+- **Changes of sound** are in both MIDI files as Bank Select and Program Change: CC0 says what kind of sound (1
+  YARD's, 2 your YARD sounds, 3 Clipper's, 4 your Clipper sounds), CC32 and the program its number in that kind.
+  Sent back to a slot, or played into MIDI in, they pick the same sound again. In a DAW they are ordinary program
+  changes, which another instrument will read its own way.
 - **.mvt** is mvane yard's own recording format, the recording whole as the FM-1 keeps and plays it (each event one
   32-bit word: the time since the one before, then a MIDI message). The MIDI files are made from it.
 - **The command line**: `python3 tools/yard.py take --slot 3`, `yard.py takes`, `yard.py put song.mid --slot 5`,

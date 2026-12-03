@@ -697,6 +697,21 @@ Where it comes from (2026-11-22): first hills, terrain, textures, a landscape wi
 playground, a schoolyard. This synth is meant for playful exploration, and *yard* says that. The *vane* is less tied
 to the image, yet does not disturb it.
 
+### M11: tuning and intonation (proposed, 2026-12-03)
+The suite's proposal, [TUNING.md](https://github.com/Enkerli/music-suite/blob/main/docs/TUNING.md), keeps the
+reference pitch, the tuning system and intonation in context apart. Here, in order of effort:
+- **Clipper's TUNING on a layer**: the system, ROOT, A4 (built in `app/clipper/src/voice.c`; mvane yard's panel does
+  not reach it). A `.scl` sent from the page for USER.
+- **The same per-key table for YARD and WINDCORE** (their pitch paths take a note number in floating point).
+  WindCore's own per-note corrections (`WC_CENTS`) to check by ear against it.
+- **Chord-aware just intonation in CHORDS mode** (M9's tuning half): the firmware knows the chord, its root and its
+  bass; MPE out carries the offsets.
+
+### Ideas, not yet tried (2026-12-03)
+- **Pitch-class sets on a drum kit.** With a kit mapped to the twelve classes, a set picks the pieces and the ARP
+  (SCALE mode, or a mode that walks the set in order) spreads one UPI rhythm over them. No drum sounds here yet:
+  MIDI out to a drum machine or a DAW first.
+
 ## Open questions for the maintainer
 - Where to find VIBE FM's SDK or converter (TheFirmwareHub's documentation, or its author).
 - "Full" quantization in Coral Flower: to the bar, the beat, or the next chord's slot?

@@ -5,23 +5,23 @@ A custom firmware for the M-VAVE FM-1, on [fm1-base](https://github.com/charlesv
 [docs/CONTEXT.md](docs/CONTEXT.md) for how it fits with the [Music Suite](https://github.com/Enkerli/music-suite) (Vane, ProgGenie, Serpe), and
 [CREDITS.md](CREDITS.md) for whose work it builds on: Coral Flower's chord mode, Clipper's synth, fm1-base.
 
-**What it is (0.18):** a lead, bass and chord instrument for the FM-1.
+**What it is (0.20):** a lead, bass and chord instrument for the FM-1.
 - **Pitch:** notes, or chords from any pitch-class set (all 4096; the named scales first, then up to 16 of yours) on the
-  white keys, their qualities latched and combined on the black keys as on Coral Flower, over a separate bass with
+  white keys (the manual's *Exploring scales* says how to find one), their qualities latched and combined on the black keys as on Coral Flower, over a separate bass with
   smooth voice leading.
 - **Sound:** YARD, mvane yard's own light synth (16 sounds, three on Vane's wavetables), WINDCORE, Vane's reed model (5 sounds, up to four horns), and Clipper's 337 factory sounds, with your own versions
   of both, effects and house effects; MPE in and out over USB; breath from a wind controller.
 - **The arpeggiator:** nine modes, VELO and FEEL, SOURCE (live, the recording, or both) and RHYTHM: patterns written in
   UPI, the notation of the suite's rhythm explorer, Serpe.
 - **A recorder that is always on:** play, then decide to keep it. Eight slots, looped, overdubbed, moved to another
-  key or scale as they play, out as MIDI. The history sleeps when you stop, so waiting costs nothing.
+  key or scale as they play, out as MIDI, with the changes of sound made while playing. The history sleeps when you stop, so waiting costs nothing.
 - **USB:** duplex audio and MIDI (from fm1-base); host to a USB MIDI device (a Diosynth).
 
 The controls, page by page and layer by layer: [docs/MANUAL.md](docs/MANUAL.md), or the one-page
 [cheat sheet](https://enkerli.github.io/mvane-yard/cheatsheet.html).
 
 MIDI in (USB, TRS) plays the synth with MPE: per-note pitch bend (bend range by RPN), slide (CC74 on a member
-channel), channel and poly pressure. It goes into the history too.
+channel), channel and poly pressure; Program Change (with Bank Select) changes the sound. It goes into the history too.
 
 ## Your take on the computer
 
