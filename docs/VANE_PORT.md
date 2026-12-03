@@ -279,3 +279,28 @@ cores, and the WindCore golden hash is a2a87578227b01cc as before.
 
 How much a subnormal costs the FM-1's FPU is not known from here. The xruns' timing (at releases, then gone) is what
 points to it. The test is a session of held chords on the FM-1, with the xrun count.
+
+### Continued: a released horn left on the wrong core
+
+The third session: hundreds of xruns on a single note after a big chord. On one core the take showed nothing (no
+subnormals; the note about a quarter of the chord's cost). The FM-1 has two: `synth_render` hands the upper half of
+the voices (horns 6 and 7) to the second core when one of them is sounding, judged by its gate or its level over
+1e-4. A released horn works on until a second of quiet (`wc_idle`), long after its level falls under 1e-4. So for
+most of that second the upper half counted as silent, and the first core rendered all four horns, twice its share
+with the chord held, while the single note played.
+
+The fix: an upper-half horn not yet at rest counts as sounding. The replay now emulates the two cores (the second
+core's job timed apart, a block costing the longer share). With the fix, through HORN:
+
+| take | worst second, before | after | slowest block, before | after |
+|---|---|---|---|---|
+| 11:00 | 29.2 us | 15.4 us | 42.1 us | 22.1 us |
+| 11:27 | 29.2 us | 15.5 us | 41.7 us | 25.1 us |
+| 12:07 | 23.9 us | 17.3 us | 41.7 us | 25.3 us |
+
+("Before" is with the subnormal fixes above: this is the split alone.) The seconds after a release now cost what the
+held chord did. The sound is unchanged: `yard-render`'s file is byte for byte the same, `yard-race` agrees on two
+threads (more blocks split now: 15,836 against 14,927), the golden hash is a2a87578227b01cc.
+
+All three reports came just after chords: isolated notes, the end of held chords, a note after a big chord. This,
+more than the subnormals, is probably what they shared.

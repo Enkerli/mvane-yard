@@ -827,8 +827,13 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     bk.morph = (float)prm[SP_MORPH] * (1.0f / 127.0f);
     bk.mmod = (float)prm[SP_MMOD] * (1.0f / 127.0f);
     bk.dmul = fm_exp2f(det * det * (0.3f / 12.0f) + 0.002f);   /* up to 30 cents sharp */
-    for (j = NVOICE / 2u; j < NVOICE; j++)   /* the upper half sounding: worth the second core */
-        busy |= vc[j].gate || vc[j].level >= 1e-4f;
+    for (j = NVOICE / 2u; j < NVOICE; j++) {   /* the upper half sounding: worth the second core */
+        int32_t k = bk.table == SYNTH_TABLE_WIND ? wind_slot(j) : -1;
+        /* (WINDCORE: a horn works until a second of quiet, long after its level falls under 1e-4; counted by its
+         * level, a released horn of the upper half went to the first core, beside the lower half's: after a chord,
+         * the first core rendered all four horns, twice its share, and a single note there gave xruns) */
+        busy |= vc[j].gate || vc[j].level >= 1e-4f || (k >= 0 && !wc_idle[k]);
+    }
     core2_ticks = 0;                     /* (before the job: it writes its own time) */
     if (busy && cpu2_run && cpu2_run(half_job, 0))
         handed = 1;

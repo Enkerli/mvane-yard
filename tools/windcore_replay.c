@@ -29,6 +29,19 @@ static float wind_buf_[SYNTH_WIND_BUF];
 static int32_t lr[2 * BLK];
 
 static int sub(float x) { return x != 0.0f && fabsf(x) < 1.17549435e-38f; }
+/* the FM-1's two cores, emulated: the job synth_render hands the second core runs here at once, timed apart; a
+ * block's time on the FM-1 is the longer of the two shares */
+static double now_s(void);
+static double job_s;
+static uint32_t handed;
+static int cpu2_run_(void (*fn)(uint32_t), uint32_t arg)
+{
+    double t0 = now_s();
+    fn(arg);
+    job_s += now_s() - t0, handed++;
+    return 1;
+}
+static int cpu2_wait_(void) { return 0; }
 static uint32_t subnormals(void)
 {
     uint32_t k, i, n = 0;
@@ -64,6 +77,7 @@ static uint32_t pass(uint32_t s, double *t, int first, uint32_t *subs)
     synth_wind_buffer(wind_buf_, SYNTH_WIND_BUF);
     synth_init(SYNTH_SOUNDS[s].p);
     synth_mode(SYNTH_SOUNDS[s].mono, 0);
+    synth_cores(cpu2_run_, cpu2_wait_);
     for (;;) {
         double t0;
         while (ev < nw) {        /* the events due by the end of this block (a take's times are milliseconds) */
@@ -81,9 +95,11 @@ static uint32_t pass(uint32_t s, double *t, int first, uint32_t *subs)
             }
         }
         DE_CLEAR();
+        job_s = 0.0;
         t0 = now_s();
         synth_render(lr, BLK, 4096u);
-        t[block] = now_s() - t0;
+        t0 = now_s() - t0 - job_s;       /* the first core's share; the second's is job_s */
+        t[block] = t0 > job_s ? t0 : job_s;
         if (first)
             horns_at[block] = (uint8_t)synth_wind_sounding(), subs[block] = subnormals() + (DE_SEEN() << 16);
         sample += BLK, block++;
