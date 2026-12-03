@@ -78,6 +78,13 @@ the shared FM-1 builder `zvenson/fm1-build`) builds the package from source, run
 build's provenance (which the FM-1 Firmware Hub checks) and publishes the release with `mvane-yard-X.Y.fwsc`,
 `firmware.json` and the `.rfm1`.
 
+**Version numbers.** A release is `X.Y` (its tag `vX.Y`). The builds between releases are named `X.Y.N+commit`:
+`X.Y` the release being prepared (`APP_VERSION` in `app/app.h`), `N` the commits since the latest release's tag, then
+the commit itself; that name is on the FM-1's screen, the page and the package's file. The last release before 0.20
+was 0.17.1; 0.18 and 0.19 were working stages, never released, and the docs still mark what came with them. Until
+0.20, builds kept the base 0.15 (so `0.15.29+9643893` is 29 commits after 0.17.1). After a release, the base moves to
+the next one.
+
 ## Licence
 
 GPL-3.0-only (see `LICENSE`), compatible with Clipper's and Coral Flower's (both GPL-3.0); credits in

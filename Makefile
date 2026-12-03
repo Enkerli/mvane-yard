@@ -177,6 +177,12 @@ windcore-golden:   # WindCore's output as one hash: the same before and after a 
 	$(B)/windcore_golden
 
 TAKE ?= take.mvt
+take-level:   # (0.20) a take's loudness, stretch by stretch, through the sounds it changed to (tools/take_level.py)
+	@mkdir -p $(B)
+	$(CC) -O2 -std=gnu99 -w -Ibase/include tools/take_level.c -o $(B)/take_level -lm
+	$(CC) -O2 -std=gnu99 -w -DPLAT_HOST -DTL_CLP -Iapp/clipper -Iapp/clipper/src -Iapp/clipper/gen -Iapp/clipper/hal -Ibase/include tools/take_level.c -o $(B)/take_level_clp -lm
+	python3 tools/take_level.py $(TAKE)
+
 SOUND ?= HORN
 windcore-replay:   # a take from the FM-1 (the "everything" archive's .mvt) through a sound, timed block by block
 	@mkdir -p $(B)
