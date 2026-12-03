@@ -2,7 +2,7 @@
 CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -Wsign-compare
 B = build/desktop
-.PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal windcore-golden
+.PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal windcore-golden windcore-replay
 check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test $(B)/upi_test
 	$(B)/harmony_demo
 	$(B)/rec_test
@@ -175,3 +175,10 @@ windcore-golden:   # WindCore's output as one hash: the same before and after a 
 	@mkdir -p $(B)
 	$(CC) -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Werror -Icore -Ibase/include tools/windcore_golden.c core/windcore.c -o $(B)/windcore_golden -lm
 	$(B)/windcore_golden
+
+TAKE ?= take.mvt
+SOUND ?= HORN
+windcore-replay:   # a take from the FM-1 (the "everything" archive's .mvt) through a sound, timed block by block
+	@mkdir -p $(B)
+	$(CC) -O2 -std=gnu99 -Wall -Wextra -Ibase/include tools/windcore_replay.c -o $(B)/windcore_replay -lm
+	$(B)/windcore_replay $(TAKE) $(SOUND)

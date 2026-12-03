@@ -408,7 +408,7 @@ static void control(wc_engine *e)
         e->pMTarget = (p->embMin + (1.0f - p->embMin) * bb) * e->lifeBreath;
         e->gTarget = share * e->pMTarget;
     }
-    e->scoopNow *= e->c_scoop;
+    e->scoopNow = fm_flush(e->scoopNow * e->c_scoop);
     {   /* zetaE (the embouchure's opening): its pow at this period's start and where pM will be at its end, ramped
          * between (pM moves smoothly: it eases toward pMTarget at gAtk or gRel a sample) */
         float kn = e->c_kn[e->pMTarget > e->pM ? 0 : 1], pm1, z0, z1;   /* (1 - g)^ctl */
@@ -639,7 +639,8 @@ WC_HOT static float tick_internal(wc_engine *e)
     e->uM *= 0.99995f;
     e->pPrev = pr;
     e->pC += e->gb * (pr - e->pC);
-    e->buf[e->w] = pr - pMinus;          /* the outgoing wave */
+    e->buf[e->w] = fm_flush(pr - pMinus);   /* the outgoing wave (below 1e-20 it is 0: a released horn's line
+                                             * would otherwise fill with subnormals, which an FPU computes slowly) */
     e->w = (int32_t)((uint32_t)(e->w + 1) & e->mask);
     for (i = 0; i < 2u; i++) {
         wc_mode *m = &e->mouth[i];
@@ -664,6 +665,9 @@ WC_HOT static float tick_internal(wc_engine *e)
     if (e->tick == 0u) {                 /* (once a control period: nothing denormal stays) */
         e->rx = fm_flush(e->rx), e->rv = fm_flush(e->rv), e->uM = fm_flush(e->uM), e->pC = fm_flush(e->pC);
         e->bz1 = fm_flush(e->bz1), e->bz2 = fm_flush(e->bz2), e->lp1 = fm_flush(e->lp1);
+        e->nz = fm_flush(e->nz), e->nzLo = fm_flush(e->nzLo), e->nzR = fm_flush(e->nzR), e->nzRlo = fm_flush(e->nzRlo);
+        for (i = 0; i < 2u; i++)         /* (the mouth's resonances ring down too) */
+            e->mouth[i].s1 = fm_flush(e->mouth[i].s1), e->mouth[i].s2 = fm_flush(e->mouth[i].s2);
     }
     return radiated + direct;
 }
@@ -685,7 +689,7 @@ static void respond_control(wc_engine *e)
         float tau = fm_maxf(0.002f, p->bloom / 2.3f);
         e->c_bloom = p->bloom, e->c_respK = 1.0f - fm_expf(-16.0f / (e->fs_host * tau));
     }
-    e->respS += e->c_respK * (e->breath - e->respS);
+    e->respS = fm_flush(e->respS + e->c_respK * (e->breath - e->respS));
     w = fm_clampf(1.0f - p->respond * (1.0f - e->respS), 0.0f, 1.0f);
     f0 = note_hz((float)(e->cur_note < 0 ? 60 : e->cur_note)) * 1.2f;
     fc = fm_minf(0.45f * e->fs_host, f0 * fm_powf(fm_maxf(1.0f, 12000.0f / f0), w * fm_sqrtf(w)));
@@ -730,6 +734,8 @@ WC_HOT float wc_tick(wc_engine *e)
         e->bl1 = fm_flush(e->bl1), e->bl2 = fm_flush(e->bl2), e->sh1 = fm_flush(e->sh1);
         for (i = 0; i < 5u; i++)
             e->peaks[i].z1 = fm_flush(e->peaks[i].z1), e->peaks[i].z2 = fm_flush(e->peaks[i].z2);
+        for (i = 0; i < 2u; i++)         /* (the vowel's filters: they held the output at 1e-42 after a release) */
+            e->vow[i].z1 = fm_flush(e->vow[i].z1), e->vow[i].z2 = fm_flush(e->vow[i].z2);
     }
     return y * e->outG;
 }

@@ -232,3 +232,24 @@ Nothing here changes the sound, except one glitch fixed (below). To check on the
 - **Silent taps skipped.** Every tap that had ever held a note computed its delay each control period (nine trigonometric calls). After four notes, three of them were silent and never read. Now only the taps that sound, or are fading in or out, compute theirs.
 - **The glitch, also in Vane's C++.** A tap just keyed was read before its delay was placed (up to 16 samples, at a delay of -1 plus a stale step: the wrong place in the line, faint). It is now not read until placed. This is fixed in both the port and Vane's `WindCore.h`; `make windcore-cmp` agrees as before (2x 0.01 cents, 1x 1.65 cents).
 - **`make windcore-golden`** renders a performance (both rates, four characters, a knob turned mid-note, slurs, a bend, a tongued repeat, a release) and prints a hash of its exact bits. With the glitch fixed, the hash is the same with the caches, without them, and without the tap skip (a2a87578227b01cc on the maintainer's Linux build machine). Changes meant to keep the sound exactly should keep the hash.
+
+## Fourth round (2026-12-03): xruns on single notes after a chord
+
+What was reported: chords of four horns held at about 50%, but isolated notes played just after a chord gave xruns
+(almost 300 in a short session).
+
+What the take showed (`make windcore-replay TAKE=recording3.mvt`, the session's own recording played through HORN):
+after a release, the horns' tails decayed into **subnormal floats** (below 1.2e-38) and stayed there. The mouth's two
+resonances, the vowel's two filters, the breath follower, the scoop and the noise filters were never flushed, and the
+delay line was refilled every sample from them. The output sat at about 1e-42 and never reached zero. A horn keeps
+working until it has heard a second of quiet, so for that second after a chord, all four horns computed subnormals.
+Many FPUs take far longer on those; x86 does by default. Up to 21 subnormal fields were seen at once, in the seconds
+just after each chord.
+
+The fix: these states go through `fm_flush` (below 1e-20 they are 0) once a control period, and so does the wave
+written to the delay line. Below 1e-20 is about -400 dB, far under anything heard: `make windcore-golden` gives the same
+hash as before (a2a87578227b01cc), and `make windcore-cmp` is unchanged.
+
+On this computer, after the fix: no subnormals anywhere in the take, and the mean block fell from 49 to 30 us. The
+slowest blocks move from run to run, so they are this computer's scheduler, not the code. The test on the FM-1 is the
+same session again: chords, then single notes, watching the xrun count.
