@@ -2,7 +2,7 @@
 CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -Wsign-compare
 B = build/desktop
-.PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal windcore-golden windcore-replay
+.PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal windcore-golden windcore-replay take-level glide-test
 check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test $(B)/upi_test
 	$(B)/harmony_demo
 	$(B)/rec_test
@@ -182,6 +182,13 @@ take-level:   # (0.20) a take's loudness, stretch by stretch, through the sounds
 	$(CC) -O2 -std=gnu99 -w -Ibase/include tools/take_level.c -o $(B)/take_level -lm
 	$(CC) -O2 -std=gnu99 -w -DPLAT_HOST -DTL_CLP -Iapp/clipper -Iapp/clipper/src -Iapp/clipper/gen -Iapp/clipper/hal -Ibase/include tools/take_level.c -o $(B)/take_level_clp -lm
 	python3 tools/take_level.py $(TAKE)
+
+glide-test:   # (0.20) which sounds glide, and how (the engines' own glide, a note's own bend, the legato glide in mono)
+	@mkdir -p $(B)
+	$(CC) -O2 -std=gnu99 -w -Ibase/include tools/glide_test.c -o $(B)/glide_test -lm
+	$(CC) -O2 -std=gnu99 -w -DPLAT_HOST -DTL_CLP -Iapp/clipper -Iapp/clipper/src -Iapp/clipper/gen -Iapp/clipper/hal -Ibase/include tools/glide_test.c -o $(B)/glide_test_clp -lm
+	$(B)/glide_test
+	$(B)/glide_test_clp
 
 SOUND ?= HORN
 windcore-replay:   # a take from the FM-1 (the "everything" archive's .mvt) through a sound, timed block by block

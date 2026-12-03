@@ -199,6 +199,11 @@ In order, each to judge by ear on the FM-1:
    **MPE glide. Done in 0.11-dev:** each moving voice's own glide, through its note's pitch bend (SPREAD: the
    highest voice up to four times the lowest's GLIDE); next, by ear: the order (low to high, or the widest leap
    longest), the curve.
+   **The legato glide. Done in 0.20:** that glide is now the only one, in every mode and on every engine (WINDCORE
+   had none; the sounds' own glide reached only free voices, so poly legato did not glide): a note glides when
+   what it follows still sounds (a chord, a held key, the ARP's step at GATE 100%), and starts fresh when detached.
+   `make glide-test` shows which sounds follow a note's own bend. Next: MIDI in's legato (an external controller's
+   notes on one channel), by ear.
 5. **Progressions on the device** (M3, ProgGenie) and music-suite's voice leading in C.
 6. **Chord memory and pads** (M2b), **parameter locks and gestures** (M4), **a compact take** (thinned controllers).
 7. **The sound list curated**: engines dropped or folded (asked: variety over count), which frees flash and RAM.

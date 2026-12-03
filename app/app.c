@@ -869,10 +869,15 @@ static void bus(uint32_t st, uint32_t d1, uint32_t d2, uint32_t to)
             rec_put(&hist, plat_ms(), (uint8_t)st, (uint8_t)d1, (uint8_t)d2);
         return;                          /* the ARP on: a note played joins its notes instead of sounding */
     }
+    if (kind == 0xB0u && d1 == SYNTH_CC_GLIDE && !ch)
+        d2 = 0;                          /* (0.20) the engines never glide on their own (an older take's CC5, MIDI in's):
+                                          * the legato glide is the glide */
     if (to & TO_SYNTH)
         synth_send(st, d1, d2);
-    if (to & TO_OUT)
-        plat_midi_send(kind >> 4 | st << 8 | d1 << 16 | d2 << 24, TO_USB);
+    if (to & TO_OUT) {
+        uint32_t os = !set.mpe_out && kind < 0xF0u ? kind : st;   /* (0.20) MPE OUT off: one channel out */
+        plat_midi_send(kind >> 4 | os << 8 | d1 << 16 | d2 << 24, TO_USB);
+    }
     if (to & TO_HIST)
         rec_put(&hist, plat_ms(), (uint8_t)st, (uint8_t)d1, (uint8_t)d2);
 }
@@ -1182,6 +1187,9 @@ static uint32_t arp_velocity(uint32_t k)
     arp_last_vel = (uint8_t)v;
     return (uint32_t)v;
 }
+static int glide_on(void);               /* (below, with the legato glide) */
+static uint32_t glide_ms(void);
+static void gl_start(uint32_t ch, int32_t semis, uint32_t dur, uint32_t to);
 static void arp_silence(void)            /* its sounding notes off */
 {
     uint32_t i;
@@ -1276,6 +1284,7 @@ static void arp_tick(uint32_t now)
     uint8_t idx[ARP_SEQ];
     int8_t oct[ARP_SEQ];
     uint32_t n, step, i, ioi;
+    int32_t from;
     if (arp.snd_n && (int32_t)(now - arp.off_ms) >= 0 && set.arp_gate < 100u)
         arp_silence();
     if (!arp.on || !arp.n) {
@@ -1306,6 +1315,9 @@ static void arp_tick(uint32_t now)
         ioi = upi_ioi(&arp.rhy, s);
         arp.accent = (uint8_t)upi_accent(&arp.rhy, arp.onsets++);
     }
+    /* (0.20) the step before, still sounding (GATE 100%, or a rest that let it ring): legato, the next one glides from
+     * it (one note a step; CHORD's steps: not) */
+    from = arp.snd_n == 1u && set.arp_mode != 7u && glide_on() ? (int32_t)arp.snd_note[0] : -1;
     arp_silence();                       /* (GATE 100%: legato, the last one held to here) */
     n = arp_run(idx, oct);
     if (set.arp_mode == 8u) {            /* SCALE (0.16): a random tone of the scale, from the lowest note held up
@@ -1330,6 +1342,8 @@ static void arp_tick(uint32_t now)
         arp.rnd = arp.rnd * 1664525u + 1013904223u;
         note = nc ? cand[(arp.rnd >> 16) % nc] : arp.note[lo];
         arp.pos = (int32_t)note;         /* (SCALE: pos is the last note itself) */
+        if (from >= 0)
+            gl_start(arp.ch[lo], from - (int32_t)note, glide_ms(), ARP_TO(arp.take[lo]));
         bus(0x90u | arp.ch[lo], note, arp_velocity(lo), ARP_TO(arp.take[lo]));
         arp.snd_note[0] = (uint8_t)note, arp.snd_ch[0] = arp.ch[lo], arp.snd_take[0] = arp.take[lo], arp.snd_n = 1;
     } else if (set.arp_mode == 7u) {     /* CHORD: all of them */
@@ -1372,6 +1386,8 @@ static void arp_tick(uint32_t now)
         arp.pos = p;
         k = idx[p], note = arp.note[k] + 12u * (uint32_t)oct[p];
         if (note <= 127u) {
+            if (from >= 0)
+                gl_start(arp.ch[k], from - (int32_t)note, glide_ms(), ARP_TO(arp.take[k]));
             bus(0x90u | arp.ch[k], note, arp_velocity(k), ARP_TO(arp.take[k]));
             arp.snd_note[0] = (uint8_t)note, arp.snd_ch[0] = arp.ch[k], arp.snd_take[0] = arp.take[k], arp.snd_n = 1;
         }
@@ -1466,12 +1482,11 @@ static void take_play(uint32_t at)       /* from its start, in the scale and key
     rec_play_start(&player, &take, at);
 }
 
-static uint32_t mpe_channel(void)        /* a member channel (MIDI 2..16): free longest, else the one with fewest notes;
-                                          * MPE OUT off: channel 1 */
+static uint32_t mpe_channel(void)        /* a member channel (MIDI 2..16): free longest, else the one with fewest notes
+                                          * (0.20: MPE OUT off too: inside, each note has its own bend for the legato
+                                          * glide; out, bus puts them all on channel 1) */
 {
     uint32_t c, best = 1, now = plat_ms();
-    if (!set.mpe_out)
-        return 0;
     for (c = 1; c < 16u; c++)
         if (ch_notes[c] < ch_notes[best] ||
             (ch_notes[c] == ch_notes[best] && now - ch_free_at[c] > now - ch_free_at[best]))
@@ -1673,6 +1688,8 @@ static struct {
     uint8_t vel[NKEYS], prs[NKEYS], prs_sent[NKEYS];
     uint32_t prs_at[NKEYS];
     uint8_t key_ch[NKEYS], key_note[NKEYS];
+    uint32_t key_seq[NKEYS];             /* (0.20) the order the keys went down (the legato glide's mono: the latest) */
+    uint32_t key_at[NKEYS];              /* (0.20) when each went down (the legato glide's poly: held a while) */
     int32_t chord_key;                   /* the key whose chord sounds (-1 none; held by HOLD: still set) */
     /* the black keys as Coral Flower's Lock: keys pressed together latch together (the qualities bank merges them:
      * chord_build_qualities; the other bank takes the last); the only latched key tapped again unlatches, and the
@@ -1725,40 +1742,68 @@ void app_say(const char *a, const char *b)
 
 static int32_t out_note(int32_t n) { return clamp(n + 12 * set.octave, 0, 127); }
 
-/* MPE glide (0.11, the maintainer 2026-11-22): with SPREAD up (and MPE OUT on), a chord's moving voices glide each in its own
- * time: a new note starts on its own channel bent to the pitch of the note it takes over (the nearest left), and the
- * bend comes back to 0 over its voice's time, the lowest voice fastest, the highest slowest (GLIDE the lowest's time,
- * SPREAD how much longer the highest's: up to four times). The bend is MIDI: YARD, Clipper and an MPE synth on MPE
- * OUT glide alike, and a take keeps the gesture. The engines' own glide stays off meanwhile (a uniform glide under
- * it would blur it). A chord let go is glided from for 2 s */
+/* The legato glide (0.20; MPE glide, 0.11, made the only glide). A note that comes while another still sounds, legato,
+ * starts on its own channel bent to the pitch of the note it comes from, and the bend eases back to 0 over GLIDE: a
+ * chord's moving voices from the notes they take over (the nearest pairs; SPREAD: the lowest fastest, the highest up
+ * to four times slower), a key pressed while others are held from one of theirs (mono: the latest; poly: the
+ * nearest), an ARP step from the one before while it still sounds (GATE 100%, or a rest that lets it ring). HOLD's
+ * chord sounds on, so the next one is legato. A detached note, nothing sounding before it, does not glide. The bend
+ * is MIDI, so YARD, WINDCORE, every Clipper engine and an MPE synth on MPE OUT glide alike, and a take keeps the
+ * gesture. The engines' own glide is off (CC5 0): theirs glided where they could, not where the playing was legato
+ * (YARD's and Clipper's poly glide took a free voice, so a note played over a held one never glided and a detached
+ * one did; WINDCORE had none; the maintainer 2026-12-03: "glide should happen anytime legato is involved") */
 #define GL_N (CHORD_MAX + 1u)
 static struct {
-    uint8_t ch, on;
+    uint8_t ch, on, hist;                /* hist: TO_HIST, or 0 (its note not recorded: an ARP step under a take) */
     int16_t off;                         /* the bend's start, in 1/64 semitone (0 at the end) */
     uint32_t t0, dur, last;
 } gl[GL_N];
 static uint8_t gl_from[GL_N], gl_nfrom, gl_src[GL_N];
-static uint32_t gl_from_ms;
-static int mpe_glide_on(void) { return set.spread && set.mpe_out && set.mode; }
+static int glide_on(void) { return knob[SP_GLIDE] != 0u; }
+static int32_t glide_range(void)          /* the widest glide: the bend's range (MPE OUT's, else the synths' 48) */
+{
+    return set.mpe_out ? (int32_t)BEND_RANGES[set.bend & 3u] : 48;
+}
 static uint32_t glide_ms(void)           /* GLIDE's time, as the synths have it: 5 ms .. 2 s (0: none) */
 {
     uint32_t g = knob[SP_GLIDE];
     return g ? (uint32_t)(5.0f * fm_exp2f((float)g * (8.6f / 127.0f))) : 0u;
 }
-static void gl_bend(uint32_t ch, int32_t off64)   /* a channel's bend, off64 / 64 semitones: the synths (48 a full
+static void gl_bend(uint32_t ch, int32_t off64, uint32_t hist)   /* a channel's bend, off64 / 64 semitones: the synths (48 a full
                                                    * bend, as theirs) and MPE OUT (its range) apart */
 {
     int32_t in = 8192 + off64 * 8192 / (48 * 64), out = 8192 + off64 * 8192 / ((int32_t)BEND_RANGES[set.bend & 3u] * 64);
     in = clamp(in, 0, 16383), out = clamp(out, 0, 16383);
-    bus(0xE0u | ch, (uint32_t)in & 0x7Fu, (uint32_t)in >> 7, TO_SYNTH | TO_HIST);
-    bus(0xE0u | ch, (uint32_t)out & 0x7Fu, (uint32_t)out >> 7, TO_OUT);
+    bus(0xE0u | ch, (uint32_t)in & 0x7Fu, (uint32_t)in >> 7, TO_SYNTH | hist);
+    if (set.mpe_out)                     /* (MPE OUT off: one channel out, so no note's own bend; the synth there glides
+                                          * as it does) */
+        bus(0xE0u | ch, (uint32_t)out & 0x7Fu, (uint32_t)out >> 7, TO_OUT);
 }
-static void glide_engines_to(uint32_t to)   /* the engines' own glide: GLIDE, or none under MPE glide (CC5: recorded,
-                                             * but at the start) */
+static void glide_engines_to(uint32_t to)   /* the engines' own glide: none, the legato glide is the glide (CC5 0:
+                                             * recorded, at the start) */
 {
-    uint32_t g = mpe_glide_on() ? 0u : knob[SP_GLIDE];
-    synth_set(SP_GLIDE, g);
-    bus(0xB0u, SYNTH_CC_GLIDE, g, to);
+    synth_set(SP_GLIDE, 0u);
+    bus(0xB0u, SYNTH_CC_GLIDE, 0u, to);
+}
+static void gl_start(uint32_t ch, int32_t semis, uint32_t dur, uint32_t to)   /* channel ch bent semis from its note
+                                                                  * (its note to come), eased back to 0 over dur ms; 0:
+                                                                  * not bent. to: the note's bus (recorded as it is) */
+{
+    uint32_t k, at = GL_N, had = 0, hist = to & TO_HIST;
+    for (k = 0; k < GL_N; k++)           /* (a glide still on this channel: replaced) */
+        if (gl[k].on && gl[k].ch == ch)
+            gl[k].on = 0, had = gl[k].hist | 1u;
+    for (k = 0; k < GL_N && at == GL_N; k++)
+        if (!gl[k].on)
+            at = k;
+    if (!semis || !dur || at == GL_N || mvane_abs(semis) > glide_range()) {
+        if (had)
+            gl_bend(ch, 0, had & TO_HIST);
+        return;
+    }
+    gl[at].ch = (uint8_t)ch, gl[at].on = 1, gl[at].hist = (uint8_t)hist, gl[at].off = (int16_t)(semis * 64);
+    gl[at].t0 = gl[at].last = plat_ms(), gl[at].dur = dur;
+    gl_bend(ch, semis * 64, hist);
 }
 static void glide_tick(void)             /* main loop: each gliding voice's bend, every 8 ms, eased back to 0 */
 {
@@ -1771,7 +1816,7 @@ static void glide_tick(void)             /* main loop: each gliding voice's bend
         t = now - gl[k].t0;
         if (t >= gl[k].dur) {
             gl[k].on = 0;
-            gl_bend(gl[k].ch, 0);
+            gl_bend(gl[k].ch, 0, gl[k].hist);
             continue;
         }
         if (now - gl[k].last < 8u)
@@ -1779,7 +1824,7 @@ static void glide_tick(void)             /* main loop: each gliding voice's bend
         gl[k].last = now;
         x = (float)t / (float)gl[k].dur;
         x = 1.0f - x * x * (3.0f - 2.0f * x);   /* (smoothstep: leaves gently, arrives gently) */
-        gl_bend(gl[k].ch, (int32_t)((float)gl[k].off * x));
+        gl_bend(gl[k].ch, (int32_t)((float)gl[k].off * x), gl[k].hist);
     }
 }
 
@@ -1788,10 +1833,6 @@ static void chord_release(void)
     uint32_t i;
     for (i = 0; i < ui.chord_n; i++)
         bus(0x80u | ui.chord_ch[i], ui.chord_note[i], 0, LIVE);
-    for (i = 0; i < ui.chord_n && i < CHORD_MAX + 1u; i++)   /* (MPE glide: the next chord glides from it) */
-        gl_from[i] = ui.chord_note[i];
-    if (ui.chord_n)
-        gl_nfrom = ui.chord_n, gl_from_ms = plat_ms();
     ui.chord_n = 0;
     ui.chord_key = -1;
     bus(0xD0u, 0, 0, LIVE);
@@ -1916,9 +1957,10 @@ static void chord_sound(void)
         for (i = 0; i < v.n; i++)
             notes[nn++] = (uint8_t)out_note(v.upper[i]);
     }
-    if (mpe_glide_on()) {                /* MPE glide: what the new notes glide from (what sounds, or what was let go
-                                          * less than 2 s ago), not kept */
+    if (glide_on()) {                    /* what the new notes glide from: what sounds and is not kept (a chord let go:
+                                          * nothing, the next one is detached) */
         uint32_t k;
+        gl_nfrom = 0;
         if (ui.chord_n) {
             gl_nfrom = 0;
             for (i = 0; i < ui.chord_n; i++) {
@@ -1928,12 +1970,11 @@ static void chord_sound(void)
                 if (!keep)
                     gl_from[gl_nfrom++] = ui.chord_note[i];
             }
-        } else if (plat_ms() - gl_from_ms > 2000u)
-            gl_nfrom = 0;
+        }
         for (k = 0; k < GL_N; k++)       /* (a voice still gliding: its channel let go below, at its new note) */
             if (gl[k].on) {
                 gl[k].on = 0;
-                gl_bend(gl[k].ch, 0);
+                gl_bend(gl[k].ch, 0, gl[k].hist);
             }
     }
     /* common tones hold; the voices that leave are released first, so the new ones glide from them */
@@ -1950,7 +1991,7 @@ static void chord_sound(void)
         uint8_t used[GL_N] = {0};
         for (j = 0; j < GL_N; j++)
             gl_src[j] = GL_N;
-        for (k = 0; k < nn && mpe_glide_on(); k++) {
+        for (k = 0; k < nn && glide_on(); k++) {
             int32_t bd = 999;
             uint32_t bj = GL_N, bk = GL_N;
             for (a = 0; a < nn; a++) {
@@ -1961,7 +2002,7 @@ static void chord_sound(void)
                     continue;
                 for (b = 0; b < gl_nfrom; b++) {
                     int32_t x = mvane_abs((int32_t)gl_from[b] - (int32_t)notes[a]);
-                    if (!used[b] && gl_from[b] && x < bd && x <= (int32_t)BEND_RANGES[set.bend & 3u])
+                    if (!used[b] && gl_from[b] && x < bd && x <= glide_range())
                         bd = x, bj = a, bk = b;
                 }
             }
@@ -1979,25 +2020,13 @@ static void chord_sound(void)
             chs[j] = ui.chord_ch[held];
         else {
             chs[j] = (uint8_t)mpe_channel();
-            if (mpe_glide_on()) {        /* bent to the note it comes from (gl_src), before it sounds */
-                uint32_t k, best = gl_src[j], rank = 0, lo = 0;
+            if (glide_on()) {            /* bent to the note it comes from (gl_src), before it sounds */
+                uint32_t k, best = gl_src[j], rank = 0;
                 int32_t d = best < GL_N ? (int32_t)gl_from[best] - (int32_t)notes[j] : 0;
-                if (best < GL_N) {
-                    for (k = 0; k < nn; k++)  /* its place among the chord's notes, low to high: its time */
-                        rank += notes[k] < notes[j], lo += 1u;
-                    for (k = 0; k < GL_N && gl[k].on; k++)
-                        ;
-                    if (k < GL_N && glide_ms()) {
-                        uint32_t span = nn > 1u ? nn - 1u : 1u;
-                        gl[k].ch = chs[j], gl[k].on = 1, gl[k].off = (int16_t)(d * 64);
-                        gl[k].t0 = gl[k].last = plat_ms();
-                        gl[k].dur = glide_ms() + glide_ms() * 3u * set.spread * rank / (127u * span);
-                        gl_bend(chs[j], d * 64);
-                    } else
-                        gl_bend(chs[j], 0);
-                } else
-                    gl_bend(chs[j], 0);  /* (no note to come from: from its own pitch, the channel's bend at 0) */
-                (void)lo;
+                uint32_t span = nn > 1u ? nn - 1u : 1u;
+                for (k = 0; k < nn; k++)  /* its place among the chord's notes, low to high: its time (SPREAD) */
+                    rank += notes[k] < notes[j];
+                gl_start(chs[j], d, glide_ms() + glide_ms() * 3u * set.spread * rank / (127u * span), LIVE);
             }
             bus(0x90u | chs[j], notes[j], ui.chord_vel, LIVE);
         }
@@ -3436,6 +3465,32 @@ static void in_remap_plan(void)
         in_remap[c] = (uint8_t)(t ? t : first < 16u ? first : c);
     }
 }
+/* (0.20) a key pressed while others are held: its note glides from one of theirs, mono (PLAY's MONO, or the sound's)
+ * the latest pressed (the voice is there), poly the nearest not yet taken by another key in this scan and held at
+ * least KEY_LEGATO_MS (a chord struck at once lands over a few ms: not legato); not while the ARP takes the keys (its
+ * steps glide) */
+#define KEY_LEGATO_MS 40u
+static uint32_t key_seq;
+static void key_glide(uint32_t k, uint32_t held, uint32_t *used, uint32_t now)
+{
+    uint32_t j, best = NKEYS;
+    int32_t bd = 999, d;
+    int mono = (set.play & 1u) || sound_mono();
+    if (!glide_on() || arp.on)
+        return;
+    for (j = 0; j < NKEYS; j++) {
+        if (!(held >> j & 1u) || (!mono && ((*used >> j & 1u) || now - ui.key_at[j] < KEY_LEGATO_MS)))
+            continue;
+        d = mvane_abs((int32_t)ui.key_note[j] - (int32_t)ui.key_note[k]);
+        if (mono ? best == NKEYS || ui.key_seq[j] > ui.key_seq[best] : d < bd)
+            best = j, bd = d;
+    }
+    if (best == NKEYS)
+        return;
+    *used |= 1u << best;
+    gl_start(ui.key_ch[k], (int32_t)ui.key_note[best] - (int32_t)ui.key_note[k], glide_ms(), LIVE);
+}
+
 static uint32_t midi_in_ch(uint32_t st)  /* the channel it plays on: its own, or its overdub's */
 {
     uint32_t c = st & 15u;
@@ -3452,7 +3507,7 @@ static uint32_t midi_in_ch(uint32_t st)  /* the channel it plays on: its own, or
 
 static void input(void)
 {
-    uint32_t keys, btn = plat_buttons(), k, pass, now = plat_ms(), pkt;
+    uint32_t keys, btn = plat_buttons(), k, pass, now = plat_ms(), pkt, held0, glused;
     int port;
     int32_t e;
     sq_recover();                        /* a lost event: the engine set right, once the render has caught up */
@@ -3484,7 +3539,7 @@ static void input(void)
             if (!bank[0])
                 sound_by_place(bank[1] * 128u + d1);
             else if (bank[0] <= 4u)
-                sound_by_code(pc_code16((uint32_t)(bank[0] - 1u) << 12 | ((uint32_t)bank[1] << 7 | d1) & 0x0FFFu));
+                sound_by_code(pc_code16((uint32_t)(bank[0] - 1u) << 12 | (((uint32_t)bank[1] << 7 | d1) & 0x0FFFu)));
             continue;
         }
         if (st >= 0x80u && st < 0xF0u) {
@@ -3494,6 +3549,7 @@ static void input(void)
     }
     touch_poll();
     keys = touch_keys();
+    held0 = ui.keys, glused = 0;
     for (pass = 0; pass < 2u * NKEYS; pass++) {   /* presses first, then releases: a chord change in one scan
                                                    * holds its common tones */
         uint32_t bit, v, releasing;
@@ -3511,6 +3567,8 @@ static void input(void)
             else {
                 ui.key_ch[k] = (uint8_t)mpe_channel();
                 ui.key_note[k] = (uint8_t)out_note((int32_t)(set.quant ? scale_snap(53u + k) : 53u + k));
+                ui.key_seq[k] = ++key_seq, ui.key_at[k] = now;
+                key_glide(k, held0 & keys & ~bit, &glused, now);
                 bus(0x90u | ui.key_ch[k], ui.key_note[k], ui.vel[k], LIVE);
             }
         } else if (releasing) {
@@ -4650,8 +4708,8 @@ int app_expect(const char *what, int *got)
         *got = (int)synth_split_blocks();
     else if (!strcmp(what, "clp_glide"))   /* Clipper's sound's GLIDE (the PLAY page's, given at each load) */
         *got = (int)clp_glide();
-    else if (!strcmp(what, "glide"))
-        *got = (int)synth_param(SP_GLIDE);
+    else if (!strcmp(what, "glide"))     /* GLIDE (the PLAY page's: the legato glide's time) */
+        *got = (int)knob[SP_GLIDE];
     else if (!strcmp(what, "dirty"))
         *got = set_dirty;
     else

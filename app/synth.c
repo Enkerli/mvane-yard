@@ -316,7 +316,9 @@ static void mono_to(uint32_t ch, uint32_t note, uint32_t vel, int legato)
         v->gate = 1;
         v->age = ++clock_age;
         onset_start(v, vel);             /* (a new note, not a legato one: its burst) */
-    }
+    } else if (ch != v->ch && bend[ch] != 0.0f)
+        v->base = v->target;             /* (0.20: legato onto a channel already bent, the app's legato glide: the bend
+                                          * is the glide, not a slide from the last note as well) */
     v->ch = (uint8_t)ch;
     v->note = (uint8_t)note;
     v->used = 1;

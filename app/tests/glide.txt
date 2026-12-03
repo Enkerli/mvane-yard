@@ -1,20 +1,13 @@
-# MPE glide (0.11): with SPREAD up and MPE OUT on, a chord's moving voices glide each in its own time, through each
-# note's own pitch bend; the engines' own glide is off meanwhile. app/build/host/mvane-yard_host app/tests/glide.txt app/build/host
+# The legato glide (0.20): GLIDE is one glide for every sound and every mode, the app's, through each note's own
+# pitch bend (inside, every note has its own channel, MPE OUT on or off). A note glides when it comes in legato: over
+# a chord still sounding (CHORDS, HOLD), over keys still held (NOTES: mono from the latest, poly from the nearest),
+# over the ARP's step still sounding (GATE 100). A detached note does not. The engines' own glide is off: it only
+# glided some sounds, in some modes. app/build/host/mvane-yard_host app/tests/glide.txt app/build/host
 wait 600
+expect glide 30
 expect spread 0
-expect engine_glide 30
-# SPREAD up (GLO on the SOUND page, K2)
-tap HOME
-wait 50
-press GLO
-turn K2 20
-release GLO
-wait 50
-tap HOME
-wait 50
-expect spread 80
 expect engine_glide 0
-# a chord, then another held over it: its moving voices glide (GLIDE 30: the lowest about 20 ms, the highest about 70)
+# CHORDS: a chord held over another glides (SPREAD 0: the voices together)
 key 0 down 100
 wait 100
 expect gliding 0
@@ -27,33 +20,32 @@ expect gliding 0
 key 0 up
 key 7 up
 wait 50
-# a chord let go: the next still glides from it (within 2 s)
+# a chord after the last was let go: detached, no glide
 key 4 down 100
 wait 10
-expect gliding >1
-wait 300
+expect gliding 0
 key 4 up
 wait 50
-# MPE OUT off: no glide (one channel: no note's own bend); the engines' glide back
+# SPREAD up (GLO on the SOUND page, K2): each voice in its own time; still none when detached
+tap HOME
+wait 50
 press GLO
-turn K3 -1
+turn K2 20
 release GLO
 wait 50
-expect mpe_out 0
-expect engine_glide 30
+tap HOME
+wait 50
+expect spread 80
+expect engine_glide 0
 key 0 down 100
 wait 100
 key 7 down 100
 wait 10
-expect gliding 0
+expect gliding >1
+wait 300
 key 0 up
 key 7 up
 wait 50
-press GLO
-turn K3 1
-release GLO
-wait 50
-# SPREAD back to 0: the engines' own glide, as before
 tap HOME
 wait 50
 press GLO
@@ -63,12 +55,126 @@ wait 50
 tap HOME
 wait 50
 expect spread 0
-expect engine_glide 30
+# MPE OUT off: still glides (inside, each note on its own channel; out, one channel and no glide's bends)
+press GLO
+turn K3 -1
+release GLO
+wait 50
+expect mpe_out 0
 key 0 down 100
 wait 100
 key 7 down 100
 wait 10
-expect gliding 0
+expect gliding >1
+wait 200
 key 0 up
 key 7 up
 wait 50
+press GLO
+turn K3 1
+release GLO
+wait 50
+expect mpe_out 1
+# HOLD: legato implied, each chord glides from the one it follows
+tapkey 25 90
+expect hold 1
+key 2 down 90
+wait 50
+key 2 up
+wait 200
+expect chord_n >2
+expect gliding 0
+key 4 down 90
+wait 10
+expect gliding >1
+key 4 up
+wait 200
+tapkey 25 90
+expect hold 0
+wait 100
+# NOTES, poly: a key pressed over a held one glides from it; a detached key does not
+turn ALGO -1
+wait 30
+expect mode 0
+key 7 down 100
+wait 100
+key 11 down 100
+wait 10
+expect gliding 1
+wait 200
+key 7 up
+key 11 up
+wait 100
+key 9 down 100
+wait 10
+expect gliding 0
+key 9 up
+wait 50
+# two keys a few ms apart, as a chord is struck: not legato (poly: a key held under 40 ms is not glided from)
+key 7 down 100
+key 11 down 100
+wait 10
+expect gliding 0
+key 7 up
+key 11 up
+wait 50
+# mono legato (GLO K1): from the latest key held
+press GLO
+turn K1 1
+release GLO
+expect play 1
+key 7 down 100
+wait 100
+key 11 down 100
+wait 10
+expect gliding 1
+wait 200
+key 11 up
+key 7 up
+wait 100
+key 9 down 100
+wait 10
+expect gliding 0
+key 9 up
+wait 50
+press GLO
+turn K1 -1
+release GLO
+expect play 0
+# the ARP: GATE 50, its steps detached, no glide
+tap ARP
+tap PLAY
+tap ARP
+wait 20
+expect arp 1
+key 7 down 100
+key 11 down 100
+wait 300
+expect gliding 0
+key 7 up
+key 11 up
+wait 200
+# GATE 100: each step over the last, gliding
+press ARP
+spin K3 10
+release ARP
+wait 20
+key 7 down 100
+key 11 down 100
+wait 140
+expect gliding 1
+wait 300
+key 7 up
+key 11 up
+wait 200
+press ARP
+spin K3 -10
+release ARP
+tap ARP
+tap PLAY
+tap ARP
+wait 20
+expect arp 0
+turn ALGO 1
+wait 30
+expect mode 1

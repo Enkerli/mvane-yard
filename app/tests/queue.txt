@@ -32,8 +32,8 @@ expect voices 0
 sound SAMPLE_CHOIR
 wait 300
 expect family 0
-# (the PLAY page's GLIDE reaches the new sound as it loads: not only when the knob turns)
-expect clp_glide >0
+# (the engine's own glide stays off as the new sound loads: the legato glide, the app's, is the glide, 0.20)
+expect clp_glide 0
 key 0 down 100
 wait 100
 flood 300 off

@@ -146,7 +146,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | Layer | K1 | K2 | K3 | K4 | SELECT |
 | --- | --- | --- | --- | --- | --- |
 | **GLO** on the PLAY page: SETTINGS | PLAY (POLY, MONO, POLY+BR, MONO+BR) | USB AUDIO (MASTER: at the volume; FULL: full level) | MPE OUT (ON, OFF) | BEND (12, 24, 48, 96) | the USB port: right, host to a MIDI device; left, a computer |
-| **GLO** on the SOUND page: MORE | PHONES MAX (100% to 10%) | SPREAD (MPE glide: OFF, 100% to 400%) | LOUD (OFF, +3 DB, +6 DB: the output's compressor) | POLY COMP (0.17.2: OFF, HALF, FULL) | |
+| **GLO** on the SOUND page: MORE | PHONES MAX (100% to 10%) | SPREAD (a chord's glide, voice by voice: OFF, 100% to 400%) | LOUD (OFF, +3 DB, +6 DB: the output's compressor) | POLY COMP (0.17.2: OFF, HALF, FULL) | |
 | **EDIT** on the PLAY page: CHORD | VOICING (CLOSE, OPEN, WIDE, PAIRS) | VOICES (3 to 6) | BASS (ON, OFF) | BANK (QUALITY, SCALE) | the chord type |
 | **EDIT** on the SOUND page, a YARD sound (four pages) | DETUNE / WAVE / ONSET / TABLE | SUB / PW / ONSET LVL / MORPH | RES / NOISE / LEVEL / MORPH BY | PLUCK / FILTER / - / - | the next page; SAVE keeps the sound |
 | **EDIT** on the SOUND page, a WINDCORE sound (four pages) | MOUTH / REED / CHIFF / ONSET | MOUTH STR / BODY / BLOOM / ONSET LVL | EMBOUCHURE / BELL / VIBRATO / LEVEL | AIR / RESPONSE / HORNS / - | the next page; SAVE keeps the sound |
@@ -193,6 +193,29 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
   hears each note's pressure apart); in CHORDS, the chord key's pressure goes to channel 1 and moves every voice.
 - **Black keys**: in NOTES, notes; in CHORDS, the chord's type (below). F#5 is HOLD in CHORDS.
 
+### GLIDE: legato glides, detached does not (0.20)
+
+GLIDE (the PLAY page, K4) is one glide for every sound and every mode: a note glides when it comes in **legato**,
+while what it follows is still sounding, and starts fresh when it is **detached**. GLIDE sets how long (OFF: none).
+
+- **CHORDS**: a chord played while the last still sounds glides from it, voice by voice (voice leading, below); a
+  chord after the last was let go starts fresh. With **HOLD**, every chord follows one still sounding: each glides.
+- **NOTES, poly**: a key pressed while others are held glides from the nearest of them (a chord of keys pressed over
+  another glides voice by voice). A key held less than 40 ms is not glided from, so a chord struck at once does not
+  glide into itself.
+- **NOTES, mono** (PLAY's MONO, or a mono sound): a key pressed while others are held glides from the latest.
+- **ARP**: a step glides from the one before when that one still sounds: GATE 100%. At lower GATE the steps are
+  detached and do not glide. CHORD mode's steps are chords: they do not glide.
+
+It works the same on YARD, WINDCORE and Clipper's sounds: each new note starts bent to the note it follows and eases
+back (its own pitch bend, on its own channel, which every engine follows). The sounds' own glide is off, since it
+glided only some sounds, in some modes. A recording keeps the glides as they sounded. With MPE OUT on, an MPE synth
+on the output glides alike; with MPE OUT off the output is one channel, and the glides stay inside.
+
+MIDI in plays without glide: its notes come as they are (an MPE controller's own bends still move them), and CC 5
+(glide time) on channel 1 is left out. A recording made before 0.20 plays with the glides it recorded (MPE glide's,
+with SPREAD up), not with the sounds' own glide it had then.
+
 ### CHORDS
 
 - **Black keys** pick the chord type and stay latched (lit). A chord sounding takes the new type at once.
@@ -215,10 +238,8 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
   two chords share are held, the moving voices glide (GLIDE sets how long).
 - **Voicings** (EDIT: VOICING): CLOSE (within about an octave), OPEN (drop-2-like), WIDE (every gap a fourth or
   more), PAIRS (the 3rd and 7th low, the root and 5th above: two pairs of fifths; more voices on top).
-- **MPE glide** (GLO on SOUND: SPREAD up; MPE OUT on): each moving voice glides in its own time, the lowest in
-  GLIDE's, the highest up to four times longer, so a change of chord blooms rather than moving as a block. It is
-  plain MPE (each new note starts bent to the note it takes over and eases back), so YARD, Clipper and an MPE synth on
-  MPE OUT glide alike, and a recording keeps it. SPREAD OFF: the sounds' own glide.
+- **SPREAD** (GLO on SOUND): each moving voice glides in its own time, the lowest in GLIDE's, the highest up to four
+  times longer, so a change of chord blooms rather than moving as a block. SPREAD OFF: the voices together.
 
 ### QUANT (to the scale, not in time; as Coral Flower's)
 
@@ -365,8 +386,8 @@ the settings stay as they are. The page needs the settings in 0.18's form: SAVE 
 - **While a recording plays**, MIDI in moves out of its way: what comes in on channel 1 or on a channel the recording
   uses goes to a member channel it does not use, the highest free first, so each overdub from a one-channel
   controller lands on a channel of its own.
-- **MONO** is legato: a note played over a held one slides to it without restarting the envelope; letting it go
-  returns to the note still held.
+- **MONO** is legato: a note played over a held one moves to it without restarting the envelope (gliding, from the
+  panel's keys: GLIDE above); letting it go returns to the note still held.
 
 ## Sounds
 
@@ -463,7 +484,7 @@ them. They answer MPE, pressure, the mod wheel, expression, sustain, breath and 
 release, 73 attack, 74 cutoff, 75 decay, 5 glide, 16 to 19 the macros). A sound that pressure or slide left unchanged
 as Clipper made it gets them routed when it loads (pressure to its tone and a little to its level, slide to its
 tone). Each is trimmed (0.16) so that ordinary playing comes out at one loudness, the hardest playing limited 6 dB at
-most (`make clp-trim`). The PLAY page's GLIDE applies to every sound as it loads.
+most (`make clp-trim`). Their own glide stays off: GLIDE is the legato glide, for every sound (above).
 
 **LEVEL** (0.17.1), as YARD's: EDIT on the SOUND page, its third page, K3: the sound's own level over its measured
 one, half a dB a turn, -18 to +11.5 dB, CC 29 (64: 0 dB; recorded, and a recording made on YARD sets it too). Each

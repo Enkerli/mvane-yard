@@ -141,8 +141,9 @@ key 0 up
 wait 900
 expect layers 1
 expect playing 1
-expect take <24
-# (9 words before: the layer adds F3 and its marks, not the ARP's steps, some 30 a pass)
+expect take <34
+# (25: the recording's notes and their glides, from C to E to G as they were played over each other, and the layer's
+# F3 and its marks; not the ARP's steps, some 30 a pass, nor their glides)
 expect arp_n >2
 wait 950
 expect playing 1
