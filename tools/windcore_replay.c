@@ -14,6 +14,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef __SSE__
+#include <xmmintrin.h>   /* (x86: its flag for a subnormal operand, any variable, anywhere in the render) */
+#define DE_CLEAR() _mm_setcsr(_mm_getcsr() & ~2u)
+#define DE_SEEN() ((_mm_getcsr() >> 1) & 1u)
+#else
+#define DE_CLEAR() ((void)0)
+#define DE_SEEN() 0u
+#endif
 #include "../app/synth.c"
 
 static float wind_buf_[SYNTH_WIND_BUF];
@@ -44,19 +52,59 @@ static double now_s(void)
     return (double)t.tv_sec + 1e-9 * (double)t.tv_nsec;
 }
 
+/* one pass of the take: each block's time into t[]; on the first pass, the horns sounding and each block's events */
+static uint32_t *w, nw, len_ms;
+/* subs[]: the horns' subnormal fields, and (bit 16) whether the processor met any subnormal in the block */
+static uint8_t *horns_at, *ev_at, *off_at;
+static uint32_t pass(uint32_t s, double *t, int first, uint32_t *subs)
+{
+    uint32_t ev = 0, t_ms = 0, block = 0;
+    uint64_t sample = 0;
+    synth_rate(48000.0f);
+    synth_wind_buffer(wind_buf_, SYNTH_WIND_BUF);
+    synth_init(SYNTH_SOUNDS[s].p);
+    synth_mode(SYNTH_SOUNDS[s].mono, 0);
+    for (;;) {
+        double t0;
+        while (ev < nw) {        /* the events due by the end of this block (a take's times are milliseconds) */
+            uint32_t x = w[ev], st = (x >> 16) & 0xFFu, gap = st ? x >> 24 : ((x >> 24) << 16 | (x & 0xFFFFu));
+            if ((uint64_t)(t_ms + gap) * 48u > sample + BLK)
+                break;
+            t_ms += gap, ev++;
+            if (st) {
+                uint32_t d1 = (x >> 8) & 0x7Fu, d2 = x & 0x7Fu;
+                if (first && (st & 0xF0u) != 0xD0u)
+                    ev_at[block]++;
+                if (first && ((st & 0xF0u) == 0x80u || ((st & 0xF0u) == 0x90u && !d2)))
+                    off_at[block]++;
+                synth_event(st, d1, d2);
+            }
+        }
+        DE_CLEAR();
+        t0 = now_s();
+        synth_render(lr, BLK, 4096u);
+        t[block] = now_s() - t0;
+        if (first)
+            horns_at[block] = (uint8_t)synth_wind_sounding(), subs[block] = subnormals() + (DE_SEEN() << 16);
+        sample += BLK, block++;
+        if (ev >= nw && sample > (uint64_t)(len_ms + 3000u) * 48u)
+            return block;
+    }
+}
+
 int main(int argc, char **argv)
 {
     const char *sound = argc > 2 ? argv[2] : "HORN";
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : 0;
-    uint32_t hdr[4], *w, s, i, ev = 0, t_ms = 0, block = 0, sec_blocks = 0, sec_sub = 0, sec_horns = 0;
-    double sec_max = 0.0, sec_sum = 0.0, all_max = 0.0, all_sum = 0.0;
-    uint64_t sample = 0;
+    uint32_t hdr[4], s, b, r, nb = 0, cap, *subs, sec;
+    double *best, *t, all_sum = 0.0;
     if (!f || fread(hdr, 4, 4, f) != 4 || hdr[0] != 0x3154564Du) {
         fprintf(stderr, "usage: windcore_replay take.mvt [SOUND]\n");
         return 1;
     }
-    w = malloc(4u * hdr[2]);
-    if (!w || fread(w, 4, hdr[2], f) != hdr[2])
+    nw = hdr[2], len_ms = hdr[3];
+    w = malloc(4u * nw);
+    if (!w || fread(w, 4, nw, f) != nw)
         return 1;
     fclose(f);
     for (s = 0; s < sizeof SYNTH_SOUNDS / sizeof SYNTH_SOUNDS[0]; s++)
@@ -66,41 +114,43 @@ int main(int argc, char **argv)
         fprintf(stderr, "no sound %s\n", sound);
         return 1;
     }
-    synth_rate(48000.0f);
-    synth_wind_buffer(wind_buf_, SYNTH_WIND_BUF);
-    synth_init(SYNTH_SOUNDS[s].p);
-    synth_mode(SYNTH_SOUNDS[s].mono, 0);
-    printf("%s: %u events, %.1f s, %s, blocks of %u at 48 kHz\n", argv[1], hdr[2], hdr[3] / 1000.0, sound, BLK);
-    printf("  sec  slowest/mean block  horns  subnormals (a block's worst)\n");
-    for (;;) {
-        double t0, dt;
-        uint32_t sb, horns;
-        /* the events due by the end of this block (a take's times are milliseconds) */
-        while (ev < hdr[2]) {
-            uint32_t x = w[ev], st = (x >> 16) & 0xFFu, gap = st ? x >> 24 : ((x >> 24) << 16 | (x & 0xFFFFu));
-            if ((uint64_t)(t_ms + gap) * 48u > sample + BLK)
-                break;
-            t_ms += gap, ev++;
-            if (st)
-                synth_event(st, (x >> 8) & 0x7Fu, x & 0x7Fu);
-        }
-        t0 = now_s();
-        synth_render(lr, BLK, 4096u);
-        dt = now_s() - t0;
-        sample += BLK, block++, sec_blocks++;
-        sec_max = dt > sec_max ? dt : sec_max, sec_sum += dt, all_sum += dt, all_max = dt > all_max ? dt : all_max;
-        sb = subnormals(), horns = synth_wind_sounding();
-        sec_sub = sb > sec_sub ? sb : sec_sub, sec_horns = horns > sec_horns ? horns : sec_horns;
-        if (sample % 48000u < BLK) {
-            printf("  %3u  %6.1f / %4.1f us      %u     %u\n", (unsigned)(sample / 48000u), sec_max * 1e6,
-                   sec_sum / sec_blocks * 1e6, sec_horns, sec_sub);
-            sec_max = sec_sum = 0.0, sec_blocks = sec_sub = sec_horns = 0;
-        }
-        if (ev >= hdr[2] && sample > (uint64_t)(hdr[3] + 3000u) * 48u)
-            break;
+    cap = (len_ms + 4000u) * 48u / BLK + 2u;
+    best = malloc(cap * sizeof *best), t = malloc(cap * sizeof *t), subs = malloc(cap * 4u);
+    horns_at = calloc(cap, 1), ev_at = calloc(cap, 1), off_at = calloc(cap, 1);
+    /* the take five times, each block's fastest kept: this computer's interruptions gone, the code's own cost left */
+    for (r = 0; r < 5u; r++) {
+        nb = pass(s, t, r == 0, subs);
+        for (b = 0; b < nb; b++)
+            best[b] = r == 0 || t[b] < best[b] ? t[b] : best[b];
     }
-    (void)i;
-    printf("all: %u blocks, slowest %.1f us, mean %.1f us (the FM-1's budget a block: %.0f us)\n", block, all_max * 1e6,
-           all_sum / block * 1e6, BLK / 48000.0 * 1e6);
+    printf("%s: %u events, %.1f s, %s, blocks of %u at 48 kHz (each block's fastest of 5 runs)\n", argv[1], nw,
+           len_ms / 1000.0, sound, BLK);
+    printf("  sec  slowest/mean block  horns  subnormals  releases  (blocks meeting subnormals)\n");
+    for (sec = 0; sec * 750u < nb; sec++) {
+        double mx = 0.0, sum = 0.0;
+        uint32_t n = 0, h = 0, sb = 0, off = 0, de = 0;
+        for (b = sec * 750u; b < nb && b < (sec + 1u) * 750u; b++, n++) {
+            mx = best[b] > mx ? best[b] : mx, sum += best[b];
+            h = horns_at[b] > h ? horns_at[b] : h, off += off_at[b];
+            sb = (subs[b] & 0xFFFFu) > sb ? subs[b] & 0xFFFFu : sb, de += subs[b] >> 16;
+        }
+        printf("  %3u  %6.1f / %4.1f us      %u     %3u        %u        %u\n", sec, mx * 1e6, sum / n * 1e6, h, sb, off, de);
+    }
+    /* the slowest blocks, and what had just happened */
+    printf("the 12 slowest blocks: time, cost, horns, events in the 4 blocks before (releases)\n");
+    for (r = 0; r < 12u; r++) {
+        uint32_t m = 0, e = 0, o = 0, j;
+        for (b = 1; b < nb; b++)
+            if (best[b] > best[m])
+                m = b;
+        for (j = m >= 4u ? m - 4u : 0u; j <= m; j++)
+            e += ev_at[j], o += off_at[j];
+        printf("  %7.3f s  %6.1f us  %u  %u (%u)\n", m * (double)BLK / 48000.0, best[m] * 1e6, horns_at[m], e, o);
+        best[m] = -best[m];
+    }
+    for (b = 0; b < nb; b++)
+        all_sum += fabs(best[b]);
+    printf("all: %u blocks, mean %.1f us (the FM-1's budget a block: %.0f us)\n", nb, all_sum / nb * 1e6,
+           BLK / 48000.0 * 1e6);
     return 0;
 }

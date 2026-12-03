@@ -253,3 +253,29 @@ hash as before (a2a87578227b01cc), and `make windcore-cmp` is unchanged.
 On this computer, after the fix: no subnormals anywhere in the take, and the mean block fell from 49 to 30 us. The
 slowest blocks move from run to run, so they are this computer's scheduler, not the code. The test on the FM-1 is the
 same session again: chords, then single notes, watching the xrun count.
+
+### Continued: the voices' own envelopes and smoothers
+
+The next session gave more xruns, now heard at the end of held chords. The flushes above had covered WindCore's fields,
+but the subnormals came from earlier in the chain, in synth.c: each voice's release envelope (`level`) and its
+pressure smoothers (`sp`, `sp1`) decay toward 0 after a release, and the level becomes the horn's breath. The count
+above looked only at WindCore's fields, so it missed them. The claim above ("no subnormals anywhere in the take") was
+wrong.
+
+The replay now asks the processor itself (x86's flag for a subnormal operand, any variable) and keeps each block's
+fastest of five runs, so this computer's interruptions drop out. For the second take, through HORN:
+
+- before: in the second after each chord's release, every block met subnormals and the mean block rose from about 30 to
+  47 to 50 us (four horns releasing cost half again as much as four horns held);
+- after (`level`, `br`, `sp`, `sb` and their first stages flushed once in 16 samples in `wind_voice`): no block meets a
+  subnormal, and the seconds after a release cost what the held chord did. The take's mean block: 30.5 to 24.0 us.
+
+The same was true of every YARD sound (13,000 to 32,000 of the take's 42,700 blocks), from the same smoothers, PLUCK's
+contour and the voice filter's state. These are flushed in the YARD voices' loop too. The x86 denormal-trap run of the
+take (each subnormal operand's source line) finds none left, except CLAV's last envelope steps (32 in 54 s).
+
+The sound is unchanged: `make yard-render`'s 21 sounds are byte for byte the same file, `yard-race` agrees on two
+cores, and the WindCore golden hash is a2a87578227b01cc as before.
+
+How much a subnormal costs the FM-1's FPU is not known from here. The xruns' timing (at releases, then gone) is what
+points to it. The test is a session of held chords on the FM-1, with the xrun count.

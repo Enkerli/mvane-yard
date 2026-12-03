@@ -540,6 +540,10 @@ WC_HOT static void wind_voice(voice_t *v, uint32_t k, float *acc)   /* (the FM-1
         v->br1 += (bt - v->br1) * 0.15f, v->br += (v->br1 - v->br) * 0.15f;
         v->sp1 += (p - v->sp1) * 0.04f, v->sp += (v->sp1 - v->sp) * 0.04f;
         v->sb1 += (b - v->sb1) * 0.04f, v->sb += (v->sb1 - v->sb) * 0.04f;
+        /* (after a release these decay toward 0 and, unflushed, go subnormal: the level and the pressure became the
+         * horn's breath, and four horns computing on subnormals cost twice as much, at the end of every chord) */
+        v->level = fm_flush(v->level), v->br1 = fm_flush(v->br1), v->br = fm_flush(v->br);
+        v->sp1 = fm_flush(v->sp1), v->sp = fm_flush(v->sp), v->sb1 = fm_flush(v->sb1), v->sb = fm_flush(v->sb);
         WC_FAR(wc_set_pitch)(e, (float)v->note, v->sb);   /* (once in 16: from the flash) */
         for (i = i0; i < end; i++) {
             float y;
@@ -656,6 +660,11 @@ static void render_voices(uint32_t j0, uint32_t j1, float *acc)
             v->sp1 += (p - v->sp1) * 0.04f, v->sp += (v->sp1 - v->sp) * 0.04f;   /* two stages, ~9 ms each */
             v->ss1 += (slide[v->ch] - v->ss1) * 0.04f, v->ss += (v->ss1 - v->ss) * 0.04f;
             v->sb1 += (b - v->sb1) * 0.04f, v->sb += (v->sb1 - v->sb) * 0.04f;
+            /* (the smoothers decay toward 0 when a control returns there, and PLUCK's contour on a long note: below
+             * 1e-20 they are 0, or every sample after computes on subnormals, twice as slow; as wind_voice) */
+            v->br1 = fm_flush(v->br1), v->br = fm_flush(v->br), v->sp1 = fm_flush(v->sp1), v->sp = fm_flush(v->sp);
+            v->ss1 = fm_flush(v->ss1), v->ss = fm_flush(v->ss), v->sb1 = fm_flush(v->sb1), v->sb = fm_flush(v->sb);
+            v->cont = fm_flush(v->cont), v->ic1 = fm_flush(v->ic1), v->ic2 = fm_flush(v->ic2), v->lp = fm_flush(v->lp);
             if (v->sb != v->mul_of)      /* (a bend at rest costs nothing) */
                 v->mul = fm_exp2f(v->sb * (1.0f / 12.0f)), v->mul_of = v->sb;
             mul = v->mul;
