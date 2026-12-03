@@ -132,6 +132,7 @@ void wc_prepare(wc_engine *e, float host_rate, uint32_t os, float *buf, uint32_t
         e->seed = 74565u;
     e->fs_host = host_rate;
     e->os = os == 2u ? 2u : 1u;
+    e->ctl = e->os == 2u ? WC_CTL : WC_CTL1;   /* (its control period: as the C++ at 2x; at 1x, half as often) */
     e->fs = host_rate * (float)e->os;
     e->T = 1.0f / e->fs;
     e->buf = buf;
@@ -151,6 +152,7 @@ void wc_reset(wc_engine *e)
         e->buf[i] = 0.0f;
     e->w = 0, e->uM = 0, e->pPrev = 0, e->pC = 0, e->rx = 0, e->rv = 0, e->gamma = 0;
     e->pM = e->pMTarget = e->p.embMin, e->tongue = e->tongue_target = 0;
+    e->ipM = 1.0f / fm_maxf(1e-9f, e->pM), e->burstInv = 1.0f;   /* (embMin: pM never below it) */
     e->lp1 = 0, e->bz1 = e->bz2 = 0, e->nz = 0;
     for (i = 0; i < 2u; i++) {
         wc_mode z = {0, 0, 0, 0, 0, 0};
@@ -224,7 +226,7 @@ static float zeta_of(const wc_engine *e, float pM)
 static void control(wc_engine *e)
 {
     const wc_params *p = &e->p;
-    float dt = (float)WC_CTL * e->T;
+    float dt = (float)e->ctl * e->T;
     float sm = 1.0f - fm_expf(-dt / fm_maxf(1e-4f, p->glide));
     float key = 1.0f - fm_expf(-dt / fm_maxf(1e-4f, p->keyTime * 0.4f));
     uint32_t i;
@@ -350,7 +352,7 @@ static void control(wc_engine *e)
         e->pMTarget = (p->embMin + (1.0f - p->embMin) * bb) * e->lifeBreath;
         e->gTarget = share * e->pMTarget;
     }
-    e->scoopNow *= fm_expf(-(float)WC_CTL * e->T / 0.045f);
+    e->scoopNow *= fm_expf(-(float)e->ctl * e->T / 0.045f);
     e->gAtk = 1.0f - fm_expf(-e->T / fm_maxf(1e-4f, p->breathAttack + p->weight));
     e->gRel = 1.0f - fm_expf(-e->T / fm_maxf(1e-4f, p->breathRelease + 0.5f * p->weight));
     e->tUp = e->T / fm_maxf(1e-4f, p->tongueTime), e->tDown = e->T / fm_maxf(1e-4f, p->tongueStop);
@@ -359,11 +361,11 @@ static void control(wc_engine *e)
          * between (pM moves smoothly: it eases toward pMTarget at gAtk or gRel a sample) */
         float g = e->pMTarget > e->pM ? e->gAtk : e->gRel, k1 = 1.0f - g, kn = k1, pm1, z0, z1;
         uint32_t m;
-        for (m = 1u; m < WC_CTL; m <<= 1)
-            kn *= kn;                    /* (1 - g)^16 */
+        for (m = 1u; m < e->ctl; m <<= 1)
+            kn *= kn;                    /* (1 - g)^ctl */
         pm1 = e->pMTarget + (e->pM - e->pMTarget) * kn;
         z0 = zeta_of(e, e->pM), z1 = zeta_of(e, pm1);
-        e->zetaE = z0, e->zeta_inc = (z1 - z0) * (1.0f / (float)WC_CTL);
+        e->zetaE = z0, e->zeta_inc = (z1 - z0) / (float)e->ctl;
     }
 
     {   /* the taps' delays (pitch, bend, the tuning table) */
@@ -382,7 +384,7 @@ static void control(wc_engine *e)
             if (t->d < 0.0f)
                 t->d = D, t->d_inc = 0.0f;
             else
-                t->d_inc = (D - t->d) * (1.0f / (float)WC_CTL);
+                t->d_inc = (D - t->d) / (float)e->ctl;
         }
         ni = clampi(e->cur_note, 0, 127);
         og = p->outGain * fm_exp2f(gain_db(e, ni) * (3.32192809f / 20.0f));
@@ -478,7 +480,7 @@ WC_HOT static float tick_internal(wc_engine *e)
     uint32_t i;
     if (e->tick == 0)
         WC_FAR(control)(e);
-    e->tick = (e->tick + 1u) % WC_CTL;
+    e->tick = e->tick + 1u < e->ctl ? e->tick + 1u : 0u;
 
     /* the bore: what comes back from the open end */
     for (i = 0; i < WC_TAPS; i++) {
@@ -491,7 +493,10 @@ WC_HOT static float tick_internal(wc_engine *e)
             t->d += t->d_inc;
         gsum += t->g;
     }
-    if (gsum > 0.0f) {
+    if (gsum > 0.0f && e->taps[e->cur_tap < 0 ? 0 : e->cur_tap].g == gsum) {
+        pin = read_tap(e, e->taps[e->cur_tap < 0 ? 0 : e->cur_tap].d);   /* one tap sounding (a held note): its
+                                                                        * share is 1, no division */
+    } else if (gsum > 0.0f) {
         float ssum = 0.0f;
         for (i = 0; i < WC_TAPS; i++)
             if (e->taps[i].g > 0.0f) {
@@ -521,7 +526,8 @@ WC_HOT static float tick_internal(wc_engine *e)
     else if (e->tongue_was_low && e->tongue > 0.05f) {
         e->tongue_was_low = 0;
         if (p->chiff > 0.0f)
-            e->burstT = 0.0f, e->burstAmp = p->chiff, e->burstTau = fm_maxf(0.001f, p->chiffTime);
+            e->burstT = 0.0f, e->burstAmp = p->chiff, e->burstTau = fm_maxf(0.001f, p->chiffTime),
+            e->burstInv = 1.0f / e->burstTau;
         e->scoopNow = p->scoop;
     }
 
@@ -557,7 +563,7 @@ WC_HOT static float tick_internal(wc_engine *e)
     if (e->burstAmp > 0.0f) {
         float xb, env, c, share, air, reed;
         e->burstT += e->T;
-        xb = e->burstT / e->burstTau;
+        xb = e->burstT * e->burstInv;
         env = e->burstAmp * xb * fm_expf(1.0f - xb) * fm_sqrtf(fm_maxf(0.0f, e->gamma));   /* grows with breath */
         c = fm_clampf(p->chiffColor, 0.0f, 1.0f);
         share = 0.25f + c * (p->chiffDirect - 0.25f);   /* reed: a quarter heard directly; air: chiffDirect */
@@ -592,7 +598,10 @@ WC_HOT static float tick_internal(wc_engine *e)
         lp = m->s2 + m->g * bp;
         m->s2 = lp + m->g * bp;
     }
-    e->rv += e->wr * (e->wr * (-dp / e->pM - e->rx) - e->qr * e->rv);   /* rv: the velocity x T */
+    /* 1 / pM: exact once a control period, else one Newton step from the last (pM moves smoothly: the error is
+     * the square of its relative change a sample) */
+    e->ipM = e->tick == 1u ? 1.0f / e->pM : e->ipM * (2.0f - e->pM * e->ipM);
+    e->rv += e->wr * (e->wr * (-dp * e->ipM - e->rx) - e->qr * e->rv);   /* rv: the velocity x T */
     e->rx += e->rv;
     if (e->rx < -1.5f)
         e->rx = -1.5f, e->rv = 0.0f;

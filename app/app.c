@@ -1607,6 +1607,7 @@ void app_init(void)
         synth_cores(plat_cpu2_run, plat_cpu2_wait);
     } else
         clp_cores(1u);
+    synth_clock(plat_ticks24, PLAT_TICKS_PER_US);   /* (0.19: each core's share, CORES on EDIT's last page) */
     clp_mode(set.play & 1u, set.play >> 1);
     sound_apply();
     glide_engines_to(TO_SYNTH);          /* (the start: nothing in the history) */
@@ -2796,6 +2797,15 @@ static void knob_info(uint32_t i, const char **label, char *val)
         int w = wind_on();
         *label = w ? WED_N[pg][i] : YED_N[pg][i];
         yard_text(w ? WED_P[pg][i] : YED_P[pg][i], val);
+        if (i == 3u && pg == (w ? 3u : 2u)) {   /* (0.19) CORES: what the voices take on each core, % of the time */
+            char x[8];
+            *label = "CORES";
+            val[0] = 0;
+            int_text((int32_t)synth_core_pct(0), val);
+            text_cat(val, "/");
+            int_text((int32_t)synth_core_pct(1), x);
+            text_cat(val, x);
+        }
     } else if (l == B_FX && clp_on()) {  /* the effects: the sends; then SPACE and ROOM */
         *label = FX_N[fx_pg & 1u][i];
         if (!(fx_pg & 1u))
@@ -4568,6 +4578,10 @@ int app_expect(const char *what, int *got)
         *got = wind_on();
     else if (!strcmp(what, "horns"))     /* its HORNS, and the horns sounding */
         *got = (int)SYNTH_HORNS(synth_param(SP_WAVE));
+    else if (!strcmp(what, "core1"))     /* (0.19) the voices' share of each core, % */
+        *got = (int)synth_core_pct(0);
+    else if (!strcmp(what, "core2"))
+        *got = (int)synth_core_pct(1);
     else if (!strcmp(what, "horns_on"))
         *got = (int)synth_wind_sounding();
     else if (!strcmp(what, "morph"))

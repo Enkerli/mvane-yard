@@ -398,7 +398,7 @@ screen names the engine WINDCORE.
   | 1 PLAYER | MOUTH: the vowel (oo, ah, ee), CC 31 | MOUTH STR: how much, CC 85 | EMBOUCHURE: the lip on the reed, soft to pinched, CC 24 | AIR: breath noise, CC 25 |
   | 2 HORN | REED: its stiffness, CC 26 | BODY: the instrument's resonances, CC 71 | BELL: its brightness, CC 74 | RESPONSE: how quickly the tone opens with breath, CC 22 |
   | 3 HANDS, LIFE | CHIFF: the onset's breath, CC 21 | BLOOM: how slowly the tone follows the breath, CC 75 | VIBRATO, CC 20 | HORNS: 1 to 4, CC 23 |
-  | 4 | ONSET | ONSET LVL | LEVEL | - |
+  | 4 | ONSET | ONSET LVL | LEVEL | CORES: what the horns take on each core, % (a test of the split) |
 
   On the SOUND page the knobs are BELL, ATTACK, BLOOM, RELEASE; ENV's, ATTACK, BLOOM, RESPONSE, RELEASE.
 - **Yours:** SAVE keeps a WINDCORE sound among yours, in the WINDCORE family. YARD's TABLE doesn't offer WINDCORE: it

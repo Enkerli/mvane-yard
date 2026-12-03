@@ -94,11 +94,11 @@ const synth_sound_t SYNTH_SOUNDS[] = {
      * values (synth.h): TONE Bell, REL, GLIDE, ATTACK, DECAY Bloom, RES Body, DETUNE Vibrato, SUB Chiff, PLUCK Response,
      * WAVE HORNS, PW Embouchure, NOISE Air, FILTER Reed, ONSET, ONSET LVL, LEVEL, (WINDCORE), MORPH Mouth, MORPH BY
      * Mouth strength. Not mono: PLAY says (POLY: up to HORNS notes). HORN is Vane's defaults; the others start from it */
-    {"HORN", 0, {73, 30, 30, 20, 57, 64, 0, 13, 73, SYNTH_HORNS_V(4), 51, 25, 60, 0, 0, 58, SYNTH_WIND_V, 64, 38}},
-    {"DARK REED", 0, {40, 30, 30, 24, 57, 80, 0, 8, 66, SYNTH_HORNS_V(4), 35, 35, 45, 0, 0, 58, SYNTH_WIND_V, 30, 50}},
-    {"BRIGHT REED", 0, {100, 26, 30, 14, 50, 60, 0, 25, 90, SYNTH_HORNS_V(4), 85, 18, 80, 0, 0, 56, SYNTH_WIND_V, 100, 45}},
-    {"BREATHY", 0, {60, 34, 30, 30, 80, 64, 20, 45, 70, SYNTH_HORNS_V(4), 40, 75, 55, 0, 0, 58, SYNTH_WIND_V, 50, 30}},
-    {"REED CHOIR", 0, {60, 60, 30, 50, 90, 70, 35, 10, 70, SYNTH_HORNS_V(4), 48, 30, 60, 0, 0, 58, SYNTH_WIND_V, 64, 38}},
+    {"HORN", 0, {73, 30, 30, 20, 57, 64, 0, 13, 73, SYNTH_HORNS_V(4), 51, 25, 60, 0, 0, 66, SYNTH_WIND_V, 64, 38}},
+    {"DARK REED", 0, {40, 30, 30, 24, 57, 80, 0, 8, 66, SYNTH_HORNS_V(4), 35, 35, 45, 0, 0, 66, SYNTH_WIND_V, 30, 50}},
+    {"BRIGHT REED", 0, {100, 26, 30, 14, 50, 60, 0, 25, 90, SYNTH_HORNS_V(4), 85, 18, 80, 0, 0, 64, SYNTH_WIND_V, 100, 45}},
+    {"BREATHY", 0, {60, 34, 30, 30, 80, 64, 20, 45, 70, SYNTH_HORNS_V(4), 40, 75, 55, 0, 0, 66, SYNTH_WIND_V, 50, 30}},
+    {"REED CHOIR", 0, {60, 60, 30, 50, 90, 70, 35, 10, 70, SYNTH_HORNS_V(4), 48, 30, 60, 0, 0, 66, SYNTH_WIND_V, 64, 38}},
 };
 const unsigned SYNTH_NSOUNDS = sizeof SYNTH_SOUNDS / sizeof SYNTH_SOUNDS[0];
 
@@ -114,7 +114,7 @@ static uint8_t mono, breath_on;          /* synth_mode */
  * keys with a breath controller) follows the latest from any */
 static float breath_in, ch_breath[16];
 static uint16_t ch_breathed;
-static float breath_of(uint32_t ch) { return ch_breathed >> (ch & 15u) & 1u ? ch_breath[ch & 15u] : breath_in; }
+static inline __attribute__((always_inline)) float breath_of(uint32_t ch) { return ch_breathed >> (ch & 15u) & 1u ? ch_breath[ch & 15u] : breath_in; }
 #define NSTACK 16u
 static struct { uint8_t ch, note, vel; } stk[NSTACK];   /* mono: the notes held, the latest last */
 static uint32_t nstk;
@@ -270,7 +270,7 @@ static void onset_start(voice_t *v, uint32_t vel)
     if (!v->on_nz)
         v->on_nz = 0x2545F491u ^ (uint32_t)(v - vc) * 0x9E3779B9u;
 }
-static inline float onset_tick(voice_t *v)   /* its next sample */
+static inline __attribute__((always_inline)) float onset_tick(voice_t *v)   /* its next sample */
 {
     float x, a1, a2, a3, w1, w2, w3, e;
     const float k = 1.41421356f;     /* (Butterworth: two poles each) */
@@ -521,7 +521,7 @@ static void wind_block(void)             /* (synth_render, before the cores spli
 #define WIND_GAIN 1.6f                   /* (its level beside a YARD voice's; LEVEL measures each sound) */
 /* a horn's voice: the breath (POLY+BR, MONO+BR), or the envelope and the velocity with pressure adding; the note
  * and the bend; no filter (the horn has its own), ONSET over it. Horn k is voice v's alone (either core) */
-static void wind_voice(voice_t *v, uint32_t k, float *acc)
+WC_HOT static void wind_voice(voice_t *v, uint32_t k, float *acc)   /* (the FM-1: from RAM) */
 {
     uint32_t n = bk.n, i0, i;
     wc_engine *e = wce[k];
@@ -540,14 +540,14 @@ static void wind_voice(voice_t *v, uint32_t k, float *acc)
         v->br1 += (bt - v->br1) * 0.15f, v->br += (v->br1 - v->br) * 0.15f;
         v->sp1 += (p - v->sp1) * 0.04f, v->sp += (v->sp1 - v->sp) * 0.04f;
         v->sb1 += (b - v->sb1) * 0.04f, v->sb += (v->sb1 - v->sb) * 0.04f;
-        wc_set_pitch(e, (float)v->note, v->sb);
+        WC_FAR(wc_set_pitch)(e, (float)v->note, v->sb);   /* (once in 16: from the flash) */
         for (i = i0; i < end; i++) {
             float y;
             v->level += v->gate ? (v->vel - v->level) * a : -v->level * bk.rel;
             wb = breath_on ? v->br : v->level * (0.8f + 0.5f * v->sp);
-            wc_set_breath(e, wb);
-            wc_set_gate(e, v->gate || (!breath_on && v->level > 0.01f));
-            y = WC_FAR(wc_tick)(e) * WIND_GAIN;   /* (the FM-1: from RAM) */
+            e->breath = fm_clampf(wb, 0.0f, 1.0f);   /* (wc_set_breath and wc_set_gate, inline: from RAM) */
+            e->tongue_target = (v->gate || (!breath_on && v->level > 0.01f)) && !e->above ? 1.0f : 0.0f;
+            y = wc_tick(e) * WIND_GAIN;
             acc[i] += y;
             if (v->on_n)
                 acc[i] += onset_tick(v);
@@ -635,7 +635,7 @@ static void render_voices(uint32_t j0, uint32_t j1, float *acc)
         if (bk.table == SYNTH_TABLE_WIND) {   /* WINDCORE: a horn a voice (wind_slot's); the others silent */
             int32_t k = wind_slot(j);
             if (k >= 0)
-                wind_voice(v, (uint32_t)k, acc);
+                WC_FAR(wind_voice)(v, (uint32_t)k, acc);   /* (the FM-1: from RAM) */
             else
                 v->level = 0.0f, v->on_n = 0;
             continue;
@@ -760,10 +760,18 @@ static int (*cpu2_run)(void (*)(uint32_t), uint32_t);
 static int (*cpu2_wait)(void);
 static float acc2[SYNTH_BLOCK];
 static uint32_t split_blocks;
+/* (0.19) each core's share of the block, timed (synth_clock): what the voices took on each, in ticks */
+static uint32_t (*clk_now)(void);
+static float clk_per_s, core_pct[2];
+static volatile uint32_t core2_ticks;
+void synth_clock(uint32_t (*now)(void), uint32_t per_us) { clk_now = now, clk_per_s = (float)per_us * 1e6f; }
+uint32_t synth_core_pct(uint32_t k) { return k < 2u ? (uint32_t)(core_pct[k] + 0.5f) : 0u; }
 static void half_job(uint32_t arg)
 {
+    uint32_t t0 = clk_now ? clk_now() : 0u;
     (void)arg;
     render_voices(NVOICE / 2u, NVOICE, acc2);
+    core2_ticks = clk_now ? clk_now() - t0 : 0u;
 }
 void synth_cores(int (*run)(void (*)(uint32_t), uint32_t), int (*wait)(void)) { cpu2_run = run, cpu2_wait = wait; }
 uint32_t synth_split_blocks(void) { return split_blocks; }
@@ -812,14 +820,26 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     bk.dmul = fm_exp2f(det * det * (0.3f / 12.0f) + 0.002f);   /* up to 30 cents sharp */
     for (j = NVOICE / 2u; j < NVOICE; j++)   /* the upper half sounding: worth the second core */
         busy |= vc[j].gate || vc[j].level >= 1e-4f;
+    core2_ticks = 0;                     /* (before the job: it writes its own time) */
     if (busy && cpu2_run && cpu2_run(half_job, 0))
         handed = 1;
-    render_voices(0, handed ? NVOICE / 2u : NVOICE, acc);
-    if (handed) {
-        if (cpu2_wait && cpu2_wait() < 0)   /* given up: its voices here */
-            render_voices(NVOICE / 2u, NVOICE, acc2);
-        else
+    {
+        uint32_t t0 = clk_now ? clk_now() : 0u, t1;
+        int on2;
+        render_voices(0, handed ? NVOICE / 2u : NVOICE, acc);
+        t1 = clk_now ? clk_now() - t0 : 0u;
+        on2 = handed;
+        if (handed && cpu2_wait && cpu2_wait() < 0)   /* given up: its voices here */
+            render_voices(NVOICE / 2u, NVOICE, acc2), on2 = 0;
+        else if (handed)
             split_blocks++;
+        if (clk_now && n) {              /* smoothed over about 16 blocks, in % of the block's time */
+            float k = 100.0f * SR / (clk_per_s * (float)n);
+            core_pct[0] += ((float)t1 * k - core_pct[0]) * 0.0625f;
+            core_pct[1] += ((float)(on2 ? core2_ticks : 0u) * k - core_pct[1]) * 0.0625f;
+        }
+    }
+    if (handed) {
         for (i = 0; i < n; i++)
             acc[i] += acc2[i];
     }

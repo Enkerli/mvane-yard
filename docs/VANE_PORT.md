@@ -186,6 +186,37 @@ among the tables, and its one sound was hard to find (in LEADS HRD). And it play
 - **CPU here** (`make yard-render`): four horns playing a chord cost about 20x SAW's chord (one horn about 5x).
 - **To check on the FM-1:** the CPU with one to four horns, now from RAM; the five sounds by ear.
 
+### Stage 2, after the second test (2026-12-03)
+The maintainer's second test:
+- four horns read 110% CPU, with xruns; three were fine;
+- WINDCORE sounded much quieter than the other engines;
+- is the load shared between the two cores?
+
+The CPU figure is the first core's time in the audio callback, which includes waiting for the second core. 110% for
+four is what one core doing everything would read (25% a horn, plus the base), so the split has to be measured, not
+assumed. So:
+- **CORES** (EDIT's last page, K4; YARD's third): what the voices take on each core, % of the block's time, timed
+  with the 24 MHz clock (`synth_clock`, `synth_core_pct`). With four horns playing, about the same on both says the
+  split works; one high and one near 0 says it doesn't.
+- **Fewer divisions a sample** (each costs many cycles on the FM-1's FPU; it has no square root or fused
+  multiply-add either). None of these moves `make windcore-cmp`'s figures (1.65 cents, 0.46 dB at 1x):
+  - one bore tap sounding (a held note): read directly, no shares to divide;
+  - `-dp / pM`: 1/pM exact once a control period, a Newton step each sample between;
+  - the chiff's `burstT / burstTau`: a multiply by the reciprocal set at the onset.
+- **The horn's whole per-sample loop from RAM:** `wind_voice` too now (4,480 B of RAM code). It calls `wc_tick`
+  directly, and the control rate's `wc_set_pitch` through `PLAT_FAR`.
+- **Tried and not kept:** the control rate at 32 samples instead of 16 (half of `control()`'s cost). At 1x the
+  tuning moved by up to 13 cents a note and the calibration did not converge.
+- **Louder:** the five sounds' LEVEL up 4 dB. A single note now measures about -19.5 LUFS, beside LEAD's -20.8; a
+  chord is louder than YARD's chord sounds, and the soft limiter keeps it clean.
+- **Still open,** each one changing the sound, so to judge by ear:
+  - the body's five resonances and the two vowels: seven biquads in series a sample, the longest dependent chain;
+    fewer resonances, or one shared body for all the horns after their sum (one chain, not four);
+  - the bore's read: a 4-point Lagrange interpolation; linear for a held note would cost a third;
+  - the reed's two square roots (fastmath's three Newton steps each): two steps;
+  - synth.c at -O2 instead of -Os (the build gives every separate unit Clipper's -Os); WindCore in a unit of its
+    own would need fm1-base to let units have their own flags.
+
 ## Stage 3 and after
 - **WindCore's other character controls** and its curves.
 - **Transients:** YARD's ONSET first; Vane's recorded ones (CC0) only natively, or on the FM-1 at about 100 KB.

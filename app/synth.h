@@ -75,7 +75,11 @@ extern const char *const SYNTH_ONSET_NAMES[SYNTH_ONSETS];
 #define SYNTH_WIND_PER (SYNTH_WIND_ENG + SYNTH_WIND_LINE)
 #define SYNTH_WIND_BUF (SYNTH_HORNS_MAX * SYNTH_WIND_PER)
 void synth_wind_buffer(float *buf, uint32_t n);
-uint32_t synth_wind_sounding(void);      /* the horns sounding (not resting) */
+uint32_t synth_wind_sounding(void);
+/* (0.19) each core's share of the voices' render, timed: a clock (the FM-1's plat_ticks24, per_us its ticks a
+ * microsecond), then synth_core_pct(0 or 1): what the voices took on that core, % of the block's time, smoothed */
+void synth_clock(uint32_t (*now)(void), uint32_t per_us);
+uint32_t synth_core_pct(uint32_t k);      /* the horns sounding (not resting) */
 extern const char *const SYNTH_TABLE_NAMES[SYNTH_TABLES];
 #define SYNTH_CC_TABLE 30u
 #define SYNTH_CC_MORPH 31u

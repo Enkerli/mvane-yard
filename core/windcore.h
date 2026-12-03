@@ -20,7 +20,8 @@
 
 #define WC_TAPS 4u
 #define WC_DEC_N 48u                     /* the decimator's taps (os 2) */
-#define WC_CTL 16u                       /* the control rate: every 16 internal samples */
+#define WC_CTL 16u                       /* the control rate at 2x: every 16 internal samples (as the C++); at 1x, WC_CTL1 */
+#define WC_CTL1 16u                      /* at 1x (the FM-1): the same; 32 was tried (0.19) and did not calibrate */
 
 typedef struct { float note, g, target, d, d_inc; } wc_tap;
 typedef struct { float s1, s2, g, k, den, A; } wc_mode;
@@ -60,12 +61,13 @@ typedef struct {
     float vowS, vowDepthS, vowDone, vowDepthDone;
     float ln[4], lifeBreath, lifeEmb, lifeCents, vibPhase, noteAge, slurPhase;
     uint32_t life_rng;
-    uint32_t tick;
+    uint32_t tick, ctl;                  /* the sample within the control period; the period (WC_CTL, WC_CTL1) */
     int32_t held, cur_note;
     uint32_t rng;
     float x1, bend_semis;
     float Wc, gb;                        /* (the control rate's) the bore's W, the chamber's gCh / bCh */
     float zeta_inc;                      /* zetaE's step a sample (its pow once a control period, ramped) */
+    float ipM, burstInv;                 /* 1 / pM (a Newton step a sample); 1 / burstTau */
 } wc_engine;
 
 /* the controls (WC_CONTROLS, each 0..1) into the settings and the trims' weights, as Vane's Character */
