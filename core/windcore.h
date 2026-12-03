@@ -68,6 +68,17 @@ typedef struct {
     float Wc, gb;                        /* (the control rate's) the bore's W, the chamber's gCh / bCh */
     float zeta_inc;                      /* zetaE's step a sample (its pow once a control period, ramped) */
     float ipM, burstInv;                 /* 1 / pM (a Newton step a sample); 1 / burstTau */
+    /* control()'s results that depend only on the settings (and the rate), or on the note once its glide has
+     * settled: made again only when one of those changes, so a held note costs only what moves. The same
+     * numbers from the same expressions: the sound is exactly as without (make windcore-golden) */
+    uint8_t dirty, pad2[3];              /* the settings changed (wc_character, wc_prepare, wc_reset) */
+    float c_sm, c_key, c_lifeA[4], c_lifeK[4], c_slur, c_gl, c_nzA, c_scoop, c_kn[2], c_respK, c_bloom;
+    float c_mouthA[2];                   /* each mouth resonance's depth, where m->A glides to */
+    float c_noteS, c_x1, c_breath;       /* the inputs of what follows, as last made */
+    int32_t c_note;                      /* cur_note for c_fNow, c_og */
+    float c_fNow, c_og, c_air, c_bb, c_share;
+    float c_tune[WC_TAPS];               /* each tap's tune_cents, at c_tuneN */
+    int32_t c_tuneN[WC_TAPS];
 } wc_engine;
 
 /* the controls (WC_CONTROLS, each 0..1) into the settings and the trims' weights, as Vane's Character */

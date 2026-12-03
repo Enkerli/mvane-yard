@@ -70,7 +70,7 @@ extern const char *const SYNTH_ONSET_NAMES[SYNTH_ONSETS];
 #define SYNTH_HORNS_V(h) ((((h) - 1u) * 128u + 64u) / SYNTH_HORNS_MAX)
 /* WINDCORE's memory, the caller's (the FM-1's pool): per horn its engine's state (up to 2 KB) and its delay line
  * (2048 floats, 8 KB: F#1 at 44.1 kHz); 40 KB for the four. Fewer floats, fewer horns; none, WINDCORE silent */
-#define SYNTH_WIND_ENG 512u              /* floats for an engine's state */
+#define SYNTH_WIND_ENG 576u              /* floats for an engine's state (wc_engine: 2088 B, its control caches included) */
 #define SYNTH_WIND_LINE 2048u
 #define SYNTH_WIND_PER (SYNTH_WIND_ENG + SYNTH_WIND_LINE)
 #define SYNTH_WIND_BUF (SYNTH_HORNS_MAX * SYNTH_WIND_PER)

@@ -2,7 +2,7 @@
 CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -Wsign-compare
 B = build/desktop
-.PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal
+.PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal windcore-golden
 check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test $(B)/upi_test
 	$(B)/harmony_demo
 	$(B)/rec_test
@@ -170,3 +170,8 @@ clp-rebalance:   # (0.17.1) every sound's level on the maintainer's playing (too
 	$(CC) -O2 -std=gnu99 -w -DPLAT_HOST -Iapp/clipper -Iapp/clipper/src -Iapp/clipper/gen -Iapp/clipper/hal tools/clp_trim.c -o $(B)/clp_trim -lm
 	$(B)/clp_trim fix app/clipper/gen/clp_trim.h
 	$(MAKE) loud-report
+
+windcore-golden:   # WindCore's output as one hash: the same before and after a change meant to keep the sound exactly
+	@mkdir -p $(B)
+	$(CC) -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Werror -Icore -Ibase/include tools/windcore_golden.c core/windcore.c -o $(B)/windcore_golden -lm
+	$(B)/windcore_golden

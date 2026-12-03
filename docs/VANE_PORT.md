@@ -222,3 +222,13 @@ assumed. So:
 - **Transients:** YARD's ONSET first; Vane's recorded ones (CC0) only natively, or on the FM-1 at about 100 KB.
 - **Microtuning:** a tuning per degree, from a short list, as Vane's internal tunings, since MTS-ESP isn't there.
 - **Frankensax:** a private build.
+
+## Third round (2026-12-03): the same sound, less work
+
+Nothing here changes the sound, except one glitch fixed (below). To check on the FM-1: CORES with four horns, against the reading before.
+
+- **synth.c at -O2.** fm1.toml's `o2_cflags` hold `-Os` for Clipper's sake, and fm1-base gives all o2 units the same flags, so YARD and WindCore were built for size. `tools/ir_speed.py` (fm1-base's `ir_pass`) takes `optsize` off synth.c's functions before their code is made. Clipper's object is the same, code and data, byte for byte. No synth.c function is among the 64-bit-multiply notes. The image grows by about 5 KB, and the RAM code by 1 KB (11.2 of 32 KB).
+- **control() made again only for what moved.** About half of its work depends only on the settings (the glide, the rates, the mouth's resonances, the air's filter), or on the note once its glide has settled (the horn's proportions, the cone, the tone holes' filter with its tanf and expf, the per-note gain and tuning, the bell). It is now made when the settings change (`wc_character`) or the note moves, and kept otherwise. The breath's `powf` is kept while the breath holds.
+- **Silent taps skipped.** Every tap that had ever held a note computed its delay each control period (nine trigonometric calls). After four notes, three of them were silent and never read. Now only the taps that sound, or are fading in or out, compute theirs.
+- **The glitch, also in Vane's C++.** A tap just keyed was read before its delay was placed (up to 16 samples, at a delay of -1 plus a stale step: the wrong place in the line, faint). It is now not read until placed. This is fixed in both the port and Vane's `WindCore.h`; `make windcore-cmp` agrees as before (2x 0.01 cents, 1x 1.65 cents).
+- **`make windcore-golden`** renders a performance (both rates, four characters, a knob turned mid-note, slurs, a bend, a tongued repeat, a release) and prints a hash of its exact bits. With the glitch fixed, the hash is the same with the caches, without them, and without the tap skip (a2a87578227b01cc on the maintainer's Linux build machine). Changes meant to keep the sound exactly should keep the hash.

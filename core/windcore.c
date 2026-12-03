@@ -86,6 +86,7 @@ float wc_control_default(uint32_t i)
 void wc_character(wc_engine *e, const float pos[WC_NCONTROLS])
 {
     uint32_t i;
+    e->dirty = 1;                        /* (control: what depends only on the settings, made again) */
     for (i = 0; i < 16u; i++)
         e->trim_w[i] = 0.0f;
     for (i = 0; i < WC_NCONTROLS; i++) {
@@ -186,6 +187,9 @@ void wc_reset(wc_engine *e)
     e->life_rng = e->seed * 2654435761u + 0x9E3779B1u;
     e->lpA = 1, e->b0 = 1, e->b1 = e->b2 = e->a1 = e->a2 = 0, e->nzA = 1;
     e->outG = 1, e->shA = 0, e->shG = 1;
+    e->dirty = 1, e->c_note = -999, e->c_breath = -1.0f, e->c_bloom = -1.0f;
+    for (i = 0; i < WC_TAPS; i++)
+        e->c_tuneN[i] = -999;
 }
 
 /* the reflection filter's phase lag at wn (rad/sample) */
@@ -223,26 +227,65 @@ static float zeta_of(const wc_engine *e, float pM)
     return e->zetaS * fm_sqrtf(pM) * (e->q.embFloor + (1.0f - e->q.embFloor) * fm_powf(fm_maxf(pM, 1e-9f), e->q.embTrack)) *
            (1.0f + e->p.loudOpen * pM * pM);
 }
+/* control()'s numbers that depend only on the settings and the rate: made when they change (e->dirty) */
+static void control_settings(wc_engine *e)
+{
+    static const float HZ[4] = {4.5f, 0.8f, 3.5f, 2.0f};
+    const wc_params *p = &e->p;
+    float dt = (float)e->ctl * e->T;
+    uint32_t i, m;
+    e->c_sm = 1.0f - fm_expf(-dt / fm_maxf(1e-4f, p->glide));
+    e->c_key = 1.0f - fm_expf(-dt / fm_maxf(1e-4f, p->keyTime * 0.4f));
+    for (i = 0; i < 4u; i++) {
+        float a = 1.0f - fm_expf(-6.2831853f * HZ[i] * dt);
+        e->c_lifeA[i] = a, e->c_lifeK[i] = fm_sqrtf(3.0f * (2.0f - a) / a);
+    }
+    e->c_slur = dt / fm_maxf(0.005f, p->slurTime);
+    e->c_gl = 1.0f - fm_expf(-dt / 0.02f);
+    e->qr = p->reedDamp;
+    e->c_nzA = 1.0f - fm_expf(-2.0f * PI_F * p->airTone * e->T);
+    for (i = 0; i < 2u; i++) {   /* the mouth's resonances (band-passes with a known instantaneous part) */
+        wc_mode *md = &e->mouth[i];
+        float f = fm_minf(0.4f * e->fs, p->mouthFreq * (i == 0 ? 1.0f : p->mouth2Ratio));
+        float g = fm_tanf(PI_F * f * e->T), k = 1.0f / fm_maxf(0.5f, p->mouthQ);
+        md->g = g, md->k = k, md->den = 1.0f / (1.0f + k * g + g * g);
+        e->c_mouthA[i] = p->mouthDepth * (i == 0 ? 1.0f : p->mouth2Level);
+    }
+    e->c_scoop = fm_expf(-(float)e->ctl * e->T / 0.045f);
+    e->gAtk = 1.0f - fm_expf(-e->T / fm_maxf(1e-4f, p->breathAttack + p->weight));
+    e->gRel = 1.0f - fm_expf(-e->T / fm_maxf(1e-4f, p->breathRelease + 0.5f * p->weight));
+    e->tUp = e->T / fm_maxf(1e-4f, p->tongueTime), e->tDown = e->T / fm_maxf(1e-4f, p->tongueStop);
+    e->keyRate = e->T / fm_maxf(1e-4f, p->keyTime);
+    for (i = 0; i < 2u; i++) {           /* (1 - g)^ctl, g the attack's or the release's */
+        float kn = 1.0f - (i == 0 ? e->gAtk : e->gRel);
+        for (m = 1u; m < e->ctl; m <<= 1)
+            kn *= kn;
+        e->c_kn[i] = kn;
+    }
+    e->shA = 1.0f - fm_expf(-2.0f * PI_F * 2000.0f / e->fs_host);
+}
+
 static void control(wc_engine *e)
 {
     const wc_params *p = &e->p;
     float dt = (float)e->ctl * e->T;
-    float sm = 1.0f - fm_expf(-dt / fm_maxf(1e-4f, p->glide));
-    float key = 1.0f - fm_expf(-dt / fm_maxf(1e-4f, p->keyTime * 0.4f));
+    float sm, key;
     uint32_t i;
+    int dirty = e->dirty, horn;
+    if (dirty)
+        control_settings(e);
+    sm = e->c_sm, key = e->c_key;
 
     {   /* life: slow random movement of breath, embouchure and pitch, vibrato, the dip at a slur */
-        static const float HZ[4] = {4.5f, 0.8f, 3.5f, 2.0f};
         float hump, grow;
         for (i = 0; i < 4u; i++) {
-            float white, a;
+            float white;
             e->life_rng = e->life_rng * 1664525u + 1013904223u;
             white = (float)(int32_t)e->life_rng * (1.0f / 2147483648.0f);
-            a = 1.0f - fm_expf(-6.2831853f * HZ[i] * dt);
-            e->ln[i] += a * (white * fm_sqrtf(3.0f * (2.0f - a) / a) - e->ln[i]);
+            e->ln[i] += e->c_lifeA[i] * (white * e->c_lifeK[i] - e->ln[i]);
         }
         e->noteAge += dt;
-        e->slurPhase = fm_minf(1.0f, e->slurPhase + dt / fm_maxf(0.005f, p->slurTime));
+        e->slurPhase = fm_minf(1.0f, e->slurPhase + e->c_slur);
         hump = fm_sinf(PI_F * e->slurPhase);
         e->lifeBreath = fm_exp2f(p->wobble * 2.0f * fm_tanhf(0.5f * (0.5f * e->ln[0] + 0.85f * e->ln[1])) *
                                  (3.32192809f / 20.0f)) *
@@ -259,7 +302,10 @@ static void control(wc_engine *e)
         float nt = fm_minf((float)clampi(e->cur_note < 0 ? 60 : e->cur_note, 0, 127), p->hornTop), fr;
         int32_t n0;
         e->noteS = e->noteS < 0.0f ? nt : e->noteS + key * (nt - e->noteS);
+        horn = dirty || e->noteS != e->c_noteS;   /* (the glide settled, the settings as they were: as last time) */
+        e->c_noteS = e->noteS;
         n0 = clampi((int32_t)e->noteS, 0, 126), fr = e->noteS - (float)n0;
+        if (horn) {
         e->q = *p;
         e->q.cutoffK = p->cutoffK * curve_at(WC_CURVES[WC_CUTOFF], n0, fr);
         e->q.lossRatio = p->lossRatio * curve_at(WC_CURVES[WC_LOSS_RATIO], n0, fr);
@@ -272,9 +318,12 @@ static void control(wc_engine *e)
         e->q.boreLoss = fm_minf(0.998f, p->boreLoss * curve_at(WC_CURVES[WC_BORE_LOSS], n0, fr));
         e->q.bell = p->bell + curve_at(WC_BELL_ADD, n0, fr);
         e->q.embFloor = fm_clampf(p->embFloor + curve_at(WC_FLOOR_ADD, n0, fr), 0.0f, 0.95f);
+        e->c_air = p->air * fm_exp2f(p->airTilt * (e->noteS - 60.0f) * (3.32192809f / 20.0f));
+        e->shG = fm_exp2f(e->q.bell * (3.32192809f / 20.0f));
+        }
     }
     {   /* the mouth as heard: two vowel resonances, gliding over about 20 ms */
-        float gl = 1.0f - fm_expf(-dt / 0.02f);
+        float gl = e->c_gl;
         e->vowS = e->vowS < 0.0f ? p->vowel : e->vowS + gl * (fm_clampf(p->vowel, 0.0f, 1.0f) - e->vowS);
         e->vowDepthS += gl * (fm_maxf(0.0f, p->vowelDepth) - e->vowDepthS);
         if (fm_fabsf(e->vowS - e->vowDone) > 0.002f || fm_fabsf(e->vowDepthS - e->vowDepthDone) > 0.02f) {
@@ -310,9 +359,19 @@ static void control(wc_engine *e)
         }
     }
     {   /* the horn follows the note: the missing cone a share of the full cone, up to coneMax */
-        float fNow = note_hz(fm_minf((float)(e->cur_note < 0 ? 60 : e->cur_note), p->hornTop));
-        float x1T = fm_minf(p->coneMax, e->q.coneBeta * KC / (2.0f * fNow));
+        float fNow, x1T;
+        if (dirty || e->cur_note != e->c_note) {
+            e->c_note = e->cur_note;
+            e->c_fNow = note_hz(fm_minf((float)(e->cur_note < 0 ? 60 : e->cur_note), p->hornTop));
+            e->c_og = p->outGain * fm_exp2f(gain_db(e, clampi(e->cur_note, 0, 127)) * (3.32192809f / 20.0f));
+        }
+        fNow = e->c_fNow;
+        x1T = fm_minf(p->coneMax, e->q.coneBeta * KC / (2.0f * fNow));
         e->x1 = e->x1 < 0.0f ? x1T : e->x1 + key * (x1T - e->x1);
+        horn = horn || e->x1 != e->c_x1;
+        e->c_x1 = e->x1;
+    }
+    if (horn) {
         e->aIn = KC / (e->x1 * e->fs);
         e->bCh = e->fs * e->q.chamber * e->x1 / (3.0f * KC);
         e->rCh = 3.0f / fm_maxf(0.05f, e->q.chamber * e->q.baffle);   /* the chamber: a volume behind a resistance */
@@ -327,42 +386,32 @@ static void control(wc_engine *e)
         e->a1 = 2.0f * (K * K - 1.0f) * n, e->a2 = (1.0f - K / qf + K * K) * n;
         fl = fm_minf(fm_minf(p->lossHz, 0.45f * e->fs), e->q.lossRatio * e->q.coneBeta * KC / (2.0f * e->x1) / 0.3f);
         e->lpA = 1.0f - fm_expf(-2.0f * PI_F * fl * e->T);
+        e->wr = 2.0f * PI_F * fm_minf(0.2f * e->fs, fm_maxf(p->reedFreq, p->reedLift * e->q.coneBeta * KC / (2.0f * e->x1))) * e->T;
     }
     if (e->zetaS < 0.0f)
         e->zetaS = e->q.aperture, e->layS = e->q.lay, e->airS = p->air;
     e->zetaS += sm * (e->q.aperture * e->lifeEmb - e->zetaS);
     e->layS += sm * (e->q.lay - e->layS);
-    e->airS += sm * (p->air * fm_exp2f(p->airTilt * (e->noteS - 60.0f) * (3.32192809f / 20.0f)) - e->airS);
-    e->wr = 2.0f * PI_F * fm_minf(0.2f * e->fs, fm_maxf(p->reedFreq, p->reedLift * e->q.coneBeta * KC / (2.0f * e->x1))) * e->T;
-    e->qr = p->reedDamp;
-    e->nzA = 1.0f - fm_expf(-2.0f * PI_F * p->airTone * e->T);
-
-    for (i = 0; i < 2u; i++) {   /* the mouth's resonances (band-passes with a known instantaneous part) */
-        wc_mode *m = &e->mouth[i];
-        float f = fm_minf(0.4f * e->fs, p->mouthFreq * (i == 0 ? 1.0f : p->mouth2Ratio));
-        float g = fm_tanf(PI_F * f * e->T), k = 1.0f / fm_maxf(0.5f, p->mouthQ);
-        float A = p->mouthDepth * (i == 0 ? 1.0f : p->mouth2Level);
-        m->g = g, m->k = k, m->den = 1.0f / (1.0f + k * g + g * g);
-        m->A += sm * (A - m->A);
-    }
+    e->airS += sm * (e->c_air - e->airS);
+    e->nzA = e->c_nzA;
+    for (i = 0; i < 2u; i++)
+        e->mouth[i].A += sm * (e->c_mouthA[i] - e->mouth[i].A);
     {   /* breath to mouth pressure: the embouchure opens as the player blows harder */
-        float bb = fm_powf(fm_maxf(e->breath, 1e-9f), p->breathCurve);
-        float share = p->breathFloor * fm_minf(1.0f, e->breath / fm_maxf(1e-4f, p->breathKnee)) +
-                      (p->breathTop - p->breathFloor) * bb;
+        float bb, share;
+        if (dirty || e->breath != e->c_breath) {
+            e->c_breath = e->breath;
+            e->c_bb = fm_powf(fm_maxf(e->breath, 1e-9f), p->breathCurve);
+            e->c_share = p->breathFloor * fm_minf(1.0f, e->breath / fm_maxf(1e-4f, p->breathKnee)) +
+                         (p->breathTop - p->breathFloor) * e->c_bb;
+        }
+        bb = e->c_bb, share = e->c_share;
         e->pMTarget = (p->embMin + (1.0f - p->embMin) * bb) * e->lifeBreath;
         e->gTarget = share * e->pMTarget;
     }
-    e->scoopNow *= fm_expf(-(float)e->ctl * e->T / 0.045f);
-    e->gAtk = 1.0f - fm_expf(-e->T / fm_maxf(1e-4f, p->breathAttack + p->weight));
-    e->gRel = 1.0f - fm_expf(-e->T / fm_maxf(1e-4f, p->breathRelease + 0.5f * p->weight));
-    e->tUp = e->T / fm_maxf(1e-4f, p->tongueTime), e->tDown = e->T / fm_maxf(1e-4f, p->tongueStop);
-    e->keyRate = e->T / fm_maxf(1e-4f, p->keyTime);
+    e->scoopNow *= e->c_scoop;
     {   /* zetaE (the embouchure's opening): its pow at this period's start and where pM will be at its end, ramped
          * between (pM moves smoothly: it eases toward pMTarget at gAtk or gRel a sample) */
-        float g = e->pMTarget > e->pM ? e->gAtk : e->gRel, k1 = 1.0f - g, kn = k1, pm1, z0, z1;
-        uint32_t m;
-        for (m = 1u; m < e->ctl; m <<= 1)
-            kn *= kn;                    /* (1 - g)^ctl */
+        float kn = e->c_kn[e->pMTarget > e->pM ? 0 : 1], pm1, z0, z1;   /* (1 - g)^ctl */
         pm1 = e->pMTarget + (e->pM - e->pMTarget) * kn;
         z0 = zeta_of(e, e->pM), z1 = zeta_of(e, pm1);
         e->zetaE = z0, e->zeta_inc = (z1 - z0) / (float)e->ctl;
@@ -377,22 +426,26 @@ static void control(wc_engine *e)
             float f, D;
             if (t->note < 0.0f)
                 continue;
+            if (t->g <= 0.0f && t->target <= 0.0f) {   /* silent, and staying so: never read until key_to sets it */
+                t->d_inc = 0.0f;
+                continue;
+            }
             ni = clampi(lroundf_(t->note), 0, 127);
+            if (dirty || ni != e->c_tuneN[i])
+                e->c_tuneN[i] = ni, e->c_tune[i] = tune_cents(e, ni);
             f = note_hz(t->note + e->bend_semis + 0.01f * (e->lifeCents + e->scoopNow) +
-                        (tune_cents(e, ni) + (WC_LOUD[ni] + WC_BEND[ni] * embS) * embS) * 0.01f);
+                        (e->c_tune[i] + (WC_LOUD[ni] + WC_BEND[ni] * embS) * embS) * 0.01f);
             D = fm_minf((float)e->mask - 8.0f, delay_for(e, f));
             if (t->d < 0.0f)
                 t->d = D, t->d_inc = 0.0f;
             else
                 t->d_inc = (D - t->d) / (float)e->ctl;
         }
-        ni = clampi(e->cur_note, 0, 127);
-        og = p->outGain * fm_exp2f(gain_db(e, ni) * (3.32192809f / 20.0f));
+        og = e->c_og;
         e->outG = e->first ? og : e->outG + key * (og - e->outG);
-        e->shA = 1.0f - fm_expf(-2.0f * PI_F * 2000.0f / e->fs_host);
-        e->shG = fm_exp2f(e->q.bell * (3.32192809f / 20.0f));
         e->first = 0;
     }
+    e->dirty = 0;
 }
 
 static void key_to(wc_engine *e, float note)
@@ -416,7 +469,7 @@ static void key_to(wc_engine *e, float note)
         if (e->tongue > 0.5f && e->p.keyNoise > 0.0f)
             e->burstT = 0.0f, e->burstAmp = e->p.keyNoise, e->burstTau = 0.6f * e->p.chiffTime;
     }
-    e->taps[best].note = note, e->taps[best].target = 1.0f, e->taps[best].d = -1.0f;
+    e->taps[best].note = note, e->taps[best].target = 1.0f, e->taps[best].d = -1.0f, e->taps[best].d_inc = 0.0f;
     e->cur_tap = (int32_t)best, e->noteAge = 0.0f;
 }
 
@@ -493,18 +546,21 @@ WC_HOT static float tick_internal(wc_engine *e)
             t->d += t->d_inc;
         gsum += t->g;
     }
+    /* (a tap just keyed has no delay until the next control period, d < 0: it is not read till then) */
     if (gsum > 0.0f && e->taps[e->cur_tap < 0 ? 0 : e->cur_tap].g == gsum) {
-        pin = read_tap(e, e->taps[e->cur_tap < 0 ? 0 : e->cur_tap].d);   /* one tap sounding (a held note): its
-                                                                        * share is 1, no division */
+        const wc_tap *t = &e->taps[e->cur_tap < 0 ? 0 : e->cur_tap];
+        if (t->d >= 0.0f)
+            pin = read_tap(e, t->d);     /* one tap sounding (a held note): its share is 1, no division */
     } else if (gsum > 0.0f) {
         float ssum = 0.0f;
         for (i = 0; i < WC_TAPS; i++)
-            if (e->taps[i].g > 0.0f) {
+            if (e->taps[i].g > 0.0f && e->taps[i].d >= 0.0f) {
                 float s = e->taps[i].g / gsum, smv = s * s * (3.0f - 2.0f * s);   /* a smooth share */
                 pin += smv * read_tap(e, e->taps[i].d);
                 ssum += smv;
             }
-        pin /= ssum;
+        if (ssum > 0.0f)
+            pin /= ssum;
     }
     e->lp1 += e->lpA * (pin - e->lp1);
     refl = e->b0 * e->lp1 + e->bz1;
@@ -624,8 +680,12 @@ static inline __attribute__((always_inline)) float peak_tick(wc_peak *k, float y
 static void respond_control(wc_engine *e)
 {
     const wc_params *p = &e->p;
-    float tau = fm_maxf(0.002f, p->bloom / 2.3f), w, f0, fc;
-    e->respS += (1.0f - fm_expf(-16.0f / (e->fs_host * tau))) * (e->breath - e->respS);
+    float w, f0, fc;
+    if (p->bloom != e->c_bloom) {        /* (the bloom's lag: when the setting moves, at once) */
+        float tau = fm_maxf(0.002f, p->bloom / 2.3f);
+        e->c_bloom = p->bloom, e->c_respK = 1.0f - fm_expf(-16.0f / (e->fs_host * tau));
+    }
+    e->respS += e->c_respK * (e->breath - e->respS);
     w = fm_clampf(1.0f - p->respond * (1.0f - e->respS), 0.0f, 1.0f);
     f0 = note_hz((float)(e->cur_note < 0 ? 60 : e->cur_note)) * 1.2f;
     fc = fm_minf(0.45f * e->fs_host, f0 * fm_powf(fm_maxf(1.0f, 12000.0f / f0), w * fm_sqrtf(w)));
