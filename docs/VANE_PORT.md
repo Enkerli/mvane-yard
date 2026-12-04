@@ -250,6 +250,17 @@ The fix: these states go through `fm_flush` (below 1e-20 they are 0) once a cont
 written to the delay line. Below 1e-20 is about -400 dB, far under anything heard: `make windcore-golden` gives the same
 hash as before (a2a87578227b01cc), and `make windcore-cmp` is unchanged.
 
+### The key noise that hissed on (0.20)
+
+With a breath controller in MONO+BR, a chiff-like hiss followed every slurred note even with CHIFF and ONSET at 0.
+The port keeps the burst's rate as a reciprocal (`burstInv`, a multiply a sample in place of the C++'s division by
+`burstTau`). The tongued chiff set it; the key noise (the smaller burst when the fingers move in a slur, `keyNoise`
+0.2 by default, on no knob) set only `burstTau`. With CHIFF off, `burstInv` stayed at its start value, 1.0: each key
+noise rose over a second and lasted about ten, adding 2 to 3 dB of noise above 3 kHz for seconds after every slur.
+With CHIFF up, the key noise took the chiff's time instead of its own (0.6 of it). Now both set it, and the start value
+matches `burstTau`. `make windcore-golden` changes on purpose, from a2a87578227b01cc to 3111d7e71378dc29 (this machine);
+`make windcore-cmp`, which measures settled notes, is unchanged.
+
 On this computer, after the fix: no subnormals anywhere in the take, and the mean block fell from 49 to 30 us. The
 slowest blocks move from run to run, so they are this computer's scheduler, not the code. The test on the FM-1 is the
 same session again: chords, then single notes, watching the xrun count.

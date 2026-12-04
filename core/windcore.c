@@ -153,7 +153,7 @@ void wc_reset(wc_engine *e)
         e->buf[i] = 0.0f;
     e->w = 0, e->uM = 0, e->pPrev = 0, e->pC = 0, e->rx = 0, e->rv = 0, e->gamma = 0;
     e->pM = e->pMTarget = e->p.embMin, e->tongue = e->tongue_target = 0;
-    e->ipM = 1.0f / fm_maxf(1e-9f, e->pM), e->burstInv = 1.0f;   /* (embMin: pM never below it) */
+    e->ipM = 1.0f / fm_maxf(1e-9f, e->pM);   /* (embMin: pM never below it) */
     e->lp1 = 0, e->bz1 = e->bz2 = 0, e->nz = 0;
     for (i = 0; i < 2u; i++) {
         wc_mode z = {0, 0, 0, 0, 0, 0};
@@ -168,7 +168,8 @@ void wc_reset(wc_engine *e)
     e->dec_pos = 0;
     e->sh1 = 0, e->tick = 0, e->held = 0, e->cur_note = -1, e->cur_tap = -1, e->x1 = -1.0f, e->rng = e->seed;
     e->bend_semis = 0, e->zetaS = -1.0f, e->first = 1, e->breath = 0, e->zetaE = 0, e->noteS = -1.0f, e->above = 0;
-    e->q = e->p, e->burstT = 0, e->burstAmp = 0, e->burstTau = 0.008f, e->tongue_was_low = 1;
+    e->q = e->p, e->burstT = 0, e->burstAmp = 0, e->burstTau = 0.008f, e->burstInv = 1.0f / 0.008f;
+    e->tongue_was_low = 1;
     e->nzLo = e->nzR = e->nzRlo = 0, e->bl1 = e->bl2 = 0, e->respS = 0, e->respA = 1, e->respMix = 1, e->scoopNow = 0;
     e->resp_tick = 0;
     for (i = 0; i < 5u; i++) {
@@ -467,7 +468,10 @@ static void key_to(wc_engine *e, float note)
         if (e->tongue > 0.5f)
             e->slurPhase = 0.0f;         /* a slur: the breath gives for a moment */
         if (e->tongue > 0.5f && e->p.keyNoise > 0.0f)
-            e->burstT = 0.0f, e->burstAmp = e->p.keyNoise, e->burstTau = 0.6f * e->p.chiffTime;
+            e->burstT = 0.0f, e->burstAmp = e->p.keyNoise, e->burstTau = fm_maxf(0.001f, 0.6f * e->p.chiffTime),
+            e->burstInv = 1.0f / e->burstTau;   /* (0.20: burstInv was left as it was, 1 / the last chiff's time or
+                                                 * 1 s with CHIFF off: the key noise swelled over a second and
+                                                 * hissed on for ten, after every slurred note) */
     }
     e->taps[best].note = note, e->taps[best].target = 1.0f, e->taps[best].d = -1.0f, e->taps[best].d_inc = 0.0f;
     e->cur_tap = (int32_t)best, e->noteAge = 0.0f;
