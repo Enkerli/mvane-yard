@@ -730,6 +730,12 @@ uint32_t clp_fx(uint32_t i)                     /* DRIVE CHORUS DELAY REVERB sen
     static const uint8_t P[4] = {P_DIST, P_CHOR, P_DLY, P_REV};
     return i < 4u ? clp_q(P[i], trk[0].p[P[i]]) : 0u;
 }
+const char *clp_reverb_name(int32_t rt)          /* (0.20) a reverb model's name (YARD's FX page: the house's ROOM) */
+{
+    const param_desc_t *g = &GP[G_RTYPE];
+    return g->names && rt >= g->min && rt <= g->max ? g->names[rt - g->min] : "";
+}
+int32_t clp_reverb_models(void) { return GP[G_RTYPE].max - GP[G_RTYPE].min + 1; }
 const char *clp_reverb_step(int32_t d)          /* the reverb's model (main loop): -> its name */
 {
     const param_desc_t *g = &GP[G_RTYPE];

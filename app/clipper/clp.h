@@ -65,3 +65,5 @@ void clp_mode(uint32_t mono, uint32_t breath);
 uint32_t clp_macro(uint32_t i);              /* BRITE TIMBR MOTN SPACE as CC 16..19 set them: 0..127 */
 uint32_t clp_fx(uint32_t i);                 /* DRIVE (CC 12) CHORUS (93) DELAY (94) REVERB (91) sends: 0..127 */
 const char *clp_reverb_step(int32_t d);      /* the reverb's model, d steps on (0: as it is) -> its name */   /* mvane yard's SEL: mono legato; breath (CC2) the level */
+const char *clp_reverb_name(int32_t rt);       /* (0.20) a reverb model's name; how many models (from 0) */
+int32_t clp_reverb_models(void);

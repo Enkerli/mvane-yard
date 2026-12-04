@@ -53,8 +53,15 @@ together); favourites (SAVE held; FAVOURITES first on PRESETS); the same effects
 `yard.py sounds --fx`, `ysb.py fx`); a "Download all" ZIP loaded back on the page. Next from them:
 - **YARD's effects**: route YARD through Clipper's buses (chorus, delay, reverb, SPACE) so FX means the same on every
   sound; its CPU on the FM-1 to measure first (YARD's point is being light). **First step done (0.20):** the house
-  effects on YARD's and WINDCORE's sounds (`clp_fx_side`: the mid through Clipper's idle buses, skipped once silent).
-  Next: each YARD sound's own sends, which needs the bank to grow (with WINDCORE's key noise: one new section).
+  effects on YARD's and WINDCORE's sounds (`clp_fx_side`: the mid through Clipper's idle buses, skipped once silent),
+  and FX on a YARD sound sets the house directly (a stopgap: the house is every sound's, the maintainer found going
+  through a Clipper sound "more convoluted than I expected"). Next: each YARD sound's own sends, which needs the bank
+  to grow (with WINDCORE's key noise: one new section); then FX on a YARD sound sets its own, as on Clipper's.
+- **The page and the FM-1 in step (0.20)**: WINDCORE's sounds were missing from the page's editing (one table, YARD's
+  names). Now two tables, each with the names EDIT shows, and Add a sound from any factory sound (web/ysb.js
+  YARD_FACTORY, `make yard-factory` from synth.c; tools/sync_check.py fails when they differ).
+- **Breath and MPE (after 0.20)**: MPE puts a breath controller's CC 2 on the master channel (1), for every note;
+  here each channel's breath is its own, which made overdubs from one-channel controllers work. To rethink together.
 - **House effects. Done (0.17):** FX's second page, K3 HOUSE (this sound's CHORUS, REVERB, SPACE, ROOM under every
   Clipper sound as it loads, the factory ones too), the page's row, `yard.py sounds --house`; in the bank (version 4).
   The native port too: Clipper's SOUND page, F6 to its third page, SPACE and HOUSE; the same bank.

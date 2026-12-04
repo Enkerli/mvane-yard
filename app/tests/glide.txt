@@ -75,6 +75,30 @@ turn K3 1
 release GLO
 wait 50
 expect mpe_out 1
+# (0.20) BEND: 2 first on the knob (the range outside MPE); 48 by default; the glide inside the same either way
+expect bend 48
+press GLO
+turn K4 -3
+release GLO
+wait 30
+expect bend 2
+key 0 down 100
+wait 100
+key 7 down 100
+wait 10
+expect gliding >1
+wait 200
+key 0 up
+key 7 up
+wait 50
+press GLO
+turn K4 1
+release GLO
+expect bend 12
+press GLO
+turn K4 2
+release GLO
+expect bend 48
 # HOLD: legato implied, each chord glides from the one it follows
 tapkey 25 90
 expect hold 1

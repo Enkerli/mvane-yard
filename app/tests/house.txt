@@ -54,11 +54,6 @@ wait 500
 peakreset
 wait 300
 expect peak_db_min -62
-press FX
-wait 30
-shot house_yard.png
-release FX
-wait 50
 sound GLASS_PAD
 wait 300
 # HOUSE left: off, the factory sounds as they were
@@ -82,3 +77,34 @@ wait 500
 peakreset
 wait 300
 expect peak_db_max -65
+# (0.20) FX on a YARD sound sets the house itself: a turn with HOUSE off turns it on (a light chorus, a medium
+# hall), K2 more reverb; kept 2 s after the last turn; SELECT: off
+press FX
+turn K2 1
+turn K2 6
+wait 30
+shot house_yard.png
+release FX
+wait 50
+expect house 1
+key 0 down 100
+wait 150
+key 0 up
+wait 500
+peakreset
+wait 300
+expect peak_db_min -58
+wait 2500
+reboot
+wait 800
+expect house 1
+sound PLUCK
+wait 300
+press FX
+turn SELECT 1
+release FX
+wait 50
+expect house 0
+reboot
+wait 800
+expect house 0

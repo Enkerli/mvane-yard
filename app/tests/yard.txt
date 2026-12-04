@@ -174,12 +174,19 @@ shot yard_env.png
 release ENV
 wait 50
 expect pluck 8
-# FX on YARD: none yet (a turn changes nothing)
+# FX on YARD (0.20): the house effects themselves; a turn turns HOUSE on, SELECT off (the sound's own values untouched)
+expect house 0
 press FX
 turn K3 4
 release FX
 wait 50
 expect pluck 8
+expect house 1
+press FX
+turn SELECT 1
+release FX
+wait 50
+expect house 0
 tap HOME
 wait 20
 # the user's Clipper sounds (0.11): GLASS PAD, BRITE turned up on the SOUND page, FX held and SAVE: GLASS PAD+, in

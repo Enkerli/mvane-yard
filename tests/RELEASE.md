@@ -18,6 +18,7 @@ Legato glides, detached does not. GLIDE on the PLAY page; try a YARD, a WINDCORE
 - [ ] **NOTES mono: from the latest key**. PLAY's MONO, and a mono sound.
 - [ ] **ARP: GATE 100% glides, GATE 50% does not**. CHORD mode's steps never glide.
 - [ ] **SPREAD staggers a chord's glide**. Low voices first, high ones up to four times longer.
+- [ ] **BEND 2**. GLO K4 all the way left: 2. An MPE synth on the output bends 2 semitones; the FM-1's own glides still whole.
 - [ ] **MPE OUT on and off sound the same**. On: an MPE synth on the output glides too. Off: one channel out, no glide bends.
 - [ ] **Clipper sounds the detector flagged**. STRINGS ENSEMBLE, PHYS CELLO BOW, PHASE CZ RESO in mono legato: a whole glide, or one that stops partway?
 - [ ] **MIDI in plays without glide**. Expected for now. Is it a problem with your controllers?
@@ -31,7 +32,8 @@ Legato glides, detached does not. GLIDE on the PLAY page; try a YARD, a WINDCORE
 - [ ] **WINDCORE with a breath controller**. POLY+BR and MONO+BR; notes silent until you blow.
 - [ ] **TABLE: OBOE, VIOLIN, STACK**
 - [ ] **POLY COMP and LOUD**. Chords eased down by their number of notes; +3 and +6 DB on the output.
-- [ ] **House effects on YARD and WINDCORE sounds**. HOUSE on (set on a Clipper sound): a YARD sound and a WINDCORE one have its reverb and chorus; FX shows them; watch the xruns with REED CHOIR.
+- [ ] **FX on a YARD or WINDCORE sound: the house effects**. K1 CHORUS, K2 REVERB, K3 SPACE, K4 ROOM; SELECT on, off. Do the starting values (CHORUS 24, REVERB 36, HALL) suit? Watch the xruns with REED CHOIR.
+- [ ] **The page: WINDCORE sounds**. Add a sound from HORN; its row in the WINDCORE table with EDIT's names; Send, then play it on the FM-1.
 - [ ] **SAVE with only LEVEL changed**. Keeps the level for the factory sound, with no copy.
 
 ## Playing and recording since 0.17.1

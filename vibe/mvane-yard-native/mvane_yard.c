@@ -2025,8 +2025,10 @@ void vibe_on_audio(const float *in, float *out_l, float *out_r, int frames)
         arp_tick(a_ms);
         if (eng)                         /* (MASTER at full: the host has its own volume) */
             clp_out((int32_t *)lr + 2 * at, (uint32_t)n);
-        else
+        else {
             synth_render(lr + 2 * at, (uint32_t)n, 4096u);
+            clp_fx_side(lr + 2 * at, (uint32_t)n);   /* (0.20) the house effects on YARD's sounds, as the FM-1's */
+        }
     }
     {
         static vcomp_t vc;               /* (0.17.2 POLY COMP, then LOUD: after either engine, as the FM-1's) */

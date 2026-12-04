@@ -13,6 +13,31 @@ export const HMAGIC = 0x4248564d, HOUSE = ["drive", "chorus", "delay", "reverb",
 export const LMAGIC = 0x424c564d, LN = 112, SIZE5 = SIZE4 + 8 + 3 * LN;
 export const YARD_NAMES = ["SAW", "PAD", "ENSEMBLE", "KEYS", "PLUCK", "BRASS", "LEAD", "BASS", "WIND", "HOLLOW", "FLUTE",
   "REED", "CLAV", "OBOE", "VIOLIN", "STACK", "HORN", "DARK REED", "BRIGHT REED", "BREATHY", "REED CHOIR"];   // (YARD's factory sounds, app/synth.c's order)
+// <yard-factory>
+export const YARD_FACTORY = [   // (make yard-factory: app/synth.c's SYNTH_SOUNDS; values in PARAMS' order)
+  { name: "SAW", mono: false, p: [56, 60, 30, 24, 64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0] },
+  { name: "PAD", mono: false, p: [48, 96, 30, 86, 64, 20, 72, 0, 0, 0, 0, 0, 0, 0, 0, 56, 0, 0, 0] },
+  { name: "ENSEMBLE", mono: false, p: [62, 82, 30, 62, 64, 8, 110, 0, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0] },
+  { name: "KEYS", mono: false, p: [70, 52, 30, 4, 74, 16, 22, 0, 72, 0, 0, 0, 0, 0, 0, 56, 0, 0, 0] },
+  { name: "PLUCK", mono: false, p: [44, 42, 30, 0, 44, 46, 0, 0, 112, 0, 0, 0, 0, 0, 0, 66, 0, 0, 0] },
+  { name: "BRASS", mono: false, p: [40, 42, 30, 30, 60, 22, 52, 24, 38, 0, 0, 0, 0, 0, 0, 57, 0, 0, 0] },
+  { name: "LEAD", mono: true, p: [76, 30, 30, 6, 64, 52, 40, 0, 20, 0, 0, 0, 0, 0, 0, 66, 0, 0, 0] },
+  { name: "BASS", mono: true, p: [34, 26, 30, 0, 40, 40, 0, 92, 60, 0, 0, 0, 0, 0, 0, 72, 0, 0, 0] },
+  { name: "WIND", mono: true, p: [52, 32, 30, 22, 64, 16, 26, 0, 0, 127, 0, 40, 0, 0, 0, 60, 0, 0, 0] },
+  { name: "HOLLOW", mono: false, p: [60, 80, 30, 40, 64, 10, 30, 0, 0, 64, 40, 0, 0, 0, 0, 47, 0, 0, 0] },
+  { name: "FLUTE", mono: true, p: [64, 30, 30, 30, 64, 5, 0, 0, 0, 127, 0, 55, 0, 0, 0, 63, 0, 0, 0] },
+  { name: "REED", mono: true, p: [58, 28, 30, 12, 64, 35, 10, 0, 0, 64, 110, 20, 64, 0, 0, 51, 0, 0, 0] },
+  { name: "CLAV", mono: false, p: [80, 20, 30, 0, 30, 40, 0, 0, 100, 64, 100, 0, 127, 0, 0, 72, 0, 0, 0] },
+  { name: "OBOE", mono: true, p: [70, 28, 30, 14, 64, 10, 0, 0, 0, 0, 0, 12, 0, 17, 50, 69, 24, 16, 80] },
+  { name: "VIOLIN", mono: true, p: [72, 40, 30, 40, 64, 8, 18, 0, 0, 0, 0, 0, 0, 110, 36, 63, 40, 8, 96] },
+  { name: "STACK", mono: false, p: [66, 84, 30, 56, 64, 6, 46, 0, 0, 0, 0, 0, 0, 0, 0, 56, 56, 40, 64] },
+  { name: "HORN", mono: false, p: [73, 30, 30, 20, 57, 64, 0, 13, 73, 112, 51, 25, 60, 0, 0, 66, 120, 64, 38] },
+  { name: "DARK REED", mono: false, p: [40, 30, 30, 24, 57, 80, 0, 8, 66, 112, 35, 35, 45, 0, 0, 66, 120, 30, 50] },
+  { name: "BRIGHT REED", mono: false, p: [100, 26, 30, 14, 50, 60, 0, 25, 90, 112, 85, 18, 80, 0, 0, 64, 120, 100, 45] },
+  { name: "BREATHY", mono: false, p: [60, 34, 30, 30, 80, 64, 20, 45, 70, 112, 40, 75, 55, 0, 0, 66, 120, 50, 30] },
+  { name: "REED CHOIR", mono: false, p: [60, 60, 30, 50, 90, 70, 35, 10, 70, 112, 48, 30, 60, 0, 0, 66, 120, 64, 38] },
+];
+// </yard-factory>
 export const PARAMS = ["tone", "release", "glide", "attack", "decay", "res", "detune", "sub", "pluck", "wave", "pw", "noise", "filter",
   "onset", "onset_level", "level", "table", "morph", "morph_by"];   // (0.19: Vane's wavetables, TABLE 0 WAVE's shape)   // (0.16: LEVEL, half dB from 64; 0, from before it: 0 dB)   // (0.15: ONSET, its type as the panel steps it: OFF, TONGUE ... TICK, each a band of 0..127)
 export const ONSETS = ["OFF", "TONGUE", "CLICK", "CHIFF", "KNOCK", "PICK", "BUZZ", "PING", "SQUEAK", "SCRATCH", "TICK"];

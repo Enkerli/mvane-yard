@@ -192,7 +192,7 @@ static void settings_load(void)
     if (bad || set.mode > 1u || set.tonic > 11u || set.scale >= CHORD_NSCALES + 16u || set.octave < -2 || set.octave > 2
         || set.type >= CHORD_NTYPES || set.style >= CHORD_STYLES || set.bass > 1u || set.usb_full > 1u
         || set.voices < 3u || set.voices > CHORD_MAX || set.bank > 1u || set.play > 3u || set.quant > 2u
-        || set.mpe_out > 1u || set.bend > 3u || set.page > 1u || set.phones < 2u || set.phones > 20u || set.spread > 127u
+        || set.mpe_out > 1u || set.bend > 4u || set.page > 1u || set.phones < 2u || set.phones > 20u || set.spread > 127u
         || set.loop > 1u || (set.pcs && (set.pcs & 0x7000u) != 0u))
         settings_defaults();
     if (set.arp_bpm < 40u || set.arp_bpm > 240u || set.arp_mode >= ARP_NMODES || set.arp_rate > 5u || set.arp_gate < 5u
@@ -1496,7 +1496,12 @@ static uint32_t mpe_channel(void)        /* a member channel (MIDI 2..16): free 
     return best;
 }
 
-static const uint8_t BEND_RANGES[4] = {12, 24, 48, 96};
+/* (0.20: "pitchbend range only moves in octaves even though the typical range outside of MPE is 2st") 2 added; kept
+ * last in the stored values (a setting from before means what it meant), first on the knob: 2 12 24 48 96 */
+#define BEND_N 5u
+static const uint8_t BEND_RANGES[BEND_N] = {12, 24, 48, 96, 2};
+static const uint8_t BEND_ORDER[BEND_N] = {4, 0, 1, 2, 3};
+static uint32_t bend_now(void) { return BEND_RANGES[set.bend < BEND_N ? set.bend : 2u]; }
 static void mpe_config(void)             /* MPE configuration message: lower zone, 15 member channels (MPE OUT off: none);
                                           * the members' bend range */
 {
@@ -1509,7 +1514,7 @@ static void mpe_config(void)             /* MPE configuration message: lower zon
     for (c = 1; c < 16u; c++) {
         bus(0xB0u | c, 101u, 0u, TO_OUT);
         bus(0xB0u | c, 100u, 0u, TO_OUT);
-        bus(0xB0u | c, 6u, BEND_RANGES[set.bend & 3u], TO_OUT);
+        bus(0xB0u | c, 6u, bend_now(), TO_OUT);
     }
 }
 
@@ -1762,9 +1767,10 @@ static struct {
 } gl[GL_N];
 static uint8_t gl_from[GL_N], gl_nfrom, gl_src[GL_N];
 static int glide_on(void) { return knob[SP_GLIDE] != 0u; }
-static int32_t glide_range(void)          /* the widest glide: the bend's range (MPE OUT's, else the synths' 48) */
+static int32_t glide_range(void)          /* the widest glide: the synths' bend range, 48 (0.20: whatever BEND is; MPE OUT
+                                          * sends a glide wider than BEND from BEND's end, the rest of the way at once) */
 {
-    return set.mpe_out ? (int32_t)BEND_RANGES[set.bend & 3u] : 48;
+    return 48;
 }
 static uint32_t glide_ms(void)           /* GLIDE's time, as the synths have it: 5 ms .. 2 s (0: none) */
 {
@@ -1774,7 +1780,7 @@ static uint32_t glide_ms(void)           /* GLIDE's time, as the synths have it:
 static void gl_bend(uint32_t ch, int32_t off64, uint32_t hist)   /* a channel's bend, off64 / 64 semitones: the synths (48 a full
                                                    * bend, as theirs) and MPE OUT (its range) apart */
 {
-    int32_t in = 8192 + off64 * 8192 / (48 * 64), out = 8192 + off64 * 8192 / ((int32_t)BEND_RANGES[set.bend & 3u] * 64);
+    int32_t in = 8192 + off64 * 8192 / (48 * 64), out = 8192 + off64 * 8192 / ((int32_t)bend_now() * 64);
     in = clamp(in, 0, 16383), out = clamp(out, 0, 16383);
     bus(0xE0u | ch, (uint32_t)in & 0x7Fu, (uint32_t)in >> 7, TO_SYNTH | hist);
     if (set.mpe_out)                     /* (MPE OUT off: one channel out, so no note's own bend; the synth there glides
@@ -2755,6 +2761,59 @@ static void house_set(int on)
     ui.redraw = 1;
 }
 
+/* (0.20: "a more convoluted way to add FX than I expected") FX on a YARD or WINDCORE sound sets the house effects
+ * themselves, a stopgap until YARD's sounds have effects of their own (the bank's next format): K1 CHORUS, K2
+ * REVERB, K3 SPACE, K4 ROOM; SELECT, HOUSE on or off. A turn with HOUSE off turns it on from YARD's starting point
+ * (HOUSE_START: a light chorus, a medium hall) for what the house has not set. The house is everyone's: Clipper's
+ * sounds take it as they load. Kept 2 s after the last turn (a write per detent would be many) */
+static const uint8_t HOUSE_K[3] = {1, 3, 4};         /* (ybank.hv: CHORUS, REVERB, SPACE) */
+static const char *const HOUSE_N[4] = {"CHORUS", "REVERB", "SPACE", "ROOM"};
+static const uint8_t HOUSE_START[3] = {24, 36, 0};
+#define HOUSE_ROOM_START 2                         /* HALL (clp core.h RT_HALL) */
+static uint8_t house_dirty;
+static uint32_t house_at;
+static void house_save(void)
+{
+    house_dirty = 0;
+    if (plat_store_save(OBJ_YARD, &ybank, sizeof ybank))
+        app_say("HOUSE", "NOT SAVED");
+}
+static void house_yard_on(int on)
+{
+    uint32_t k;
+    if (on && !ybank.hon) {
+        for (k = 0; k < 3u; k++)
+            if (ybank.hv[HOUSE_K[k]] > 127u)
+                ybank.hv[HOUSE_K[k]] = HOUSE_START[k];
+        if (ybank.hrtype < 0)
+            ybank.hrtype = HOUSE_ROOM_START;
+    }
+    ybank.hon = (uint8_t)(on != 0);
+    clp_house(ybank.hon, ybank.hv, ybank.hrtype);
+    ui.redraw = 1;
+}
+static void house_yard_turn(uint32_t i, int32_t e)
+{
+    char t[8];
+    if (!ybank.hon) {
+        house_yard_on(1);
+        app_say("HOUSE", "ON: EVERY SOUND");
+    } else if (i < 3u) {
+        uint32_t k = HOUSE_K[i];
+        int32_t v = clamp((ybank.hv[k] > 127u ? 0 : (int32_t)ybank.hv[k]) + e * 2, 0, 127);
+        ybank.hv[k] = (uint8_t)v;
+        int_text(v, t);
+        app_say(HOUSE_N[i], t);
+    } else {
+        int32_t n = clp_reverb_models(), rt = ybank.hrtype < 0 ? HOUSE_ROOM_START : ybank.hrtype;
+        ybank.hrtype = (int8_t)((rt + (e > 0 ? 1 : n - 1)) % n);
+        app_say("ROOM", clp_reverb_name(ybank.hrtype));
+    }
+    clp_house(ybank.hon, ybank.hv, ybank.hrtype);
+    house_dirty = 1, house_at = plat_ms();
+    ui.redraw = 1;
+}
+
 /* (0.19) WINDCORE: YARD's values are its character's controls (synth.h); the names as the screen says them, those
  * it leaves alone "-" */
 static int wind_on(void) { return !clp_on() && SYNTH_TABLE(synth_param(SP_TABLE)) == SYNTH_TABLE_WIND; }   /* WINDCORE plays */
@@ -2887,16 +2946,16 @@ static void knob_info(uint32_t i, const char **label, char *val)
             text_cat(val, clp_reverb_step(0));
         else if (i == 2)
             text_cat(val, ybank.hon ? "ON" : "OFF");
-    } else if (l == B_FX) {              /* YARD: (0.20) the house effects, shown (set on a Clipper sound's FX page) */
-        static const char *const HN[4] = {"CHORUS", "REVERB", "SPACE", "ROOM"};
-        static const uint8_t HK[3] = {1, 3, 4};
-        *label = ybank.hon ? HN[i & 3u] : "-";
-        if (ybank.hon && i < 3u && ybank.hv[HK[i]] <= 127u)
-            int_text((int32_t)ybank.hv[HK[i]], val);
+    } else if (l == B_FX) {              /* YARD: (0.20) the house effects, set here (house_yard_turn) */
+        *label = HOUSE_N[i & 3u];
+        if (ybank.hon && i < 3u && ybank.hv[HOUSE_K[i]] <= 127u)
+            int_text((int32_t)ybank.hv[HOUSE_K[i]], val);
         else if (ybank.hon && i < 3u)
             text_cat(val, "0");
-        else if (ybank.hon && ybank.hrtype >= 0)
-            text_cat(val, clp_reverb_step(0));
+        else if (!ybank.hon)
+            text_cat(val, "OFF");
+        else if (ybank.hon)
+            text_cat(val, clp_reverb_name(ybank.hrtype < 0 ? HOUSE_ROOM_START : ybank.hrtype));
     } else if (l == L_OUT) {             /* GLO on SOUND: the output */
         if (i == 0) {
             static const char *const DB[21] = {"", "", "-20 DB", "-16", "-14", "-12", "-10", "-9", "-8", "-7", "-6",
@@ -2944,7 +3003,7 @@ static void knob_info(uint32_t i, const char **label, char *val)
         else if (i == 2)
             text_cat(val, set.mpe_out ? "ON" : "OFF");
         else
-            int_text(BEND_RANGES[set.bend & 3u], val);
+            int_text(bend_now(), val);
     } else if (l == B_LFO && rhy_pg == 0u) {   /* (0.18) RHYTHM: STEPS, a hex digit a knob, a beat of four sixteenths */
         static const char *const N[4] = {"STEPS 1-4", "STEPS 5-8", "STEPS 9-12", "STEPS 13-16"};
         uint32_t v = set.rhy_steps >> (4u * i) & 15u, b;
@@ -3158,8 +3217,8 @@ static void knob_turn(uint32_t i, int32_t e)
         return;
     } else if (l == B_FX) {
         static const uint8_t CC[4] = {12, 93, 94, 91};   /* DRIVE (mvane yard's CC 12), CHORUS, DELAY, REVERB */
-        if (!clp_on()) {                 /* YARD: no effects yet */
-            app_say("YARD", "NO EFFECTS YET");
+        if (!clp_on()) {                 /* YARD: (0.20) the house effects themselves */
+            house_yard_turn(i, e);
             return;
         }
         if (!(fx_pg & 1u))
@@ -3185,7 +3244,10 @@ static void knob_turn(uint32_t i, int32_t e)
             mpe_config();
             glide_engines();             /* (MPE glide needs MPE OUT: the engines' own glide back without) */
         } else {
-            set.bend = (uint8_t)clamp(set.bend + d, 0, 3);
+            int32_t at = 0;
+            while (at < (int32_t)BEND_N - 1 && BEND_ORDER[at] != set.bend)
+                at++;
+            set.bend = BEND_ORDER[clamp(at + d, 0, (int32_t)BEND_N - 1)];
             mpe_config();
         }
         set_dirty = 1;
@@ -3377,8 +3439,11 @@ static void select_turn(int32_t e)       /* SELECT: what the context lists */
         if (clp_on()) {
             fx_pg ^= 1u;
             app_say("FX", fx_pg ? "SPACE ROOM HOUSE" : "DRIVE CHORUS DELAY REVERB");
-        } else
-            app_say("YARD", "NO EFFECTS YET");
+        } else {                         /* YARD: (0.20) HOUSE on or off */
+            house_yard_on(!ybank.hon);
+            house_save();
+            app_say("HOUSE", ybank.hon ? "ON: EVERY SOUND" : "OFF");
+        }
         ui.redraw = 1;
     } else if (l == B_GLO) {             /* USB: a computer, or host to a MIDI device (the Diosynth) */
         plat_usb_host(e > 0);
@@ -3521,6 +3586,8 @@ static void input(void)
     int port;
     int32_t e;
     sq_recover();                        /* a lost event: the engine set right, once the render has caught up */
+    if (house_dirty && now - house_at > 2000u)   /* (0.20) the house set on a YARD sound's FX page, kept */
+        house_save();
     arp_tick(now);
     xr_watch();
     pc_log();
@@ -3554,6 +3621,12 @@ static void input(void)
         }
         if (st >= 0x80u && st < 0xF0u) {
             uint32_t out = midi_in_ch(st);   /* (first: its channel, while its note is still held) */
+            if ((st & 0xF0u) == 0xE0u && !(st & 15u) && (out & 15u)) {   /* (0.20) channel 1's bend moved to a
+                                          * member: the synths read channel 1's at 2 semitones, a member's at 48 */
+                int32_t v = (int32_t)((pkt >> 16 & 0x7Fu) | (pkt >> 24 & 0x7Fu) << 7) - 8192;
+                v = 8192 + v * 2 / 48;
+                pkt = (pkt & 0xFFFFu) | (uint32_t)(v & 0x7F) << 16 | (uint32_t)(v >> 7) << 24;
+            }
             bus(out, midi_in_note(st, (pkt >> 16) & 0x7Fu, pkt >> 24), pkt >> 24, TO_SYNTH | TO_HIST);
         }
     }
@@ -3968,9 +4041,9 @@ static void draw(void)
         sound_layers_line(clp_sound_engine(clp_at()));
         cv_text(10, 44, &FONT_XS, "SELECT: NEXT PAGE   SAVE: KEEP THE SOUND", C_GRAY);
     } else if (lay == B_FX) {            /* FX: YARD's are the house effects (0.20) */
-        cv_text(10, 4, &FONT_S, ybank.hon ? "THE HOUSE EFFECTS" : "NO EFFECTS: HOUSE IS OFF", C_WHITE);
-        sound_layers_line("YARD");
-        cv_text(10, 44, &FONT_XS, "SET ON A CLIPPER SOUND: FX, SELECT, HOUSE", C_GRAY);
+        cv_text(10, 4, &FONT_S, ybank.hon ? "HOUSE EFFECTS (EVERY SOUND)" : "HOUSE EFFECTS: OFF", C_WHITE);
+        sound_layers_line(yard_engine());
+        cv_text(10, 44, &FONT_XS, ybank.hon ? "SELECT: HOUSE OFF   A TURN: KEPT IN 2 S" : "A TURN OR SELECT: HOUSE ON", C_GRAY);
     } else if (lay == B_EDIT && sound_edit()) {   /* SOUND: YARD's three pages */
         /* (0.16, the first user test: three pages' names did not fit) this page's, then the next one's */
         static const char *const YPG[YED_PAGES] = {"1/4 DETUNE SUB RES PLUCK", "2/4 WAVE PW NOISE FILTER",
@@ -4572,6 +4645,8 @@ int app_expect(const char *what, int *got)
         *got = set.page;
     else if (!strcmp(what, "mpe_out"))
         *got = set.mpe_out;
+    else if (!strcmp(what, "bend"))      /* (0.20) BEND, MPE OUT's members' range in semitones */
+        *got = (int)bend_now();
     else if (!strcmp(what, "quant"))
         *got = set.quant;
     else if (!strcmp(what, "bass"))

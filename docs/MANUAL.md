@@ -145,7 +145,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 
 | Layer | K1 | K2 | K3 | K4 | SELECT |
 | --- | --- | --- | --- | --- | --- |
-| **GLO** on the PLAY page: SETTINGS | PLAY (POLY, MONO, POLY+BR, MONO+BR) | USB AUDIO (MASTER: at the volume; FULL: full level) | MPE OUT (ON, OFF) | BEND (12, 24, 48, 96) | the USB port: right, host to a MIDI device; left, a computer |
+| **GLO** on the PLAY page: SETTINGS | PLAY (POLY, MONO, POLY+BR, MONO+BR) | USB AUDIO (MASTER: at the volume; FULL: full level) | MPE OUT (ON, OFF) | BEND (2, 12, 24, 48, 96: MPE OUT's bend range, below) | the USB port: right, host to a MIDI device; left, a computer |
 | **GLO** on the SOUND page: MORE | PHONES MAX (100% to 10%) | SPREAD (a chord's glide, voice by voice: OFF, 100% to 400%) | LOUD (OFF, +3 DB, +6 DB: the output's compressor) | POLY COMP (0.17.2: OFF, HALF, FULL) | |
 | **EDIT** on the PLAY page: CHORD | VOICING (CLOSE, OPEN, WIDE, PAIRS) | VOICES (3 to 6) | BASS (ON, OFF) | BANK (QUALITY, SCALE) | the chord type |
 | **EDIT** on the SOUND page, a YARD sound (four pages) | DETUNE / WAVE / ONSET / TABLE | SUB / PW / ONSET LVL / MORPH | RES / NOISE / LEVEL / MORPH BY | PLUCK / FILTER / - / - | the next page; SAVE keeps the sound |
@@ -153,7 +153,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | **EDIT** on the SOUND page, a Clipper sound (three pages) | its engine's values 1 / 5 / - | 2 / 6 / - | 3 / 7 / LEVEL (0.17.1) | 4 / 8 / - | the next page; SAVE keeps the sound |
 | **ENV** (0.17), every sound | ATTACK | DECAY | SUSTAIN (YARD: PLUCK) | RELEASE | SAVE keeps the sound |
 | **FX**, a Clipper sound (two pages, 0.17) | DRIVE / SPACE | CHORUS / ROOM (the reverb's model) | DELAY / HOUSE (right: this sound's effects under every sound; left: off) | REVERB / - (sends; CC 12, 93, 94, 91; SPACE 19) | the other page; SAVE keeps the sound |
-| **FX**, a YARD sound (0.20) | CHORUS | REVERB | SPACE | ROOM: the house effects, shown (set on a Clipper sound) | |
+| **FX**, a YARD or WINDCORE sound (0.20, for now) | CHORUS | REVERB | SPACE | ROOM | HOUSE on, off (the house effects themselves, every sound's) |
 | **SEL**: SCALE | thousands (0 to 4) | hundreds | tens | units (at most 4095) | the named list, then yours; SAVE keeps the number in your list |
 | **SEQ**: RECORDINGS | SLOT (1 to 8) | LOOP (OFF, ON) | | | the slot |
 | **ARP** (PLAY while ARP is lit: the ARP on, off) | MODE / TEMPO / SOURCE | RATE / LATCH / RHYTHM | GATE / VELO / ROTATE | OCTAVES / FEEL / ONSETS | the next page (three) |
@@ -191,6 +191,11 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
   the key rests (not where your finger sits: the keys have no Y axis). The top row, C#5 to G5, has velocity only. In
   NOTES, with MPE OUT on, each note goes out on its own MPE channel with its own pressure (so a DAW or an MPE synth
   hears each note's pressure apart); in CHORDS, the chord key's pressure goes to channel 1 and moves every voice.
+- **BEND** (GLO on PLAY, K4: 2, 12, 24, 48, 96; 48 at first): the bend range MPE OUT tells the synth on the output
+  (MPE's members, RPN 0), so its glides land where the FM-1's do. 2 is the usual range outside MPE (0.20); a glide
+  wider than BEND starts there on the output. Inside, the FM-1's own sounds glide the whole way whatever BEND is.
+  MIDI in: channel 1's bend is read at 2 semitones, a member channel's at 48 (MPE's defaults), and channel 1's
+  keeps its 2 semitones when an overdub moves it to a channel of its own.
 - **Black keys**: in NOTES, notes; in CHORDS, the chord's type (below). F#5 is HOLD in CHORDS.
 
 ### GLIDE: legato glides, detached does not (0.20)
@@ -528,7 +533,9 @@ to 32 of YARD's and 32 of Clipper's, kept across a restart.
   FAVOURITES, and stay in their own family too. Held again on a favourite: no longer one. The page's ★ column
   marks them too.
 
-On the computer they are one file, `yard.ysb`: the page's **Your sounds** card lists them to edit, add or remove,
+On the computer they are one file, `yard.ysb`: the page's **Your sounds** card lists them to edit, add or remove
+(0.20: YARD's and WINDCORE's in two tables, each with the names the FM-1's EDIT shows; **Add a sound from** any
+factory sound, HORN or REED CHOIR as well as SAW; ENGINE moves one between YARD, a table and WINDCORE),
 mark as favourites, send back, or save as JSON; **Load a file** takes a JSON, a `.ysb`, or a whole **Download all**
 ZIP (its sounds and scales); `tools/yard.py sounds` fetches them as JSON, `--put mine.json` sends them.
 
@@ -539,11 +546,20 @@ it be; then Send to the FM-1. From the command line, on the FM-1 at once: `tools
 SPACE=12`. A sound that would pass 14 changes is left as it was (and named). YARD's sounds have no effects of their
 own yet: they take the house effects (below).
 
+**Effects on YARD and WINDCORE sounds, for now** (0.20, a stopgap): YARD's sounds have no effects of their own yet
+(they will once the sound record grows, in a later release). Until then they play through the **house effects**,
+and FX on a YARD or WINDCORE sound sets those directly: K1 CHORUS, K2 REVERB, K3 SPACE (more reverb, a little
+delay), K4 ROOM (the reverb's model); SELECT turns HOUSE on or off. With HOUSE off, the first turn turns it on from a
+starting point meant for YARD's sounds: CHORUS 24, REVERB 36, SPACE 0, HALL (for what the house had not set). Two
+things to know: the house is every sound's, so Clipper's sounds take these too as they load (a Clipper sound of yours
+keeps its own changes over them); and a turn is kept two seconds after the last one (SELECT at once). Saving a YARD
+sound does not keep effects with it.
+
 **House effects** (0.17): one set of effects under every Clipper sound as it loads, Clipper's 337 factory sounds
 too, without making each one yours. On the FM-1: on a Clipper sound with the CHORUS, REVERB, SPACE and ROOM you
 want, FX, SELECT to its second page, **K3 HOUSE** right: ON: EVERY SOUND (kept at once, across a restart); left:
 OFF. DRIVE and DELAY stay each sound's own unless the page sets them. (0.20) YARD's and WINDCORE's sounds play through the house
-effects too: CHORUS, REVERB, SPACE, ROOM (and DELAY if the page set it); FX on one of them shows the values. A sound of yours keeps its own changes over
+effects too (CHORUS, REVERB, SPACE, ROOM, and DELAY if the page set it), and FX on one of them sets them (above). A sound of yours keeps its own changes over
 the house's (and saving a sound keeps only what differs from them). On the page: the same row's **Make them the
 house effects** (an empty field: as each sound has it) and **house effects on**, then Send to the FM-1; from the
 command line, `tools/yard.py sounds --house "CHO=4,REV=8,SPACE=12" [--reverb HALL]`, `--house off`. They live in
@@ -551,8 +567,10 @@ command line, `tools/yard.py sounds --house "CHO=4,REV=8,SPACE=12" [--reverb HAL
 as each sound has it); a bank without them stays version 3, which earlier firmwares read. Natively: on a Clipper sound's SOUND
 page, F6 to its third page (SPACE, HOUSE), encoder 2 HOUSE right or left; kept in the project's bank as on the FM-1. In the JSON a
 YARD sound is `{"slot", "name", "mono", "tone", "release", "glide", "attack", "decay", "res", "detune", "sub",
-"pluck", "wave", "pw", "noise", "filter", "onset", "onset_level", "level"}` (0 to 127; wave and filter 0, 64, 127;
-level 64 is 0 dB, a half dB a step), a Clipper sound `{"slot", "name", "sound" (or "engine" and "preset"), "reverb",
+"pluck", "wave", "pw", "noise", "filter", "onset", "onset_level", "level", "table", "morph", "morph_by"}` (0 to
+127; wave and filter 0, 64, 127; level 64 is 0 dB, a half dB a step; table 120 is WINDCORE, whose sounds keep the
+same keys read as its controls: morph MOUTH, morph_by MOUTH STR, pw EMBOUCHURE, noise AIR, filter REED, res BODY,
+tone BELL, pluck RESPONSE, sub CHIFF, decay BLOOM, detune VIBRATO, wave HORNS), a Clipper sound `{"slot", "name", "sound" (or "engine" and "preset"), "reverb",
 "changes": [{"id" or "name", "value"}]}`; either may have `"favourite": true`.
 
 ## The recorder
@@ -622,4 +640,4 @@ device. Meanwhile there is no computer: no USB audio, no files. GLO, SELECT left
   and crash (felucca-bsp's docs/CPU.md). If mvane yard crashes or glitches on Clipper's sounds, say so.
 - The FM-1's analog stage can distort at high levels with headphones: PHONES MAX lowers the top.
 - Clipper's sounds use both cores (half the voices each); some cost far more than others: watch CPU on the screen.
-- YARD's sounds have no effects of their own yet, only the house effects (FX shows them); the knobs' CCs are fixed (a map that makes sense is on the roadmap).
+- YARD's sounds have no effects of their own yet, only the house effects (FX on them sets those, for now); the knobs' CCs are fixed (a map that makes sense is on the roadmap).

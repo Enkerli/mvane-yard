@@ -2,7 +2,7 @@
 CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -Wsign-compare
 B = build/desktop
-.PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal windcore-golden windcore-replay take-level glide-test
+.PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal windcore-golden windcore-replay take-level glide-test yard-factory
 check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test $(B)/upi_test
 	$(B)/harmony_demo
 	$(B)/rec_test
@@ -195,3 +195,9 @@ windcore-replay:   # a take from the FM-1 (the "everything" archive's .mvt) thro
 	@mkdir -p $(B)
 	$(CC) -O2 -std=gnu99 -Wall -Wextra -Ibase/include tools/windcore_replay.c -o $(B)/windcore_replay -lm
 	$(B)/windcore_replay $(TAKE) $(SOUND)
+
+yard-factory:   # YARD's factory sounds into the page (web/ysb.js YARD_FACTORY), from app/synth.c (tools/sync_check.py checks them)
+	@mkdir -p $(B)
+	$(CC) -O1 -std=gnu99 -Ibase/include -Iapp -Icore tools/yard_factory.c -o $(B)/yard_factory -lm
+	$(B)/yard_factory > $(B)/yard_factory.js
+	python3 -c "import re,sys; p='web/ysb.js'; s=open(p).read(); n=open('$(B)/yard_factory.js').read(); a=s.index('// <yard-factory>'); b=s.index('// </yard-factory>'); open(p,'w').write(s[:a]+'// <yard-factory>\\n'+n+s[b:])"

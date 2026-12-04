@@ -155,7 +155,7 @@ section("Layers: hold a button and turn, or tap it to open (tap again to close)"
         "GLO and EDIT follow the page: with one open, HOME flips it to its other half. The screen names the layer.")
 head()
 row("GLO, PLAY page", [["PLAY", "POLY MONO", "POLY+BR MONO+BR"], ["USB AUDIO", "MASTER: as MASTER", "FULL: full level"],
-                       ["MPE OUT", "ON OFF"], ["BEND", "12 24 48 96"], ["USB: right, host", "a MIDI device;", "left, a computer"]],
+                       ["MPE OUT", "ON OFF"], ["BEND", "2 12 24 48 96"], ["USB: right, host", "a MIDI device;", "left, a computer"]],
     "SETTINGS", CORAL)
 row("GLO, SOUND page", [["PHONES MAX", "100% to 10%"], ["SPREAD", "MPE glide"], ["LOUD", "OFF +3 DB +6 DB"], ["POLY COMP", "OFF HALF FULL", "chords eased down"], []], "MORE", CORAL)
 row("EDIT, PLAY page", [["VOICING", "CLOSE OPEN", "WIDE PAIRS"], ["VOICES", "3 to 6"], ["BASS", "ON OFF"],
@@ -174,7 +174,9 @@ row("ENV", [["ATTACK"], ["DECAY"], ["SUSTAIN", "(YARD: PLUCK)"], ["RELEASE"], ["
     "every sound's envelope", CORAL)
 row("FX", [["DRIVE / SPACE", "SPACE: more reverb,", "delay and width"], ["CHORUS / ROOM", "ROOM: the reverb's", "model"],
            ["DELAY / HOUSE", "HOUSE: these under", "every sound"], ["REVERB / -"], ["the other page", "SAVE: keep it"]],
-    "the effects (YARD: none yet)", CORAL)
+    "a Clipper sound's effects", CORAL)
+row("", [["CHORUS"], ["REVERB"], ["SPACE"], ["ROOM"], ["HOUSE", "on, off"]],
+    "a YARD sound: the house effects", CORAL)
 row("SEL", [["thousands", "0 to 4"], ["hundreds"], ["tens"], ["units"], ["the named list;", "SAVE: keep the", "number in yours"]],
     "SCALE: its number", CORAL)
 row("SEQ", [["SLOT", "1 to 8"], ["LOOP", "ON OFF"], [], [], ["the slot"]], "RECORDINGS", CORAL)

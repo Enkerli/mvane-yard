@@ -63,11 +63,32 @@ if '#include "loud.h"' not in APP or '#include "../../app/loud.h"' not in NAT:
     bad.append("LOUD: app/loud.h not in both")
 
 # (0.17.1) YARD's factory sounds in order, as the bank's levels of factory sounds key them (tools/ysb.py, web/ysb.js)
-_y = re.findall(r'\{"([A-Z]+)", [01], \{', open(os.path.join(ROOT, "app", "synth.c")).read())
+_y = re.findall(r'\{"([A-Z ]+)", [01], \{', open(os.path.join(ROOT, "app", "synth.c")).read())   # (0.20: "DARK REED" too)
 for _f, _pat in (("tools/ysb.py", r"YARD_NAMES = \[(.*?)\]"), ("web/ysb.js", r"YARD_NAMES = \[(.*?)\]")):
     _m = re.search(_pat, open(os.path.join(ROOT, _f)).read(), re.S)
-    if not _m or re.findall(r'"([A-Z]+)"', _m.group(1)) != _y:
+    if not _m or re.findall(r'"([A-Z ]+)"', _m.group(1)) != _y:
         bad.append(f"{_f}: YARD_NAMES not synth.c's {_y}")
+
+# (0.20) the page's factory sounds (web/ysb.js YARD_FACTORY, "Add a sound from") are synth.c's, value for value
+import shutil
+import subprocess
+import tempfile
+if shutil.which("cc"):
+    with tempfile.TemporaryDirectory() as _d:
+        _exe = os.path.join(_d, "yard_factory")
+        _r = subprocess.run(["cc", "-O1", "-std=gnu99", "-I" + os.path.join(ROOT, "base", "include"), "-I" + os.path.join(ROOT, "app"),
+                             "-I" + os.path.join(ROOT, "core"), os.path.join(ROOT, "tools", "yard_factory.c"), "-o", _exe, "-lm"],
+                            capture_output=True, text=True)
+        if _r.returncode:
+            bad.append("tools/yard_factory.c: does not build: " + _r.stderr[:300])
+        else:
+            _want = subprocess.run([_exe], capture_output=True, text=True).stdout
+            _js = open(os.path.join(ROOT, "web", "ysb.js")).read()
+            _a, _b = _js.find("// <yard-factory>\n"), _js.find("// </yard-factory>")
+            if _a < 0 or _b < 0 or _js[_a + len("// <yard-factory>\n"):_b] != _want:
+                bad.append("web/ysb.js: YARD_FACTORY is not synth.c's (make yard-factory)")
+else:
+    print("sync_check: no C compiler, the page's factory sounds not checked")
 
 if bad:
     print("sync_check: the FM-1 and the native port disagree:")
