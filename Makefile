@@ -3,12 +3,19 @@ CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -Wsign-compare
 B = build/desktop
 .PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal windcore-golden windcore-replay take-level glide-test yard-factory
-check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test $(B)/upi_test
+check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test $(B)/upi_test $(B)/arrange_test
 	$(B)/harmony_demo
 	$(B)/rec_test
 	$(B)/chords_test
 	$(B)/wind_test
 	$(B)/upi_test
+	$(B)/arrange_test
+
+# The arranger against the suite's engine (vectors: node tools/gen_arrange_vectors.mjs). The extra warnings catch a
+# double sneaking in: the FM-1's FPU is single precision, and base/'s build refuses soft-double code.
+$(B)/arrange_test: core/arrange.c core/arrange.h core/port.h core/arrange_vectors.h core/arrange_test.c
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) -Wdouble-promotion -Wfloat-conversion core/arrange.c core/arrange_test.c -o $@
 
 $(B)/harmony_demo: core/harmony.c core/harmony.h core/demo.c
 	@mkdir -p $(B)
