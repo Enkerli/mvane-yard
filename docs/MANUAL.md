@@ -107,6 +107,7 @@ them keeps the sound; SAVE held a moment keeps it as a favourite too. LFO is the
 | Keep what you just played | Tap REC: the last phrase (hold REC: the whole history); PLAY to hear it, PLAY to stop; SAVE into the slot |
 | Loop and overdub | Tap SEQ, K2 LOOP ON, tap SEQ; PLAY; tap REC: overdub from now (the pass whole at its end: a layer); tap REC again: stop at the pass's end; hold REC: undo the last |
 | Another slot | Tap SEQ, turn SELECT (or K1), tap SEQ |
+| Hear a line you played as a sax section, a barbershop quartet or a choir | Record chords and a line over them (play both, or loop the chords and overdub the line); tap SEQ, K3 SECTION (SOLI, QUARTET, CHOIR); PLAY; K4 VERSION 1 to 3 as it plays; SAVE keeps the one you hear (see The arranger) |
 | Edit a sound and keep it | HOME to SOUND, tap EDIT, turn (SELECT: the next page), SAVE, tap EDIT; the envelope: tap ENV; the effects: tap FX |
 | Mark a sound a favourite | With EDIT (SOUND page), ENV or FX open, hold SAVE a moment: FAVOURITE; it is first on PRESETS, in FAVOURITES (again: no longer one) |
 | Softer contrast in the ARP | Tap ARP, SELECT (the second page), K3 VELO down (EVEN: all alike), K4 FEEL (accents), tap ARP |
@@ -155,7 +156,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | **FX**, a Clipper sound (two pages, 0.17) | DRIVE / SPACE | CHORUS / ROOM (the reverb's model) | DELAY / HOUSE (right: this sound's effects under every sound; left: off) | REVERB / - (sends; CC 12, 93, 94, 91; SPACE 19) | the other page; SAVE keeps the sound |
 | **FX**, a YARD or WINDCORE sound (0.20, for now) | CHORUS | REVERB | SPACE | ROOM | HOUSE on, off (the house effects themselves, every sound's) |
 | **SEL**: SCALE | thousands (0 to 4) | hundreds | tens | units (at most 4095) | the named list, then yours; SAVE keeps the number in your list |
-| **SEQ**: RECORDINGS | SLOT (1 to 8) | LOOP (OFF, ON) | | | the slot |
+| **SEQ**: RECORDINGS | SLOT (1 to 8) | LOOP (OFF, ON) | SECTION (0.21: OFF, SOLI, QUARTET, CHOIR) | VERSION (1 to 3) | the slot |
 | **ARP** (PLAY while ARP is lit: the ARP on, off) | MODE / TEMPO / SOURCE | RATE / LATCH / RHYTHM | GATE / VELO / ROTATE | OCTAVES / FEEL / ONSETS | the next page (three) |
 | **LFO**: RHYTHM, STEPS (0.18; six pages) | STEPS 1-4 (a hex digit: beat 1) | STEPS 5-8 (beat 2) | STEPS 9-12 (beat 3) | STEPS 13-16 (beat 4) | the next page (left: the one before); SAVE keeps the rhythm in your list |
 | **LFO**: EUCLID | ONSETS | STEPS (1 to 64) | ROTATE | | the next page |
@@ -596,6 +597,20 @@ tone BELL, pluck RESPONSE, sub CHIFF, decay BLOOM, detune VIBRATO, wave HORNS), 
   top: a layer. Tap REC again to stop at the end of the pass; PLAY stops at once (the pass under way is not kept). **Hold REC** while it
   loops: the last layer undone. Each layer is a copy in the history, so a long, busy loop fills it sooner.
 - **SAVE** writes the recording into the current slot (playing: at its end). It also saves itself once you rest: nothing playing, 4 s without a note (0.18). The sound pauses while the flash is written, which is why it waits for quiet.
+- **The arranger** (0.21, [ARRANGE.md](ARRANGE.md)): the recording arranged for a section. Record a line over chords
+  (both at once, the chords on the keys and the line from a wind controller; or the chords first, looped, and the line
+  overdubbed). On RECORDINGS (SEQ), turn **K3 SECTION**: SOLI (five saxes), QUARTET (barbershop, the lead second) or
+  CHOIR (SATB). It finds the line (each onset's highest note, above the chords under it) and the chords (two beats at
+  a time, at the ARP's TEMPO), and voices every line note for the section, in three versions: **K4 VERSION** picks
+  one, at once, even as it plays (the note sounding struck again in it), so you can compare them as it loops. Each
+  part plays on its own MIDI channel, 2 to 6 (with MPE OUT on: a track each in a DAW), through the current sound; the
+  line's breath, expression and pressure go to every part, its bend to the lead. **SAVE** keeps the version you hear
+  in the slot, as notes, and the arranger learns from your pick (its taste, kept in the settings, moves toward the
+  version kept and away from the others, as the suite's does). Until then the slot still holds the recording as it
+  was: K3 back to OFF plays it again, and an arrangement never saves itself. While one is on, REC does not overdub
+  (save it first: an overdub then layers over the section). NO CHORDS UNDER THE LINE: the recording has fewer than
+  three notes under the line. A long line is arranged 16 notes at a time, a chunk a screen frame (the panel stays
+  live); after 64 line notes, the recording plays on as it was (ARRANGED (PART)).
 - **Slots**: SEQ, then SELECT (or K1), picks one of eight. Moving away from a recording not saved: the first turn
   warns, a second within 3 s drops it. A recording sent from the computer makes its slot the current one.
 

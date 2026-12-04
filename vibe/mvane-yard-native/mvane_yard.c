@@ -1223,7 +1223,13 @@ static void settings_load(void)          /* (the defaults are set; a good record
 {
     uint32_t i, bad = 0;
     int n = vibe_store_read("settings", &rec, (int)sizeof rec);
-    if (n == (int)SETTINGS_18_SIZE && rec.magic == SET_MAGIC_18) {   /* (0.18's: TABLE, MORPH, MORPH BY 0) */
+    if (n > 0 && n < (int)sizeof rec)    /* (an older record: what it doesn't have, zeros) */
+        memset((uint8_t *)&rec + n, 0, sizeof rec - (uint32_t)n);
+    if (n == (int)SETTINGS_19_SIZE && rec.magic == SET_MAGIC_19) {   /* (0.19 and 0.20's: the FM-1's arranger untaught;
+                                                                     * not here yet) */
+        rec.magic = SET_MAGIC;
+        n = (int)sizeof rec;
+    } else if (n == (int)SETTINGS_18_SIZE && rec.magic == SET_MAGIC_18) {   /* (0.18's: TABLE, MORPH, MORPH BY 0) */
         rec.table = rec.morph = rec.mmod = rec.tpad = 0, rec.magic = SET_MAGIC;
         n = (int)sizeof rec;
     } else if (n == (int)SETTINGS_18B_SIZE && rec.magic == SET_MAGIC_18B) {   /* (an 0.18 build's: the layer's ways as they start,

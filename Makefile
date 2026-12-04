@@ -3,19 +3,27 @@ CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -Wsign-compare
 B = build/desktop
 .PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal windcore-golden windcore-replay take-level glide-test yard-factory
-check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test $(B)/upi_test $(B)/arrange_test
+check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test $(B)/upi_test $(B)/arrange_test $(B)/arrtake_test
 	$(B)/harmony_demo
 	$(B)/rec_test
 	$(B)/chords_test
 	$(B)/wind_test
 	$(B)/upi_test
 	$(B)/arrange_test
+	$(B)/arrtake_test
 
-# The arranger against the suite's engine (vectors: node tools/gen_arrange_vectors.mjs). The extra warnings catch a
+# The arranger against the suite's engine (vectors: node tools/gen_arrange_vectors.mjs), at 32 notes so its longest
+# phrases fit whole (the FM-1 arranges 16 at a time). The extra warnings catch a
 # double sneaking in: the FM-1's FPU is single precision, and base/'s build refuses soft-double code.
 $(B)/arrange_test: core/arrange.c core/arrange.h core/port.h core/arrange_vectors.h core/arrange_test.c
 	@mkdir -p $(B)
-	$(CC) $(CFLAGS) -Wdouble-promotion -Wfloat-conversion core/arrange.c core/arrange_test.c -o $@
+	$(CC) $(CFLAGS) -Wdouble-promotion -Wfloat-conversion -DARR_MAX_NOTES=32u -DARR_MAX_CANDS=48u core/arrange.c core/arrange_test.c -o $@
+
+# A recording arranged (the playflow): the chord detection against the suite's (node tools/gen_chord_dict.mjs), a take
+# split, arranged, played and saved; at the FM-1's sizes (arrange.h's defaults: 16 notes a chunk, 36 candidates)
+$(B)/arrtake_test: core/arrtake.c core/arrtake.h core/chord_dict.h core/chord_vectors.h core/arrtake_test.c core/arrange.c core/arrange.h core/rec.c core/rec.h
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) -Wdouble-promotion -Wfloat-conversion core/arrtake.c core/arrange.c core/rec.c core/arrtake_test.c -o $@
 
 $(B)/harmony_demo: core/harmony.c core/harmony.h core/demo.c
 	@mkdir -p $(B)

@@ -6,10 +6,12 @@
 #include <stdint.h>
 #include "synth.h"
 
-#define SET_MAGIC 0x4D56413Eu            /* "MVA>" (0.19: YARD's TABLE, MORPH, MORPH BY, 536 bytes); "MVA=" (0.18,
+#define SET_MAGIC 0x4D56413Fu            /* "MVA?" (0.21: the arranger's taste, 732 bytes); "MVA>" (0.19 and 0.20: YARD's
+                                          * TABLE, MORPH, MORPH BY, 536 bytes); "MVA=" (0.18,
                                           * 532: the RHYTHM layer's modes); "MVA<" (512) and "MVA;" (56): 0.18 builds';
                                           * "MVA:" (0.11 to 0.17, 52 bytes), MVA9 (PHONES MAX, 0.11-beta), MVA8 (YARD's
                                           * thirteen, a 0.11 build), 0.10's MVA7 and 0.9's MVA6 are read and moved on */
+#define SET_MAGIC_19 0x4D56413Eu         /* "MVA>": 0.19 and 0.20's, this record's first 536 bytes */
 #define SET_MAGIC_18 0x4D56413Du         /* "MVA=": 0.18's, this record's first 532 bytes */
 #define SET_MAGIC_18A 0x4D56413Bu        /* "MVA;": an 0.18 build's, this record's first 56 bytes */
 #define SET_MAGIC_18B 0x4D56413Cu        /* "MVA<": an 0.18 build's, this record's first 512 bytes */
@@ -18,6 +20,7 @@
 #define SET_MAGIC_11 0x4D564138u
 #define SET_MAGIC_10 0x4D564137u
 #define SET_MAGIC_09 0x4D564136u
+#define SET_TASTE_N 96u                  /* the arranger's features (core/arrange.h ARR_NFEAT) */
 typedef struct {
     uint32_t magic;
     uint8_t mode;                        /* 0 notes, 1 chords */
@@ -80,9 +83,17 @@ typedef struct {
                                           * MORSE word short long; AKSAK four parts (app.c RHY_PARTS) */
     /* (0.19, MVA>) YARD's TABLE, MORPH, MORPH BY (its p[]'s eighteenth to twentieth: docs/VANE_PORT.md) */
     uint8_t table, morph, mmod, tpad;
+    /* (0.21, MVA?) the arranger (docs/ARRANGE.md): the section RECORDINGS' SECTION offers first, and the taste the
+     * versions picked have taught it, for every section (as the suite keeps one) */
+    uint8_t arr_sec;                     /* the section last chosen: 1 SOLI, 2 QUARTET, 3 CHOIR (0: SOLI) */
+    uint8_t arr_pad;
+    uint16_t arr_picks;                  /* versions picked so far (each one learned from) */
+    int16_t arr_taste[SET_TASTE_N];      /* each weight's difference from its default, in thousandths (0: the default),
+                                          * in core/arrange.h's order of features */
 } settings_t;
-typedef char settings_same_size[sizeof(settings_t) == 536u ? 1 : -1];   /* (MVA>: 0.19; MVA=: 532; MVA<: 512; MVA;: 56;
-                                                                          * MVA:: 52) */
+typedef char settings_same_size[sizeof(settings_t) == 732u ? 1 : -1];   /* (MVA?: 0.21; MVA>: 536; MVA=: 532; MVA<: 512;
+                                                                          * MVA;: 56; MVA:: 52) */
+#define SETTINGS_19_SIZE 536u            /* (MVA>'s record: before the arranger) */
 #define SETTINGS_18_SIZE 532u            /* (MVA='s record: before TABLE) */
 #define SETTINGS_18B_SIZE 512u           /* (MVA<'s record: before the layer's ways) */
 #define SETTINGS_18A_SIZE 56u            /* (MVA;'s record: an 0.18 build's, before the rhythms) */

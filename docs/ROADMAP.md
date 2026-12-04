@@ -191,8 +191,10 @@ measured several ways (`make loud-report`). Next, by ear first:
 18b. **The arranger** (music-suite's, decided there 2026-12-04: "a C port of the core, and a 'playflow' firmware on
     the Hub"): a line played, a sax soli, barbershop quartet or SATB choir back, versions to pick from and a taste
     learned. **The core is done** (`core/arrange.c`, checked against the suite's engine: 27 phrases, no failures).
-    Next: the playflow to decide (a proposal in [ARRANGE.md](ARRANGE.md): the last phrase from the history, three
-    versions on pads, the taste shared with the page), then the FM-1's time and pool measured.
+    **The playflow is built (0.21-dev)**: RECORDINGS' K3 SECTION and K4 VERSION arrange the recording in the slot,
+    SAVE keeps a version and teaches the taste (core/arrtake.c; [ARRANGE.md](ARRANGE.md)). Next: timing it on the
+    FM-1 (unmeasured: the host simulator only), the taste to and from the page as the suite's taste file, and the
+    live mode (note by note).
 19. **mvane yard as an indie plugin of its own** (3 below), beyond the VIBE FM card: the same C, with room the
     FM-1's screen lacks: explanatory text for each control and mode, a separate chord display (a piano roll of the
     voices: what moved, what held, the chart's next chord), other inputs (Serpe-like UPI patterns typed in, the

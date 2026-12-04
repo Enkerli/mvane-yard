@@ -212,7 +212,7 @@ static const uint16_t SCALE_MASKS[] = {
     BIT(0) | BIT(1) | BIT(3) | BIT(4) | BIT(6) | BIT(7) | BIT(9) | BIT(10),
 };
 
-typedef struct { uint16_t scale, tensions; } chord_scale;   /* absolute pitch classes */
+typedef struct { uint16_t scale, tensions; } arr_cscale;   /* absolute pitch classes */
 
 /* pickScale: the chord-scale and its alternates for intervals above the root; returns how many (the first is it) */
 static unsigned pick_scale(uint16_t iv, int out[3])
@@ -263,9 +263,9 @@ static unsigned popcount12(uint16_t m)
 
 /* chordScaleFor: the scale with the fewest avoid notes (a scale tone a half step over a chord tone) among those that
  * hold every chord tone; its tensions are its tones that are neither chord tones nor avoid notes. */
-static chord_scale chord_scale_for(int root, uint16_t chord)
+static arr_cscale chord_scale_for(int root, uint16_t chord)
 {
-    chord_scale cs = { 0, 0 };
+    arr_cscale cs = { 0, 0 };
     int ids[3], r = m12(root);
     unsigned n, i, best = 0, any_eligible = 0;
     uint16_t sc[3], avoid[3];
@@ -325,7 +325,7 @@ static int block_members(int root, uint16_t chord, int lead_pc, int pcs[4])
             return 1;
         }
     {
-        chord_scale cs = chord_scale_for(r, chord);
+        arr_cscale cs = chord_scale_for(r, chord);
         int tension = (iv >> lead & 1u) || has_pc(cs.tensions, lead_pc);
         if (!tension)
             return 0;
@@ -659,7 +659,7 @@ static void block_candidates(gen *g, int lead, int root, uint16_t mask, int labe
     const arr_section *s = g->sec;
     int pcs[4], notes[ARR_MAX_PARTS], np = s->n, gi;
     vce close, v;
-    chord_scale cs;
+    arr_cscale cs;
     arr_cand c;
 #define ADD(T, VCE) do { v = (VCE); assign(&v, np, notes); \
         if (finish(g, label >= 0 ? label : (T), notes, root, mask, 0, &c)) sink(g, env, &c); } while (0)
@@ -762,7 +762,7 @@ static int barbershop_members(int root, uint16_t mask, int lead_pc, bb_members *
         if (mem[i] == lead)
             goto done;
     {
-        chord_scale cs = chord_scale_for(r, mask);
+        arr_cscale cs = chord_scale_for(r, mask);
         if (!H(lead) && !has_pc(cs.tensions, lead_pc))
             return 0;
     }
@@ -1039,7 +1039,7 @@ static void approach_candidates(gen *g)
     arr_cand c;
     if (x->has_next) {
         app_env e;
-        chord_scale cs = chord_scale_for(x->chord.root, x->chord.mask);
+        arr_cscale cs = chord_scale_for(x->chord.root, x->chord.mask);
         e.delta = x->lead - x->next_lead;
         e.root = x->next_chord.root;
         e.mask = x->next_chord.mask;

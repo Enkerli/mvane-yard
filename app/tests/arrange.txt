@@ -1,0 +1,147 @@
+# The arranger (0.21, docs/ARRANGE.md "the playflow"): a recording of chords and a line over them, arranged for a
+# section on RECORDINGS (SEQ): K3 SECTION, K4 VERSION; SAVE keeps the version heard and the taste learns from it.
+# app/build/host/mvane-yard_host app/tests/arrange.txt app/build/host
+wait 600
+# a line alone first: nothing under it, so no chords to arrange over
+midi 90 40 64
+wait 400
+midi 80 40 00
+midi 90 43 64
+wait 400
+midi 80 43 00
+wait 50
+tap REC
+wait 50
+expect take >0
+press SEQ
+spin K3 1
+release SEQ
+wait 100
+expect arr_sec 0
+expect arr_busy 0
+# chords over MIDI in (channel 3: C3 E3 G3 for a bar at 120, then F3 A3 C4), a line above them (channel 10:
+# E4 G4 A4, then C5 A4), as a player and a keyboard would send them, a few ms apart
+wait 4500
+midi 92 30 50
+midi 99 40 64
+wait 3
+midi 92 34 50
+wait 4
+midi 92 37 50
+wait 493
+midi 89 40 00
+midi 99 43 64
+wait 500
+midi 89 43 00
+midi 99 45 64
+wait 1000
+midi 82 30 00
+midi 82 34 00
+midi 82 37 00
+midi 92 35 50
+midi 92 39 50
+midi 92 3C 50
+midi 89 45 00
+midi 99 48 64
+wait 500
+midi 89 48 00
+midi 99 45 64
+wait 500
+midi 89 45 00
+midi 82 35 00
+midi 82 39 00
+midi 82 3C 00
+wait 50
+tap REC
+wait 50
+expect take >0
+expect take_dirty 1
+# K3: SOLI. Arranged a chunk a frame: done within a few frames
+press SEQ
+spin K3 1
+wait 200
+expect arr_busy 0
+expect arr_sec 1
+expect arr_line 5
+expect arr_frames 2
+expect arr_nver >1
+expect arr_ver 1
+expect take_dirty 1
+shot arrange.png
+release SEQ
+# played: the lead (alto 1, MIDI channel 2) has the line's E4 at its velocity; the chords' own notes are not heard
+out
+tap PLAY
+wait 100
+expect playing 1
+expect_out USB 91 40 64
+expect_no_out USB 92 30 50
+wait 3200
+expect playing 0
+# K4: the second version; SECTION OFF gives back the recording as it was, and on again, the same section
+press SEQ
+spin K4 1
+expect arr_ver 2
+spin K3 -3
+expect arr_sec 0
+spin K3 1
+wait 200
+expect arr_sec 1
+expect arr_ver 2
+release SEQ
+# while arranged: no overdub (its words are the recording's), and no saving by itself as the history rests
+press SEQ
+spin K2 1
+release SEQ
+tap PLAY
+wait 100
+tap REC
+wait 20
+expect overdub 0
+tap PLAY
+wait 6000
+expect take_dirty 1
+expect arr_sec 1
+# SAVE: the version heard kept in the slot as notes; the taste learns from the pick
+expect arr_picks 0
+tap SAVE
+wait 200
+expect take_dirty 0
+expect arr_sec 0
+expect arr_picks 1
+expect arr_taste >0
+# kept: after a restart, the slot plays the section (channel 2's E4), and the taste is still there
+reboot
+wait 600
+expect arr_picks 1
+expect arr_taste >0
+press SEQ
+spin K2 -1
+release SEQ
+out
+tap PLAY
+wait 100
+expect_out USB 91 40 64
+expect_no_out USB 92 30 50
+tap PLAY
+wait 50
+# SAVE as an arrangement plays: kept at its end, and the taste with it (LOOP off). The slot holds the soli now: it
+# arranges too (its top part the line, the others the chords), here for the QUARTET (K3 from OFF: SOLI, chosen last)
+press SEQ
+spin K3 1
+spin K3 1
+wait 300
+expect arr_sec 2
+spin K4 1
+release SEQ
+tap PLAY
+wait 100
+tap SAVE
+wait 50
+expect take_pending 1
+wait 3500
+expect take_dirty 0
+expect arr_picks 2
+reboot
+wait 600
+expect arr_picks 2

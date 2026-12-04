@@ -43,7 +43,7 @@ keeps a channel a note. In the VIBE FM plugin the take stays in memory (no flash
 
 | Path | What |
 | --- | --- |
-| `core/` | Portable C99, no platform calls and no C library: `chords` (pitch-class sets, chord types, voicing styles, names), `harmony` (whole-loop voice leading, for ProgGenie), `rec` (history, capture, player, take files), `upi` (Serpe's rhythm notation, for the ARP's RHYTHM), `wind` (the Breath Router's core, shared with Flue), `arrange` (the suite's arranger: a line in, a sax soli, quartet or choir out; not yet on the device, [docs/ARRANGE.md](docs/ARRANGE.md)). Shared by the firmware, the native port and the tools |
+| `core/` | Portable C99, no platform calls and no C library: `chords` (pitch-class sets, chord types, voicing styles, names), `harmony` (whole-loop voice leading, for ProgGenie), `rec` (history, capture, player, take files), `upi` (Serpe's rhythm notation, for the ARP's RHYTHM), `wind` (the Breath Router's core, shared with Flue), `arrange` (the suite's arranger: a line in, a sax soli, quartet or choir out), `arrtake` (a recording arranged: its line and chords split, played and saved as a section; RECORDINGS' SECTION and VERSION, [docs/ARRANGE.md](docs/ARRANGE.md)). Shared by the firmware, the native port and the tools |
 | `app/` | The firmware app: `app.c` (panel, bus, recorder, chords, arpeggiator), `synth.c` (YARD, at -O2), `clipper/` (Clipper's synth, vendored), `fm1.toml`, the host-simulator tests |
 | `base/` | fm1-base, a git submodule pinned at 565fafe (with felucca-bsp inside) |
 | `tools/` | `yard.py` (takes, settings, sounds and scales over USB), `mvt2mid.py` (take to MIDI), `panel_map.py` (the panel map, the cheat sheet, the tasks), measuring and calibration tools, their tests |

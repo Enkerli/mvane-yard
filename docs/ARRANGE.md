@@ -12,8 +12,8 @@ counterpoint, SATB, the plugin, then "the FM-1: a C port of the core, and a 'pla
 | Step | State |
 | --- | --- |
 | The core in C, `core/arrange.c` and `core/arrange.h` | **Done**, checked on the desktop against the suite's engine |
-| On the FM-1 | **Not yet**: not compiled for the AC79, not timed there, no memory taken from the pool |
-| The playflow (how you use it on the device) | **A proposal** (below), to decide with the maintainer before building |
+| The playflow: a recording arranged, `core/arrtake.c` and RECORDINGS' K3 SECTION, K4 VERSION | **Built (0.21-dev)**: checked on the desktop and in the host simulator |
+| On the FM-1 | **Compiled and fits** (the build's checks pass: sizes below); **not yet run or timed on a device** |
 
 Counterpoint (the suite's `counterpoint.ts`) is not ported: the three sections are.
 
@@ -43,9 +43,10 @@ by octaves when it doesn't fit the lead's range; a note that anticipates the nex
 
 - **Floats, not doubles.** The FM-1's FPU is single precision, and `base/` refuses soft-double code. Where two paths
   cost exactly the same, rounding can pick the other one. The test tells those apart from real differences (below).
-- **Fixed sizes.** A phrase is at most 32 notes, a note at most 48 candidates (the suite's engine makes up to about
-  42). Both can be lowered at build time (`ARR_MAX_NOTES`, `ARR_MAX_CANDS`). A longer line is arranged a phrase at
-  a time; `truncated` says when a note had more candidates than fit.
+- **Fixed sizes.** On the FM-1 a phrase is at most 16 notes and a note at most 36 candidates (the suite's test
+  phrases need at most 33); the desktop test uses 32 and 48, so the suite's longest test phrases fit whole. Both are
+  build-time constants (`ARR_MAX_NOTES`, `ARR_MAX_CANDS`). A longer line is arranged 16 notes at a time
+  (`core/arrtake.c`); `truncated` says when a note had more candidates than fit (it keeps the first 36).
 - **No library.** `exp`, `log`, `sqrt` and `cos` are small local approximations, used only by learning and versions;
   note frequencies come from twelve semitone ratios and powers of two.
 - **Two features counting exactly the same** for the runner-up: the C side names the first in its order; the suite
@@ -53,7 +54,8 @@ by octaves when it doesn't fit the lead's range; a note that anticipates the nex
 
 ## How it is checked
 
-`make check` runs `core/arrange_test.c` against `core/arrange_vectors.h`, which the suite's own engine writes:
+`make check` runs `core/arrange_test.c` against `core/arrange_vectors.h`, which the suite's own engine writes
+(and `core/arrtake_test.c`, the playflow's, below):
 
 ```bash
 (cd ../music-suite && npm run build-packages)     # the engine is read from its dist/
@@ -82,44 +84,95 @@ each counting 0.5. It also builds with clang, and with the extra warnings that c
 
 ## What it costs
 
-Measured on the desktop, to measure again on the FM-1:
+The FM-1 build (`./build.sh`, 2026-12-04), before and after the arranger and the playflow:
 
-| | |
-| --- | --- |
-| Scratch (the caller's, from the pool) | 63 KB at 32 notes x 48 candidates; about 32 KB at 16 notes |
-| A result | 1.7 KB (three versions: 5 KB) |
-| Code | about 23 KB (`-Os`, x86-64) |
-| Time | the slowest phrase (the chorale) 1.2 ms on a desktop core |
+| | Before | After | The build's limit |
+| --- | --- | --- | --- |
+| Pool | 303,184 B | 334,736 B (+31.6 KB) | 344,064 B, 8 KB kept spare: 9.3 KB spare now |
+| RAM (`.data` + `.bss`) | 90,752 B | 91,264 B | 98,304 B |
+| Flash (the image) | 542,572 B | 569,540 B (+27 KB) | 581,564 B: 12 KB left |
 
-The AC79 is far slower than a desktop core: guessing 20 to 50 times, a phrase would take 25 to 60 ms and three
-versions a few hundred. That is fine on the control side, between notes, and never in audio rendering. The pool is
-the tighter budget: today the history and the take use most of it (ROADMAP's memory notes). The scratch is only
-needed while arranging, so it could share a buffer with something that is idle then.
+What the pool holds: the scratch (24 KB at 16 notes x 36 candidates, shared with the split's working memory),
+three results (3 KB), the arrangement (4.3 KB) and the saving's state. Flash is now the tighter budget: 12 KB left
+for whatever comes next.
 
-## The playflow (a proposal)
+Time, measured on the desktop only: a phrase of the suite's (the chorale) 1.2 ms; in the playflow, a chunk of 16
+line notes with its three versions 1 to 4 ms (SATB the slowest). The AC79 is far slower than a desktop core:
+guessing 20 to 50 times, a chunk would take up to 0.1 to 0.2 s. Arranging runs one chunk per screen frame on the
+main loop, never in the audio interrupt, so the sound goes on; the panel and MIDI in wait that long once per chunk.
+That is the guess to replace with a measurement on the device. Its stack: about 4.5 KB at the deepest (the
+desktop's measure), of the main loop's 24 KB.
+
+## The playflow (built, 0.21-dev)
 
 The suite's wind-controller player: "plays a line and hears a section ... live ... on the FM-1". The engine chooses a
-whole phrase at once, so the first version is call and response; a truly live one comes after.
+whole phrase at once, so this first version is call and response: play, then hear it arranged. A truly live one
+(note by note) comes after.
 
-**1. A phrase, then the section (first).**
-- You play a line, on the keys or from a wind controller over USB MIDI, over chords: a chord you hold, a loop, or
-  later the chart (roadmap 17) or ProgGenie (16).
-- An ARRANGE gesture takes the last phrase from the history, the way REC's tap already takes the last phrase, and
-  the chords under it from the same history.
-- The section plays it back: on MIDI out a channel per part (as the plugin does), and on the FM-1's own voices with
-  the current sound until there is a sound per part (multitimbral, ROADMAP).
-- Three versions on three pads. You pick one; the taste moves toward it.
-- The taste is kept on the device (96 weights, under 400 bytes; the suite keeps one for all three sections) and
-  moves to and from the page as the suite's taste file, so a taste trained on the FM-1 arranges in the plugin, and the reverse.
-- The section picked on a knob: soli, quartet, choir.
+**On the panel** (RECORDINGS, the SEQ layer, whose K3 and K4 were free):
 
-**2. Live (later).** The same features, chosen note by note: each note's candidate given the one before, with no look
-ahead (the first half of the search). Rougher than the whole phrase, but it answers as you play. Whether it is good
-enough is for the ear to judge; the phrase mode stays the reference.
+1. Record a line over chords: both at once (the chords on the keys, the line from a wind controller over USB MIDI),
+   or the chords first, looped, and the line overdubbed over them. REC keeps it, as always.
+2. **K3 SECTION**: OFF, SOLI (five saxes), QUARTET (barbershop), CHOIR (SATB). From OFF it goes to the one chosen
+   last. The recording is split into its line and chords and arranged in three versions, a chunk of 16 line notes a
+   screen frame; the screen says ARRANGED, SOLI: VERSIONS 1-3.
+3. **PLAY**: the section plays the recording, through the current sound and out over MIDI, each part on its own
+   channel (MIDI channels 2 to 6, the first MPE members: with MPE OUT on, a part a track in a DAW, as the plugin does).
+   The line's breath, expression and pressure go to every part (the section breathes with the player); its pitch
+   bend to the lead only. The chords' own notes are left out: the section plays them now.
+4. **K4 VERSION**: 1 to 3, at once, even while it plays (the line note sounding is struck again in the new version),
+   so the versions can be compared as the recording loops. Each version after the first leans on a technique (the
+   screen names it: MORE DROP2).
+5. **SAVE**: the version heard is kept in the slot as notes (an ordinary recording: it loops, exports as MIDI, and
+   can be overdubbed or arranged again), and the taste learns from the pick, the suite's way (the kept version's
+   features against each other version's, rate 0.15). The taste is in the settings record, so SAVE keeps it too.
 
-What to decide first, with the maintainer: where ARRANGE lives on the panel, which gesture takes the phrase, and
-whether the first build sends the section over MIDI only (the cheapest, and what the plugin does) or sounds on the
-FM-1 too.
+**Decided along the way** (the proposal's open questions):
+- *Where*: RECORDINGS' K3 and K4, not pads: the pads are the keyboard, and the knobs were free on that layer.
+- *Which gesture takes the phrase*: none of its own. The arranger works on the recording in the slot, whatever made it
+  (REC's tap, a loop and its overdubs, a recording sent from the page).
+- *MIDI only, or sounding*: both, through the bus every recording plays on: the FM-1's voices with the current
+  sound (one sound for every part until the FM-1 is multitimbral) and MIDI out, a channel a part.
+- *Saving*: only SAVE keeps an arrangement. A recording kept by REC still saves itself once you rest; an arrangement
+  never does (it would teach the taste a pick no one made). K3 back to OFF plays the recording as it was.
+- *Overdub*: not while an arrangement is heard (the overdub's first pass copies the recording's own words, not the
+  section's). Save it first; an overdub then layers over the section.
+
+**How a recording is split** (`core/arrtake.c`): the suite's `lineAndChords`, adapted to live playing rather than a
+sequencer's grid:
+- notes starting within 40 ms of each other are one onset (a chord struck by hand is never exactly together);
+- an onset's highest note is a line note when it is above every note under it still sounding, and, when it is
+  below the line note sounding, that one ends within 80 ms (a line moving down legato, not a chord changing under a
+  held note);
+- each line note is cut where the next one starts; the whole line is moved by octaves to the lead's range once (the
+  suite's octave fit), so every chunk is in the same octave;
+- the chords: the notes under, two beats at a time at the ARP's TEMPO, by the suite's own chord detection (its
+  dictionary, 171 qualities, generated into `core/chord_dict.h`), equal neighbours merged, the first stretched back
+  to the start. A note counts in a span when it sounds there for a quarter of the span or half of itself (the suite
+  counts any overlap): a chord changed a few milliseconds late by hand would otherwise put a stray chord in the next
+  span. Fewer than three notes under the line: NO CHORDS UNDER THE LINE.
+
+**Limits**: 64 line notes are arranged (after them, the recording plays on as it was: ARRANGED (PART)); 512 notes
+in all; 32 chords. The chunks of 16 are arranged apart, so a long line's voicings meet at the joins without the
+search seeing across them.
+
+**How it is checked**: `make check` runs `core/arrtake_test.c`: the chord detection against the suite's on 5,583
+pitch-class lists (every set of two or more, and shuffled ones: none differs); a recording played by hand (chords
+struck a few ms apart, a legato line, a note held across a chord change, breath and a bend) split, arranged for each
+section, played, switched between versions mid-note, and saved a few words at a time (the saved recording plays
+exactly as the arrangement did, every note let go); a line of 70 notes (64 arranged, the rest as it was); a line
+alone (no chords). The host simulator runs `app/tests/arrange.txt` (in CI): chords and a line over MIDI in, REC,
+K3, PLAY (the lead on channel 2, the chords' notes not heard), K4, OFF and back, no overdub and no saving by itself
+while arranged, SAVE (the taste learned), a restart (the section in the slot, the taste kept), SAVE while it plays.
+
+**The taste**: 96 weights, stored as their differences from the defaults in thousandths (`settings_t.arr_taste`,
+the record now 732 bytes, magic "MVA?"; 0.19 and 0.20's 536-byte record is read and moved on, by the FM-1, the
+VIBE port and the page). One taste for every section, as the suite keeps it.
+
+**Not yet**: timing on the device; the taste to and from the page as the suite's taste file (the names and order
+are the suite's already, so it is a page feature to add); a sound per part (multitimbral, ROADMAP); the live mode:
+the same features chosen note by note, each note's candidate given the one before (the first half of the search),
+rougher than the whole phrase but answering as you play, for the ear to judge.
 
 ## The API, in short
 
@@ -136,3 +189,16 @@ arr_learn(weights, r[pick].features, rejected, nv - 1, 0.15f);   /* rejected: th
 
 Chords are a root, a 12-bit mask of pitch classes and an identity (two frames of the same symbol share it); notes and
 frames are in ticks. `core/arrange.h` has the details.
+
+A recording, with `core/arrtake.h` (the firmware's use of it is in `app/app.c`, "the arranger"):
+
+```c
+art_split(&a, &take, beat_ms, raw);                  /* its line and chords; ART_ERR_NO_CHORDS ... */
+art_begin(&a, &ARR_QUARTET);
+while (art_step(&a, weights, seed, &scratch, r) > 0) /* a chunk a call */
+    ;
+art_play_start(&p, &a, version);                     /* then each message the take's player emits: */
+art_play(&p, st, d1, d2, emit, ctx);                 /* the section's messages out */
+art_words_start(&w, &a, version, &take);             /* or the arranged take's words, to save */
+while ((n = art_words_next(&w, out, 128)) > 0) ...
+```

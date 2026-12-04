@@ -17,13 +17,15 @@
 #include <stdint.h>
 
 #define ARR_MAX_PARTS 5u
-/* The scratch is ARR_MAX_NOTES x ARR_MAX_CANDS candidates (about 63 KB at 32 x 48): a build short of pool can lower
- * either (16 notes halves it). Both stay under 256. */
+/* The scratch is ARR_MAX_NOTES x ARR_MAX_CANDS candidates: 24 KB at the FM-1's 16 x 36 (these defaults: what its
+ * pool has room for), 63 KB at 32 x 48 (the desktop test's, so the suite's longest test phrases fit whole). Both stay
+ * under 256. */
 #ifndef ARR_MAX_NOTES
-#define ARR_MAX_NOTES 32u  /* a phrase: longer lines are arranged a phrase at a time */
+#define ARR_MAX_NOTES 16u  /* a phrase: longer lines are arranged a chunk at a time (core/arrtake.c) */
 #endif
 #ifndef ARR_MAX_CANDS
-#define ARR_MAX_CANDS 48u  /* per note: the suite's engine makes at most about 42 (a barbershop passing note) */
+#define ARR_MAX_CANDS 36u  /* per note: the suite's test phrases need at most 33; a note with more keeps its first 36
+                            * (arr_result.truncated says so) */
 #endif
 #define ARR_REST (-1)      /* a part resting on a note */
 

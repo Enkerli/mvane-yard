@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readRhythms, writeRhythms, check, preview, EXAMPLES, MAGIC, SIZE, USER_AT, ENTRY, NAME } from "./rhythms.js";
+import { readRhythms, writeRhythms, check, preview, EXAMPLES, MAGIC, MAGIC_536, SIZE, USER_AT, ENTRY, NAME } from "./rhythms.js";
 
 const root = new URL("..", import.meta.url).pathname;
 const cli = join(mkdtempSync(join(tmpdir(), "upi-")), "upi_cli");
@@ -27,6 +27,11 @@ if (!back.ok || back.list.length !== 3 || back.list[0].name !== "SON" || back.li
     || back.list[2].slot !== 9 || back.list[2].prot !== -3 || back.list[1].slot !== 2 || back.list[1].shrt !== 4
     || out[5] !== 7 || out[USER_AT - 1] !== 0xAD) throw new Error(`round trip: ${JSON.stringify(back)}`);
 if (readRhythms(new Uint8Array(56)).ok) throw new Error("an older record should be refused");
+{ // 0.19 and 0.20's record (MVA>, 536 bytes, before the arranger's taste): read and written as it is
+  const r19 = out.slice(0, 536);
+  new DataView(r19.buffer).setUint32(0, MAGIC_536, true);
+  if (!readRhythms(r19).ok || writeRhythms(r19, list).length !== 536) throw new Error("the 536-byte MVA> record should be read");
+}
 let threw = false;
 try { writeRhythms(rec, [{ text: "R(3,8)" }]); } catch (e) { threw = true; }
 if (!threw) throw new Error("R() should be refused");

@@ -15,6 +15,8 @@
 #include "chords.c"
 #include "rec.c"
 #include "upi.c"                         /* (0.18) UPI, Serpe's rhythm notation: the ARP's RHYTHM */
+#include "arrange.c"                     /* (0.21) the suite's arranger in C (docs/ARRANGE.md) */
+#include "arrtake.c"                     /* (0.21) a recording arranged for a section: RECORDINGS' SECTION, VERSION */
 #include "synth.h"
 #include "clp.h"
 typedef char app_block_fits_synth[APP_BLOCK <= SYNTH_BLOCK ? 1 : -1];   /* synth_render's buffer holds a block */
@@ -117,6 +119,8 @@ static void settings_defaults(void)
     set.rhy_steps = 0xADADu;             /* (STEPS starts as 0xDADA: K1 to K4 D A D A, K1 the lowest digit) */
     mvane_zero(set.rhy_user, sizeof set.rhy_user);
     rhy_ways_defaults();
+    set.arr_sec = 0, set.arr_pad = 0, set.arr_picks = 0;   /* (0.21) the arranger: untaught */
+    mvane_zero(set.arr_taste, sizeof set.arr_taste);
 }
 
 static void settings_load(void)
@@ -128,6 +132,7 @@ static void settings_load(void)
         uint8_t v18a[SETTINGS_18A_SIZE];   /* (MVA;, an 0.18 build's: its first 56) */
         uint8_t v18b[SETTINGS_18B_SIZE];   /* (MVA<, an 0.18 build's: its first 512) */
         uint8_t v18[SETTINGS_18_SIZE];   /* (MVA=, 0.18's: its first 532) */
+        uint8_t v19[SETTINGS_19_SIZE];   /* (MVA>, 0.19 and 0.20's: its first 536) */
         settings_11b_t v11b;
         settings_11_t v11;
         settings_10_t v10;
@@ -136,7 +141,11 @@ static void settings_load(void)
     int n = plat_store_load(OBJ_SETTINGS, &r, sizeof r);
     if (n == (int)sizeof r.now && r.now.magic == SET_MAGIC)
         set = r.now;
-    else if (n == (int)SETTINGS_18_SIZE && r.now.magic == SET_MAGIC_18) {   /* 0.18's: TABLE, MORPH, MORPH BY 0 */
+    else if (n == (int)SETTINGS_19_SIZE && r.now.magic == SET_MAGIC_19) {   /* 0.19 and 0.20's: the arranger untaught */
+        settings_defaults();
+        mvane_copy(&set, r.v19, SETTINGS_19_SIZE);
+        set.magic = SET_MAGIC;
+    } else if (n == (int)SETTINGS_18_SIZE && r.now.magic == SET_MAGIC_18) {   /* 0.18's: TABLE, MORPH, MORPH BY 0 */
         settings_defaults();
         mvane_copy(&set, r.v18, SETTINGS_18_SIZE);
         set.magic = SET_MAGIC;
@@ -214,6 +223,8 @@ static void settings_load(void)
     rhy_index();                         /* (your rhythms: which slots hold one) */
     if (set.rhy >= arp_nrhy())
         set.rhy = 0;
+    if (set.arr_sec > 3u)                /* (0.21) the arranger's section */
+        set.arr_sec = 0;
     if (!(set.pcs & 0x8000u)) {          /* (before 0.12: the named scale's set, in 0.11's list) */
         static const uint16_t OLD[8] = {2741, 1453, 1709, 2477, 661, 1723, 1267, 2925};
         set.pcs = (uint16_t)(0x8000u | OLD[set.scale % 8u]);
@@ -1463,10 +1474,16 @@ static uint32_t take_note(uint32_t n)
     out = (int32_t)n - (int32_t)ti + (int32_t)pcs_tone(mb, i * nb / na) + shift;
     return (uint32_t)(out < 0 ? 0 : out > 127 ? 127 : out);
 }
+static int arr_heard(void);
+static void arr_play_msg(uint8_t st, uint8_t d1, uint8_t d2);
 static void play_emit(void *ctx, uint8_t st, uint8_t d1, uint8_t d2)
 {
     uint32_t ch = st & 15u, kind = st & 0xF0u, m = d1;
     (void)ctx;
+    if (arr_heard()) {                   /* (0.21) arranged: the section plays it (the arranger, below) */
+        arr_play_msg(st, d1, d2);
+        return;
+    }
     if (kind == 0x90u && d2)
         m = take_note(d1), pl_map[ch][d1] = (uint8_t)(m + 1u), pl_last = (uint8_t)m;
     else if (kind == 0x80u || kind == 0x90u || kind == 0xA0u) {
@@ -1477,10 +1494,13 @@ static void play_emit(void *ctx, uint8_t st, uint8_t d1, uint8_t d2)
     }
     bus(st, m, d2, TO_SYNTH | TO_OUT | FROM_TAKE | (ov.on ? TO_HIST : 0u));
 }
+static void arr_play_begin(void);
 static void take_play(uint32_t at)       /* from its start, in the scale and key now set */
 {
     pl_mask = scale_mask(), pl_tonic = set.tonic;
     mvane_zero(pl_map, sizeof pl_map);
+    if (arr_heard())
+        arr_play_begin();
     rec_play_start(&player, &take, at);
 }
 
@@ -1552,8 +1572,190 @@ static int takes_delete(uint32_t k) { (void)k; return -1; }
 #endif
 static uint8_t old_take;                 /* 0.4's take is in RAM, not yet in a slot */
 
+/* ---------------------------------------------------------- the arranger --- */
+/* (0.21) The recording arranged for a section (docs/ARRANGE.md, "the playflow"): RECORDINGS' K3 SECTION (OFF, SOLI,
+ * QUARTET, CHOIR) splits the take into its line and the chords under it and voices the line for the section in three
+ * versions; K4 VERSION picks one, at once (the line note sounding struck again in it), so they can be compared as the
+ * take loops. The take itself is never changed: it plays through the arrangement (core/arrtake.c), each part on its
+ * own channel (MIDI 2 to 6: a part a track in a DAW with MPE OUT on), the line's breath and pressure on every part.
+ * SAVE keeps the version heard in the slot, as notes, and the taste learns from the pick (over the other versions);
+ * the taste is in the settings (set.arr_taste), so SAVE keeps it too. Arranging takes a chunk of 16 line notes a
+ * frame, so the panel keeps moving; the chunks are arranged apart (a long line's voicings meet at their joins) */
+typedef char arr_taste_size[SET_TASTE_N == ARR_NFEAT ? 1 : -1];
+#define ARR_SEED 7u
+static const arr_section *const ARR_SECS[3] = {&ARR_SAX_SOLI, &ARR_QUARTET, &ARR_CHOIR};
+static const char *const ARR_SEC_N[4] = {"OFF", "SOLI", "QUARTET", "CHOIR"};
+static void arr_redraw(void);            /* (the screen again: below, with the panel's state) */
+static union {
+    arr_scratch s;                       /* arranging */
+    art_raw raw[ART_MAX_ONS];            /* splitting, just before */
+} arr_work PLAT_POOL;
+static arr_result arr_res[ART_VERSIONS] PLAT_POOL;
+static art_take arr_tk PLAT_POOL;
+static art_words arr_wd PLAT_POOL;
+static art_player arr_pl;
+static struct {
+    uint8_t sec;                         /* the section heard: 0 none (the recording as it was), 1..3 */
+    uint8_t want;                        /* K3's (while busy: the one being arranged) */
+    uint8_t ver;                         /* K4's, 0..2 */
+    uint8_t busy;                        /* arranging, a chunk a frame */
+    uint8_t was_dirty;                   /* take_dirty before the section: OFF gives it back */
+    uint8_t replay;                      /* the recording was playing: it plays again, arranged, when done */
+} arrg;
+static int arr_heard(void) { return arrg.sec && !arrg.busy; }
+static void arr_out(void *ctx, uint8_t st, uint8_t d1, uint8_t d2);
+static void arr_play_msg(uint8_t st, uint8_t d1, uint8_t d2) { art_play(&arr_pl, st, d1, d2, arr_out, 0); }
+static void arr_play_begin(void)         /* the take from its start, arranged: what the last pass left sounding let go */
+{
+    if (arr_pl.a)
+        art_play_end(&arr_pl, arr_out, 0);
+    art_play_start(&arr_pl, &arr_tk, arrg.ver);
+}
+static void arr_weights(float w[ARR_NFEAT])   /* the taste: the defaults and what the picks moved */
+{
+    uint32_t f;
+    arr_default_weights(w);
+    for (f = 0; f < ARR_NFEAT; f++)
+        w[f] += (float)set.arr_taste[f] * 0.001f;
+}
+static void arr_forget(void)             /* the take changed: nothing arranged */
+{
+    arrg.sec = arrg.want = arrg.ver = arrg.busy = arrg.replay = 0;
+}
+static void arr_out(void *ctx, uint8_t st, uint8_t d1, uint8_t d2)   /* the arrangement playing: as play_emit plays */
+{
+    uint32_t kind = st & 0xF0u;
+    (void)ctx;
+    if (kind == 0x80u || kind == 0x90u || kind == 0xA0u)
+        d1 = (uint8_t)take_note(d1);     /* (in the scale and key now set, as the take's own notes) */
+    bus(st, d1, d2, TO_SYNTH | TO_OUT | FROM_TAKE | (ov.on ? TO_HIST : 0u));
+}
+static void arr_learn_pick(void)         /* the version kept: the taste moves toward it, away from the others */
+{
+    float w[ARR_NFEAT], w0[ARR_NFEAT];
+    const float *rej[ART_VERSIONS];
+    uint32_t v, n = 0, f;
+    if (arr_tk.nver < 2u)
+        return;
+    for (v = 0; v < arr_tk.nver; v++)
+        if (v != arrg.ver)
+            rej[n++] = arr_tk.features[v];
+    arr_weights(w);
+    arr_learn(w, arr_tk.features[arrg.ver], rej, n, 0.15f);
+    arr_default_weights(w0);
+    for (f = 0; f < ARR_NFEAT; f++) {
+        float d = (w[f] - w0[f]) * 1000.0f;
+        set.arr_taste[f] = (int16_t)(d > 32767.0f ? 32767 : d < -32767.0f ? -32767 : (int32_t)(d + (d < 0 ? -0.5f : 0.5f)));
+    }
+    if (set.arr_picks < 0xFFFFu)
+        set.arr_picks++;
+    set_dirty = 1;
+}
+static void take_play(uint32_t at);
+static void arr_section_step(int32_t d)  /* K3: the section */
+{
+    int32_t want = arrg.want;
+    int r;
+    if (!want && d > 0)                  /* (from OFF: the one chosen last first) */
+        want = set.arr_sec ? set.arr_sec : 1;
+    else
+        want = clamp(want + d, 0, 3);
+    if (want == arrg.want)
+        return;
+    if (!take.count) {
+        app_say("SECTION", "NO RECORDING");
+        return;
+    }
+    if (ov.on || ov.armed) {
+        app_say("SECTION", "NOT WHILE OVERDUBBING");
+        return;
+    }
+    arrg.replay = arrg.replay || player.playing;
+    if (player.playing)
+        rec_play_stop(&player, play_emit, 0);
+    if (!want) {                         /* the recording as it was */
+        if (arrg.sec)
+            take_dirty = arrg.was_dirty;
+        arrg.sec = arrg.want = arrg.busy = 0;
+        app_say("SECTION", "OFF: AS RECORDED");
+        if (arrg.replay)
+            arrg.replay = 0, take_play(plat_ms());
+        arr_redraw();
+        return;
+    }
+    if (!arrg.sec)
+        arrg.was_dirty = take_dirty;
+    arrg.sec = 0;                        /* (nothing heard arranged until it is done) */
+    r = art_split(&arr_tk, &take, 60000u / (set.arp_bpm ? set.arp_bpm : 120u), arr_work.raw);
+    if (r != ART_OK) {
+        take_dirty = arrg.was_dirty;
+        arrg.want = arrg.busy = 0;
+        app_say("SECTION", r == ART_ERR_NO_CHORDS ? "NO CHORDS UNDER THE LINE" : "NO LINE");
+        if (arrg.replay)
+            arrg.replay = 0, take_play(plat_ms());
+        return;
+    }
+    art_begin(&arr_tk, ARR_SECS[want - 1]);
+    arrg.want = (uint8_t)want, arrg.busy = 1;
+    set.arr_sec = (uint8_t)want, set_dirty = 1;
+    app_say("ARRANGING", ARR_SEC_N[want]);
+    arr_redraw();
+}
+static void arr_tick(void)               /* app_frame: a chunk at a time */
+{
+    float w[ARR_NFEAT];
+    char t[24];
+    if (!arrg.busy)
+        return;
+    arr_weights(w);
+    if (art_step(&arr_tk, w, ARR_SEED, &arr_work.s, arr_res) > 0)
+        return;
+    arrg.busy = 0, arrg.sec = arrg.want;
+    if (arrg.ver >= arr_tk.nver)
+        arrg.ver = 0;
+    take_dirty = 1;                      /* (the slot does not hold this yet: SAVE keeps it) */
+    t[0] = 0;
+    text_cat(t, ARR_SEC_N[arrg.sec]);
+    text_cat(t, arr_tk.nver > 1u ? ": VERSIONS 1-" : ": ONE VERSION");
+    if (arr_tk.nver > 1u) {
+        char n[2] = {(char)('0' + arr_tk.nver), 0};
+        text_cat(t, n);
+    }
+    app_say(arr_tk.lost ? "ARRANGED (PART)" : "ARRANGED", t);
+    if (arrg.replay)
+        arrg.replay = 0, take_play(plat_ms());
+    arr_redraw();
+}
+static void arr_version_step(int32_t d)  /* K4: the version heard */
+{
+    char t[24];
+    int32_t v;
+    if (!arr_heard()) {
+        app_say("VERSION", arrg.busy ? "ARRANGING" : "K3: A SECTION FIRST");
+        return;
+    }
+    v = clamp((int32_t)arrg.ver + d, 0, (int32_t)arr_tk.nver - 1);
+    if (v == arrg.ver)
+        return;
+    arrg.ver = (uint8_t)v;
+    if (player.playing)
+        art_play_version(&arr_pl, arrg.ver, arr_out, 0);
+    t[0] = (char)('1' + v), t[1] = 0;
+    if (arr_tk.lean[v] < ARR_NTECH) {    /* (the technique it leans on, as the suite names it, in capitals) */
+        char *c;
+        text_cat(t, ": MORE ");
+        text_cat(t, ARR_TECH_NAMES[arr_tk.lean[v]]);
+        for (c = t; *c; c++)
+            if (*c >= 'a' && *c <= 'z')
+                *c = (char)(*c - 'a' + 'A');
+    }
+    app_say("VERSION", t);
+    arr_redraw();
+}
+
 static void take_load(void)              /* the current slot's take into RAM (none: an empty take) */
 {
+    arr_forget();
     int n = takes_size(set.slot);
     const uint8_t *p = takes_data(set.slot);
     rec_unlock(&hist);                   /* a capture not saved is let go */
@@ -1565,28 +1767,46 @@ static void take_load(void)              /* the current slot's take into RAM (no
 }
 
 static uint8_t take_pending;             /* (0.18) SAVE while the recording played: kept as soon as it stops */
+/* the take's words to keep, a chunk at a time: as they are, or (0.21) as the arrangement heard plays them */
+static struct { uint32_t i; uint8_t arr; } tkw;
+static void tw_start(void)
+{
+    tkw.i = 0, tkw.arr = (uint8_t)arr_heard();
+    if (tkw.arr)
+        art_words_start(&arr_wd, &arr_tk, arrg.ver, &take);
+}
+static uint32_t tw_next(uint32_t *out, uint32_t max)
+{
+    uint32_t k = 0;
+    if (tkw.arr)
+        return art_words_next(&arr_wd, out, max);
+    for (; k < max && tkw.i < take.count; k++)
+        out[k] = rec_word(&take, tkw.i++);
+    return k;
+}
 static int take_save(void)               /* the RAM take into the current slot */
 {
-    uint32_t head[REC_HEAD_WORDS], chunk[128], size = rec_file_size(&take), crc, i, k;
+    uint32_t head[REC_HEAD_WORDS], chunk[128], crc, i, k, n = take.count;
+    int arranged = arr_heard();
     if (!MVY_TAKE_FLASH)
         return take_dirty = 0, 0;        /* kept in RAM (in the history): nowhere to save it */
+    if (arranged)                        /* (its words counted first: the header has their number) */
+        for (tw_start(), n = 0; (k = tw_next(chunk, 128u)) != 0;)
+            n += k;
     rec_file_head(&take, head);
+    head[2] = n;
     crc = rec_crc32(0, (const uint8_t *)head, sizeof head);   /* the FM-1 and the host are little-endian */
-    for (i = 0; i < take.count; i += k) {   /* the words through a small buffer: the take is not one array */
-        for (k = 0; k < 128u && i + k < take.count; k++)
-            chunk[k] = rec_word(&take, i + k);
+    for (tw_start(); (k = tw_next(chunk, 128u)) != 0;)   /* through a small buffer: the take is not one array */
         crc = rec_crc32(crc, (const uint8_t *)chunk, 4u * k);
-    }
-    if (takes_begin(set.slot, size) || takes_write(0, head, sizeof head))
+    if (takes_begin(set.slot, 4u * (REC_HEAD_WORDS + n)) || takes_write(0, head, sizeof head))
         return -1;
-    for (i = 0; i < take.count; i += k) {
-        for (k = 0; k < 128u && i + k < take.count; k++)
-            chunk[k] = rec_word(&take, i + k);
+    for (tw_start(), i = 0; (k = tw_next(chunk, 128u)) != 0; i += k)
         if (takes_write(4u * (REC_HEAD_WORDS + i), chunk, 4u * k))
             return -1;
-    }
     if (takes_commit(crc))
         return -1;
+    if (arranged)                        /* (0.21) the version kept: the taste learns from the pick */
+        arr_learn_pick();
     old_take = 0;
     take_load();                         /* from the flash now: the history is free again */
     return 0;
@@ -1723,6 +1943,7 @@ static struct {
     uint32_t knob_at[NE];                /* when each encoder last turned (its label lit) */
     uint8_t redraw;
 } ui;
+static void arr_redraw(void) { ui.redraw = 1; }
 
 void app_say(const char *a, const char *b)
 {
@@ -2169,6 +2390,7 @@ static void capture(uint32_t gap)
         return;
     }
     take_dirty = 1;
+    arr_forget();
     time_text(take.duration_ms, t);
     app_say(gap ? "PHRASE" : "ALL", t);
 }
@@ -2203,8 +2425,13 @@ static void ov_start_now(void)
     ov.on = 1, ov.mark = m, hist.sleep_ms = 0;
     app_say("OVERDUB", "NOW");
 }
+static int arr_heard(void);
 static void ov_rec_tap(void)             /* REC tapped while a take loops */
 {
+    if (!ov.on && !ov.armed && (arr_heard() || arrg.busy)) {   /* (0.21) its words are the take's, not the section's */
+        app_say("OVERDUB", "SAVE THE SECTION FIRST");
+        return;
+    }
     if (ov.on) {
         ov.ending ^= 1u;
         app_say("OVERDUB", ov.ending ? "ENDS AT THE TOP" : "GOES ON");
@@ -2225,6 +2452,7 @@ static void ov_undo(void)                /* REC held while a take loops: the tak
     rec_play_stop(&player, play_emit, 0);
     ov_off();
     take = ov.undo;
+    arr_forget();
     ov.has_undo = 0;
     if (ov.layers)
         ov.layers--;
@@ -2249,6 +2477,7 @@ static int ov_pass_end(uint32_t b)
             char t[8];
             ov.undo = take, ov.has_undo = 1;
             take = nt;
+            arr_forget();
             ov_lock();
             take_dirty = 1, got = 1;
             if (ov.layers < 99u)
@@ -3105,6 +3334,15 @@ static void knob_info(uint32_t i, const char **label, char *val)
         } else if (i == 1) {
             *label = "LOOP";
             text_cat(val, set.loop ? "ON" : "OFF");
+        } else if (i == 2) {             /* (0.21) the arranger */
+            *label = "SECTION";
+            text_cat(val, arrg.busy ? "..." : ARR_SEC_N[arrg.sec % 4u]);
+        } else {
+            *label = "VERSION";
+            if (arr_heard())
+                int_text((int32_t)arrg.ver + 1, val);
+            else
+                text_cat(val, "-");
         }
     } else if (!set.page) {              /* PLAY: as Coral Flower's */
         static const char *const N[4] = {"QUANT", "KEY", "SCALE", "GLIDE"};
@@ -3368,7 +3606,10 @@ static void knob_turn(uint32_t i, int32_t e)
             set.loop = (uint8_t)(e > 0);
             set_dirty = 1;
             app_say("LOOP", set.loop ? "ON" : "OFF");
-        }
+        } else if (i == 2)
+            arr_section_step(d);
+        else
+            arr_version_step(d);
         return;
     } else if (!set.page) {
         if (i == 0)
@@ -3757,20 +3998,24 @@ static void input(void)
             uint32_t i;
             (void)i;
             set_p_put(knob);             /* the knobs as set, not as a take left them */
-            {
-                settings_t st = set;
-                st.sound = sound_to_store();
-                bad = plat_store_save(OBJ_SETTINGS, &st, sizeof st) != 0;
-            }
-            if (!bad)
-                set_dirty = 0;
             {                            /* (0.18) what it kept, said: the settings, and the recording when it changed */
                 char t[48];                  /* ("SETTINGS + RECORDING 8", "SETTINGS, REC 8 AT END": 22) */
                 int took = take_dirty && !player.playing;
-                if (took)
+                bad = 0;
+                if (took)                /* (0.21: the recording first: an arrangement kept teaches the taste, which
+                                          * the settings then keep) */
                     bad |= take_save() != 0;
                 else if (take_dirty)     /* playing: kept as soon as it stops (take_autosave) */
                     take_pending = 1;
+                {
+                    settings_t st = set;
+                    int sbad;
+                    st.sound = sound_to_store();
+                    sbad = plat_store_save(OBJ_SETTINGS, &st, sizeof st) != 0;
+                    if (!sbad)
+                        set_dirty = 0;
+                    bad |= sbad;
+                }
                 t[0] = 0;
                 text_cat(t, "SETTINGS");
                 if (took || take_pending) {
@@ -3928,7 +4173,8 @@ static void draw(void)
                 cv_rect(x + 2, 8, 20, 26, C_BLACK);
             cv_text(x + 8, 13, &FONT_S, d, full ? C_BLACK : i == set.slot ? C_HI : C_GRAY);
         }
-        cv_text(10, 44, &FONT_XS, "FILLED: A RECORDING   SELECT: SLOT   K2: LOOP", C_GRAY);
+        cv_text(10, 44, &FONT_XS, arr_heard() ? "K3: SECTION   K4: VERSION   SAVE: KEEP IT"
+                                  : "FILLED: A RECORDING   SELECT: SLOT   K2: LOOP", C_GRAY);
     } else if (lay == B_LFO) {           /* (0.18) RHYTHM: its name and UPI, its steps as it plays now, the pages */
         char nm[16], tx[24], pat[UPI_MAX + 1u];
         uint32_t k, c = 0, ons = 0;
@@ -4283,14 +4529,22 @@ static void take_autosave(uint32_t now)
     }
     if (player.playing || ov.on || ov.armed || take_save_failed || !MVY_TAKE_FLASH)
         return;
-    if (take_pending || rec_sleeping(&hist, now)) {
+    if (take_pending || (rec_sleeping(&hist, now) && !arr_heard())) {   /* (0.21: an arrangement only by SAVE) */
         char n[4] = {(char)('1' + set.slot), 0, 0, 0};
+        uint16_t picks = set.arr_picks;
         rt_flash();
         take_pending = 0;
         if (take_save() != 0) {
             take_save_failed = 1;
             app_say("RECORDING", "NOT SAVED");
             return;
+        }
+        if (set.arr_picks != picks) {    /* (0.21) an arrangement kept (SAVE as it played): the taste it taught too */
+            settings_t st = set;
+            set_p_put(knob);
+            st = set, st.sound = sound_to_store();
+            if (plat_store_save(OBJ_SETTINGS, &st, sizeof st) == 0)
+                set_dirty = 0;
         }
         app_say("RECORDING SAVED", n);
         ui.redraw = 1;
@@ -4307,6 +4561,7 @@ void app_frame(void)
         ui.redraw = 1;
     }
     take_autosave(now);
+    arr_tick();                          /* (0.21) arranging: a chunk a frame */
     if (ui.msg_until && now >= ui.msg_until) {
         ui.msg_until = 0;
         ui.redraw = 1;
@@ -4391,7 +4646,7 @@ int app_file_delete(uint32_t i)
 {
     int rc = takes_delete(i);
     if (!rc && i == set.slot)
-        take.count = 0, take_dirty = 0, ui.redraw = 1;
+        take.count = 0, take_dirty = 0, ui.redraw = 1, arr_forget();
     return rc;
 }
 int app_file_busy(void) { return player.playing; }
@@ -4575,6 +4830,26 @@ int app_expect(const char *what, int *got)
         *got = (int)(arp_rhythm(), arp.rhy.n);
     else if (!strcmp(what, "rhy_steps")) /* STEPS as a number: bit i step i (0xDADA, K1 to K4 D A D A: 0xADAD, 44461) */
         *got = set.rhy_steps;
+    else if (!strcmp(what, "arr_sec"))   /* (0.21) the arranger: the section heard (0 none), 1 SOLI .. 3 CHOIR */
+        *got = arr_heard() ? arrg.sec : 0;
+    else if (!strcmp(what, "arr_busy"))  /* arranging */
+        *got = arrg.busy;
+    else if (!strcmp(what, "arr_ver"))   /* the version heard, 1..3 */
+        *got = arrg.ver + 1;
+    else if (!strcmp(what, "arr_nver"))  /* versions found */
+        *got = arr_tk.nver;
+    else if (!strcmp(what, "arr_line"))  /* the line's notes */
+        *got = arr_tk.nline;
+    else if (!strcmp(what, "arr_frames"))   /* the chords found under it */
+        *got = arr_tk.nframes;
+    else if (!strcmp(what, "arr_picks")) /* versions kept (and learned from) */
+        *got = set.arr_picks;
+    else if (!strcmp(what, "arr_taste")) {   /* how far the taste moved: the sum of |difference| (thousandths) */
+        uint32_t f;
+        *got = 0;
+        for (f = 0; f < SET_TASTE_N; f++)
+            *got += set.arr_taste[f] < 0 ? -set.arr_taste[f] : set.arr_taste[f];
+    }
     else if (!strcmp(what, "take_dirty"))   /* (0.18) the recording not saved yet */
         *got = take_dirty;
     else if (!strcmp(what, "take_pending"))   /* SAVE while it played: kept at its end */
