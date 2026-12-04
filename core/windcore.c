@@ -168,7 +168,7 @@ void wc_reset(wc_engine *e)
     e->dec_pos = 0;
     e->sh1 = 0, e->tick = 0, e->held = 0, e->cur_note = -1, e->cur_tap = -1, e->x1 = -1.0f, e->rng = e->seed;
     e->bend_semis = 0, e->zetaS = -1.0f, e->first = 1, e->breath = 0, e->zetaE = 0, e->noteS = -1.0f, e->above = 0;
-    e->q = e->p, e->burstT = 0, e->burstAmp = 0, e->burstTau = 0.008f, e->burstInv = 1.0f / 0.008f;
+    e->q = e->p, e->burstT = 0, e->burstAmp = 0, e->burstTau = 0.008f, e->burstInv = 1.0f / 0.008f; e->keyMul = 1.0f;
     e->tongue_was_low = 1;
     e->nzLo = e->nzR = e->nzRlo = 0, e->bl1 = e->bl2 = 0, e->respS = 0, e->respA = 1, e->respMix = 1, e->scoopNow = 0;
     e->resp_tick = 0;
@@ -257,6 +257,8 @@ static void control_settings(wc_engine *e)
     e->gRel = 1.0f - fm_expf(-e->T / fm_maxf(1e-4f, p->breathRelease + 0.5f * p->weight));
     e->tUp = e->T / fm_maxf(1e-4f, p->tongueTime), e->tDown = e->T / fm_maxf(1e-4f, p->tongueStop);
     e->keyRate = e->T / fm_maxf(1e-4f, p->keyTime);
+    e->keyNow = e->keyRate * e->keyMul;
+    e->c_keyNow = 1.0f - fm_expf(-dt * e->keyMul / fm_maxf(1e-4f, p->keyTime * 0.4f));
     for (i = 0; i < 2u; i++) {           /* (1 - g)^ctl, g the attack's or the release's */
         float kn = 1.0f - (i == 0 ? e->gAtk : e->gRel);
         for (m = 1u; m < e->ctl; m <<= 1)
@@ -275,7 +277,7 @@ static void control(wc_engine *e)
     int dirty = e->dirty, horn;
     if (dirty)
         control_settings(e);
-    sm = e->c_sm, key = e->c_key;
+    sm = e->c_sm, key = e->c_keyNow;
 
     {   /* life: slow random movement of breath, embouchure and pitch, vibrato, the dip at a slur */
         float hump, grow;
@@ -453,6 +455,16 @@ static void key_to(wc_engine *e, float note)
 {
     float gmax = 0.0f;
     uint32_t i, best = 0;
+    if (e->cur_tap >= 0) {               /* (0.20, not Vane's) a wide slur crossfades faster: two bore lengths far
+                                          * apart, summed, are two tubes at once (a dip and a "fwoop" for 30 to 60 ms
+                                          * after an octave down); Fingers' time for a tone, divided by half the
+                                          * interval in semitones above that, 1.5 ms at the least */
+        float iv = fm_fabsf(note - e->taps[e->cur_tap].note), kt = fm_maxf(1e-4f, e->p.keyTime);
+        e->keyMul = iv > 2.0f ? fm_minf(iv * 0.5f, fm_maxf(1.0f, kt / 0.0015f)) : 1.0f;
+    } else
+        e->keyMul = 1.0f;
+    e->keyNow = e->keyRate * e->keyMul;
+    e->c_keyNow = 1.0f - fm_expf(-(float)e->ctl * e->T * e->keyMul / fm_maxf(1e-4f, e->p.keyTime * 0.4f));
     e->cur_note = lroundf_(note);
     for (i = 0; i < WC_TAPS; i++)
         gmax = fm_maxf(gmax, e->taps[i].g);
@@ -543,9 +555,9 @@ WC_HOT static float tick_internal(wc_engine *e)
     for (i = 0; i < WC_TAPS; i++) {
         wc_tap *t = &e->taps[i];
         if (t->target > t->g)
-            t->g = fm_minf(t->target, t->g + e->keyRate);
+            t->g = fm_minf(t->target, t->g + e->keyNow);
         else if (t->target < t->g)
-            t->g = fm_maxf(t->target, t->g - e->keyRate);
+            t->g = fm_maxf(t->target, t->g - e->keyNow);
         if (t->note >= 0.0f)
             t->d += t->d_inc;
         gsum += t->g;

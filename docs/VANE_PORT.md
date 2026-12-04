@@ -265,6 +265,19 @@ Key noise itself is off on the FM-1 for now: Vane's control for it starts at 0.2
 FM-1 reached it, so it played on every slur whatever the panel said. It wants a control of its own (the fourth
 WINDCORE page has K4 free; the sound record has no free value, so it needs the bank format to grow).
 
+### The "fwoop" on wide slurs (0.20, not Vane's)
+
+A trill sounded smooth, but a wide slur had a soft flip-flap between the notes. On a slur WindCore crossfades from
+the old note's bore tap to the new one over the fingers' time (`keyTime`, 10 ms by default), and smooths the output
+gain over the same time. Over a wide interval the two taps sound very different, so the middle of the fade is a
+moment where neither speaks fully: the level dipped 3 to 9 dB under the new note's for up to 60 ms, more the wider the
+jump. Now a slur wider than two semitones fades faster, by half the interval in semitones (an octave six times
+faster), never under 1.5 ms; a step or a trill keeps Vane's time exactly. Measured on the FM-1's rate, breath 0.7, the
+deepest dip under the new note: fifth up 3.3 to 1.5 dB, octave up 5.3 to 1.7, octave down 5.4 to 3.0, nineteen up
+7.2 to 1.9. The widest slurs down (nineteen semitones) still dip about 6 dB while the longer bore builds up; that part
+is the model's, at Vane's rate too. `make windcore-golden` changes (b43baa5b95866636 on this machine);
+`make windcore-cmp`, settled notes, is unchanged.
+
 On this computer, after the fix: no subnormals anywhere in the take, and the mean block fell from 49 to 30 us. The
 slowest blocks move from run to run, so they are this computer's scheduler, not the code. The test on the FM-1 is the
 same session again: chords, then single notes, watching the xrun count.
