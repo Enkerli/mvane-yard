@@ -57,7 +57,7 @@ saved notes carry their tuning bends.
 
 **MPE OUT.** Inside, the synths get every bend in their own range (48 semitones on member channels). Out, the same
 pitch goes in BEND's range (2, 12, 24, 48 or 96), so an MPE synth set to that range hears the same intonation. At
-BEND 2, a bend step is 0.03 cent; at 48, 0.6 cent.
+BEND 2, a bend step is 0.02 cent; at 48, 0.6 cent.
 
 **Back to EQUAL.** What is sounding keeps its pitch. The arranger's parts left bent go straight at once, since
 nothing would bend them again. A channel a tuned chord left bent goes straight when the next note takes it.
