@@ -1371,21 +1371,18 @@ static float viterbi(const tctx *c, arr_scratch *s, unsigned n, const float *w, 
 
 /* ───────────────────────── arrange.ts ───────────────────────── */
 
-/* chordFor: the frame a note is heard against; an anticipation (starting just before a change and holding across
- * it, by at most half its length and half a beat, on a member of the next chord) takes the next one */
+/* chordFor: the frame a note is heard against, the one in force at its onset (the last starting at or before it:
+ * past the end, the last frame; before the first, the first); an anticipation (starting just before a change and
+ * holding across it, by at most half its length and half a beat, on a member of the next chord) takes the next one */
 static unsigned chord_for(const arr_note *nt, const arr_frame *fr, unsigned nf, unsigned tpb, int anticipation)
 {
     unsigned i, f = 0;
     for (i = 0; i < nf; i++)
-        if (nt->start >= fr[i].start && nt->start < fr[i].end) {
+        if (fr[i].start <= nt->start)
             f = i;
-            break;
-        }
-    if (anticipation && f + 1 < nf && nt->start + nt->dur > fr[f].end) {
-        /* signed, as the suite's: a note past the last frame falls back on the first, then "anticipates" the
-         * second (before < 0). A quirk of the reference, kept so the two agree. */
-        int32_t before = (int32_t)fr[f].end - (int32_t)nt->start;
-        if (2 * before <= (int32_t)nt->dur && 2 * before <= (int32_t)tpb && has_pc(fr[f + 1].chord.mask, nt->pitch))
+    if (anticipation && f + 1 < nf && nt->start < fr[f].end && nt->start + nt->dur > fr[f].end) {
+        uint32_t before = fr[f].end - nt->start;        /* > 0: only a note that starts before a change */
+        if (2 * before <= nt->dur && 2 * before <= tpb && has_pc(fr[f + 1].chord.mask, nt->pitch))
             return f + 1;
     }
     return f;

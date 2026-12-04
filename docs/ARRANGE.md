@@ -50,9 +50,6 @@ by octaves when it doesn't fit the lead's range; a note that anticipates the nex
   note frequencies come from twelve semitone ratios and powers of two.
 - **Two features counting exactly the same** for the runner-up: the C side names the first in its order; the suite
   names the first in the order its keys were made. Both say how much it counted (`decided_by`).
-- **One quirk kept on purpose.** In the suite, a note past the last chord is heard against the first chord, or as
-  an anticipation of the second when it belongs to it (the barbershop test line's last E3 is heard against A7). The
-  port does the same, so the two agree; the fix belongs in the suite first, then here and in the vectors.
 
 ## How it is checked
 
@@ -78,7 +75,7 @@ six progressions (ii-V-I, minor, a turnaround, a blues, modal, a hymn), one per 
 | Three versions and their leans | exactly, or a version of the same cost |
 | The weights after learning from a pick | within 1e-4 |
 
-**Result (2026-12-04): 27 phrases, 279 notes, 2,850 candidates, no failures.** Seven ties were broken the other way,
+**Result (2026-12-04): 27 phrases, 279 notes, 2,856 candidates, no failures.** Seven ties were broken the other way,
 and the test prints each one: two whole paths of the same cost (the chorale, a blues for the quartet), two versions
 of the same cost, two runners-up of the same margin, and one note decided by `omit5` here and `innerLeap` there,
 each counting 0.5. It also builds with clang, and with the extra warnings that catch a stray `double`.
