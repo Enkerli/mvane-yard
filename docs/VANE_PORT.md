@@ -265,18 +265,27 @@ Key noise itself is off on the FM-1 for now: Vane's control for it starts at 0.2
 FM-1 reached it, so it played on every slur whatever the panel said. It wants a control of its own (the fourth
 WINDCORE page has K4 free; the sound record has no free value, so it needs the bank format to grow).
 
-### The "fwoop" on wide slurs (0.20, not Vane's)
+### The "fwoop" on wide slurs, and the spike after it (0.20, not Vane's)
 
 A trill sounded smooth, but a wide slur had a soft flip-flap between the notes. On a slur WindCore crossfades from
 the old note's bore tap to the new one over the fingers' time (`keyTime`, 10 ms by default), and smooths the output
-gain over the same time. Over a wide interval the two taps sound very different, so the middle of the fade is a
-moment where neither speaks fully: the level dipped 3 to 9 dB under the new note's for up to 60 ms, more the wider the
-jump. Now a slur wider than two semitones fades faster, by half the interval in semitones (an octave six times
-faster), never under 1.5 ms; a step or a trill keeps Vane's time exactly. Measured on the FM-1's rate, breath 0.7, the
-deepest dip under the new note: fifth up 3.3 to 1.5 dB, octave up 5.3 to 1.7, octave down 5.4 to 3.0, nineteen up
-7.2 to 1.9. The widest slurs down (nineteen semitones) still dip about 6 dB while the longer bore builds up; that part
-is the model's, at Vane's rate too. `make windcore-golden` changes (b43baa5b95866636 on this machine);
-`make windcore-cmp`, settled notes, is unchanged.
+gain over 0.4 of it. Over a wide interval the two taps sound very different, so the middle of the fade is a moment
+where neither speaks fully: the level dipped 3 to 9 dB under the new note's for up to 60 ms, more the wider the jump.
+
+A first change made every slur wider than two semitones fade faster (down to 1.5 ms). Upward it helped; downward it
+traded the dip for a spike. A recording from the FM-1 (HORN, MONO+BR, octaves 81 to 69 at breath near 30) showed
+it in the waveform: twice the level for 1 to 3 ms, then the drop. Two causes, found by playing the take's .mvt
+through the port: each note has its own output gain (the low note at low breath 2.35 times the high one's, +7.4 dB),
+and it reached the new value in 2 ms while the bore still rang with the old note, lifting it; and a fast crossfade
+down reads the longer bore before it rings, a click of its own (62 to 50: 2.4x).
+
+Now: an upward slur wider than two semitones fades faster, by half the interval (2.5 ms at the least); downward keeps
+Vane's time; the output gain rises over twice the crossfade's time and falls as before. Through that take, slurs of
+three semitones or more peaking over 1.2 times the level around them: 12 before either change, 21 with the first,
+9 now (over 1.5x: 3, 11, 2); the octave down at 8.1 s, 1.65x, 2.18x, 1.16x. Rendered slurs at breath 0.7, the
+deepest dip under the new note: fifth up 3.3 to 1.5 dB, octave up 5.3 to 3.0, nineteen up 7.2 to 2.1. Downward slurs
+dip as in Vane (octave 5.4 dB, nineteen 6 to 10 dB while the longer bore builds up). `make windcore-golden` changes
+(91c0242a1471154d on this machine); `make windcore-cmp`, settled notes, is unchanged.
 
 On this computer, after the fix: no subnormals anywhere in the take, and the mean block fell from 49 to 30 us. The
 slowest blocks move from run to run, so they are this computer's scheduler, not the code. The test on the FM-1 is the

@@ -5,6 +5,10 @@
  * VoiceTracker is not on the FM-1. */
 #include "windcore.h"
 #include "windcore_os1.h"
+/* (0.20, not Vane's) a slur's timing: the shortest crossfade an upward slur may take; and the output gain's rise, in
+ * Fingers' times (see key_to) */
+#define WC_KEY_MIN 0.0025f
+#define WC_OG_RISE 2.0f
 #include "fastmath.h"
 
 /* WC_HOT: the per-sample path (wc_tick, tick_internal, read_tap), and WC_FAR, its calls out to the control rate's
@@ -259,6 +263,7 @@ static void control_settings(wc_engine *e)
     e->keyRate = e->T / fm_maxf(1e-4f, p->keyTime);
     e->keyNow = e->keyRate * e->keyMul;
     e->c_keyNow = 1.0f - fm_expf(-dt * e->keyMul / fm_maxf(1e-4f, p->keyTime * 0.4f));
+    e->c_ogUp = 1.0f - fm_expf(-dt * e->keyMul / fm_maxf(1e-4f, p->keyTime * WC_OG_RISE));
     for (i = 0; i < 2u; i++) {           /* (1 - g)^ctl, g the attack's or the release's */
         float kn = 1.0f - (i == 0 ? e->gAtk : e->gRel);
         for (m = 1u; m < e->ctl; m <<= 1)
@@ -445,7 +450,7 @@ static void control(wc_engine *e)
                 t->d_inc = (D - t->d) / (float)e->ctl;
         }
         og = e->c_og;
-        e->outG = e->first ? og : e->outG + key * (og - e->outG);
+        e->outG = e->first ? og : e->outG + (og > e->outG ? fm_minf(key, e->c_ogUp) : key) * (og - e->outG);
         e->first = 0;
     }
     e->dirty = 0;
@@ -455,16 +460,19 @@ static void key_to(wc_engine *e, float note)
 {
     float gmax = 0.0f;
     uint32_t i, best = 0;
-    if (e->cur_tap >= 0) {               /* (0.20, not Vane's) a wide slur crossfades faster: two bore lengths far
-                                          * apart, summed, are two tubes at once (a dip and a "fwoop" for 30 to 60 ms
-                                          * after an octave down); Fingers' time for a tone, divided by half the
-                                          * interval in semitones above that, 1.5 ms at the least */
-        float iv = fm_fabsf(note - e->taps[e->cur_tap].note), kt = fm_maxf(1e-4f, e->p.keyTime);
-        e->keyMul = iv > 2.0f ? fm_minf(iv * 0.5f, fm_maxf(1.0f, kt / 0.0015f)) : 1.0f;
+    /* (0.20, not Vane's) a wide slur up crossfades faster: two bore lengths far apart, summed, are two tubes at once
+     * (a dip, a "fwoop", after the jump); Fingers' time divided by half the interval in semitones, WC_KEY_MIN at the
+     * least. Down, Fingers' time as Vane's: there a fast crossfade reads the longer bore before it rings and clicks.
+     * The output gain, each note's own, rises over twice the crossfade's time (it falls as fast as before): rising
+     * at once, it lifted the old note still ringing (a spike of 2x, an octave down at low breath) */
+    if (e->cur_tap >= 0 && note > e->taps[e->cur_tap].note + 2.0f) {
+        float iv = note - e->taps[e->cur_tap].note, kt = fm_maxf(1e-4f, e->p.keyTime);
+        e->keyMul = fm_minf(iv * 0.5f, fm_maxf(1.0f, kt / WC_KEY_MIN));
     } else
         e->keyMul = 1.0f;
     e->keyNow = e->keyRate * e->keyMul;
     e->c_keyNow = 1.0f - fm_expf(-(float)e->ctl * e->T * e->keyMul / fm_maxf(1e-4f, e->p.keyTime * 0.4f));
+    e->c_ogUp = 1.0f - fm_expf(-(float)e->ctl * e->T * e->keyMul / fm_maxf(1e-4f, e->p.keyTime * WC_OG_RISE));
     e->cur_note = lroundf_(note);
     for (i = 0; i < WC_TAPS; i++)
         gmax = fm_maxf(gmax, e->taps[i].g);

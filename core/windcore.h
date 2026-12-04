@@ -45,7 +45,7 @@ typedef struct {
     float nz, nzA;
     float aIn, bCh, rCh, gCh, pC, zetaS, layS, wr, qr, airS;
     float gAtk, gRel, tUp, tDown, gTarget, keyRate, pMTarget, pM, zetaE;
-    float keyMul, keyNow, c_keyNow;      /* (c_keyNow: the output gain's step, c_key as fast) */                /* (0.20) a slur's crossfade: faster for a wider interval; keyRate x keyMul */
+    float keyMul, keyNow, c_keyNow, c_ogUp;   /* (0.20) a slur: its crossfade (keyRate x keyMul); the gain falling, rising */
     float dec[2 * WC_DEC_N], decH[WC_DEC_N];
     uint32_t dec_pos;
     float sh1, shA, shG, outG;
