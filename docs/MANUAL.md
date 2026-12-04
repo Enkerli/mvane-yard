@@ -157,6 +157,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | **FX**, a YARD or WINDCORE sound (0.20, for now) | CHORUS | REVERB | SPACE | ROOM | HOUSE on, off (the house effects themselves, every sound's) |
 | **SEL**: SCALE | thousands (0 to 4) | hundreds | tens | units (at most 4095) | the named list, then yours; SAVE keeps the number in your list |
 | **SEQ**: RECORDINGS | SLOT (1 to 8) | LOOP (OFF, ON) | SECTION (0.21: OFF, SOLI, QUARTET, CHOIR) | VERSION (1 to 3) | the slot |
+| **SEQ** on the SOUND page: TUNING (0.22) | TUNING (EQUAL; JUST, 7/4 ALL; JUST, 7/4 DOM; JUST, NO 7/4) | - | - | - | TUNING |
 | **ARP** (PLAY while ARP is lit: the ARP on, off) | MODE / TEMPO / SOURCE | RATE / LATCH / RHYTHM | GATE / VELO / ROTATE | OCTAVES / FEEL / ONSETS | the next page (three) |
 | **LFO**: RHYTHM, STEPS (0.18; six pages) | STEPS 1-4 (a hex digit: beat 1) | STEPS 5-8 (beat 2) | STEPS 9-12 (beat 3) | STEPS 13-16 (beat 4) | the next page (left: the one before); SAVE keeps the rhythm in your list |
 | **LFO**: EUCLID | ONSETS | STEPS (1 to 64) | ROTATE | | the next page |
@@ -611,6 +612,13 @@ tone BELL, pluck RESPONSE, sub CHIFF, decay BLOOM, detune VIBRATO, wave HORNS), 
   (save it first: an overdub then layers over the section). NO CHORDS UNDER THE LINE: the recording has fewer than
   three notes under the line. A long line is arranged 16 notes at a time, a chunk a screen frame (the panel stays
   live); after 64 line notes, the recording plays on as it was (ARRANGED (PART)).
+- **TUNING** (0.22, [INTONATION.md](INTONATION.md)): just intonation by chord context. SEQ on the SOUND page, K1 or
+  SELECT: EQUAL (the default), or JUST, with the minor seventh as 7/4 in every chord with a third (7/4 ALL), in
+  dominant chords alone (7/4 DOM), or in none (NO 7/4). Each chord in CHORDS mode, and each part the arranger
+  strikes, is read as one harmonic series: each note is bent on its own channel before it sounds. Notes kept from
+  the chord before stay where they were, and the rest of the chord is tuned around them; after 3 s with no chord, the
+  next one starts afresh. The screen shows the last chord read: each note's offset in cents and its harmonic, and
+  the fundamental. With MPE OUT, the bends go out in BEND's range. NOTES mode and MIDI in are not tuned yet.
 - **Slots**: SEQ, then SELECT (or K1), picks one of eight. Moving away from a recording not saved: the first turn
   warns, a second within 3 s drops it. A recording sent from the computer makes its slot the current one.
 

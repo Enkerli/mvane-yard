@@ -179,7 +179,10 @@ row("", [["CHORUS"], ["REVERB"], ["SPACE"], ["ROOM"], ["HOUSE", "on, off"]],
     "a YARD sound: the house effects", CORAL)
 row("SEL", [["thousands", "0 to 4"], ["hundreds"], ["tens"], ["units"], ["the named list;", "SAVE: keep the", "number in yours"]],
     "SCALE: its number", CORAL)
-row("SEQ", [["SLOT", "1 to 8"], ["LOOP", "ON OFF"], [], [], ["the slot"]], "RECORDINGS", CORAL)
+row("SEQ, PLAY page", [["SLOT", "1 to 8"], ["LOOP", "ON OFF"], ["SECTION", "OFF SOLI QUARTET CHOIR"],
+                       ["VERSION", "1 to 3; SAVE: keep it"], ["the slot"]], "RECORDINGS", CORAL)
+row("SEQ, SOUND page", [["TUNING", "EQUAL, JUST:", "7/4 ALL, 7/4 DOM, NO 7/4"], [], [], [], ["TUNING", "as K1"]],
+    "TUNING", CORAL)
 row("LFO: STEPS", [["STEPS 1-4", "a hex digit:", "beat 1"], ["STEPS 5-8", "beat 2"], ["STEPS 9-12", "beat 3"], ["STEPS 13-16", "beat 4"],
                   ["the next page (six);", "SAVE: keep the", "rhythm in yours"]], "RHYTHM: 0xDADA", CORAL)
 row("LFO: EUCLID", [["ONSETS"], ["STEPS", "1 to 64"], ["ROTATE"], [], ["the next page"]], "E(5,13,2)", CORAL)

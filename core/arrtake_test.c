@@ -2,6 +2,7 @@
 /* core/arrtake.c on the desktop: its chord detection against the suite's (chord_vectors.h, made by
  * tools/gen_chord_dict.mjs), and a take played by hand split, arranged, played and saved. Built as the FM-1 builds
  * the arranger (ARR_MAX_NOTES 16: a line of more is arranged a chunk at a time). */
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "arrtake.h"
@@ -55,6 +56,7 @@ static msg OUT[8192];
 static unsigned nout;
 static uint32_t now_t;
 static art_player AP;
+static const int_options *TUNE;          /* the players' tuning (0: equal temperament) */
 static void collect(void *ctx, uint8_t st, uint8_t d1, uint8_t d2)
 {
     (void)ctx;
@@ -70,8 +72,10 @@ static void play(const rec_take *k, int arranged, unsigned ver)   /* every ms, t
 {
     rec_player pl;
     nout = 0;
-    if (arranged)
+    if (arranged) {
         art_play_start(&AP, &A, ver);
+        art_play_tune(&AP, TUNE, 0);
+    }
     rec_play_start(&pl, k, 0);
     for (now_t = 0; rec_play_poll(&pl, now_t, arranged ? through : collect, 0); now_t++)
         ;
@@ -84,6 +88,7 @@ static void play_switching(const rec_take *k)     /* arranged, the version chang
     rec_player pl;
     nout = 0;
     art_play_start(&AP, &A, 0);
+    art_play_tune(&AP, TUNE, 0);
     rec_play_start(&pl, k, 0);
     for (now_t = 0; rec_play_poll(&pl, now_t, through, 0); now_t++)
         if (now_t == 1500u || now_t == 2700u)
@@ -236,6 +241,7 @@ static void split_and_arrange(void)
         unsigned nw = 0, got, np = nout, same = 1;
         memcpy(P, OUT, sizeof(msg) * nout);
         art_words_start(&aw, &A, 0, &k);
+        art_play_tune(&aw.p, TUNE, 0);
         while ((got = art_words_next(&aw, W + nw, 8)) > 0)
             nw += got;
         memset(&saved, 0, sizeof saved);
@@ -249,6 +255,116 @@ static void split_and_arrange(void)
                                  OUT[i].d1, OUT[i].d2, OUT[i].t, P[i].st, P[i].d1, P[i].d2, P[i].t);
         CHECK(same && np == nout, "saved: %u messages, played %u", nout, np);
     }
+}
+
+/* Tuned (docs/INTONATION.md): every part's note has its bend before it, and the section's notes sounding together make
+ * just intervals: in C and F (4:5:6) the third 386.3 cents over the root, the fifth 702.0; in A7 (4:5:6:7) the seventh
+ * 968.8 (rule 2 off: the seventh not checked, 9/5 there). Read from the MIDI the player sends, not from the engine. The line's own bend rides on the lead's. Saved,
+ * it plays as it did. Then the same take under each setting of the seventh rule */
+static float cents_of(unsigned v) { return ((float)v - 8192.0f) * (100.0f * (float)ART_BEND_RANGE / 8192.0f); }
+static void tuned_take(void)
+{
+    static const float JUST[12] = {0.0f, -1, -1, -1, 386.3137f, -1, -1, 701.955f, -1, -1, 968.8259f, -1};
+    rec_take k;
+    int_options o;
+    unsigned i, q, sev;
+    small_take(&k);
+    CHECK(art_split(&A, &k, 500, RAW) == ART_OK, "tuned: split");
+    art_begin(&A, &ARR_SAX_SOLI);
+    while (art_step(&A, 0, 7, &S, R) > 0)
+        ;
+    for (sev = 0; sev < 3u; sev++) {
+        float bend[16], pitch[16];
+        int sounding[16], bent[16];
+        unsigned ons = 0, unbent = 0, pairs = 0, off = 0, li = 0, lead_checked = 0;
+        int_default_options(&o);
+        o.seventh = (uint8_t)sev;
+        TUNE = &o;
+        play(&k, 1, 0);
+        for (q = 0; q < 16u; q++)
+            bend[q] = 0.0f, sounding[q] = -1, bent[q] = 0;
+        for (q = 0; q < ARR_SAX_SOLI.n; q++)
+            if (ARR_SAX_SOLI.part[q].lead)
+                li = q;
+        for (i = 0; i < nout; i++) {
+            unsigned kind = OUT[i].st & 0xF0u, ch = OUT[i].st & 15u, f = 0, c;
+            if (kind == 0xE0u) {
+                bend[ch] = cents_of((unsigned)OUT[i].d2 << 7 | OUT[i].d1), bent[ch] = 1;
+                if (ch == ART_CH0 + li && OUT[i].t >= 2000u && sounding[ch] >= 0 && OUT[i].t == 2000u) {
+                    /* the line's bend at 2000 ms (70 << 7: 4.5 semitones in a 48-semitone range) on the lead's offset */
+                    CHECK(fabsf(bend[ch] - (pitch[ch] - 100.0f * (float)sounding[ch]) - 450.0f) < 1.0f,
+                          "rule %u: the lead's bend %.1f, its note's offset %.1f", sev, (double)bend[ch],
+                          (double)(pitch[ch] - 100.0f * (float)sounding[ch]));
+                    lead_checked++;
+                }
+                if (ch == ART_CH0 + li && sounding[ch] >= 0 && OUT[i].t != 2000u)
+                    pitch[ch] = 100.0f * (float)sounding[ch] + bend[ch];
+                continue;
+            }
+            if (kind == 0x80u || (kind == 0x90u && !OUT[i].d2)) {
+                if (sounding[ch] == OUT[i].d1)
+                    sounding[ch] = -1;
+                continue;
+            }
+            if (kind != 0x90u || ch < ART_CH0 || ch >= ART_CH0 + ARR_SAX_SOLI.n)
+                continue;
+            ons++;
+            unbent += !bent[ch];
+            bent[ch] = 0;
+            sounding[ch] = OUT[i].d1;
+            pitch[ch] = 100.0f * (float)OUT[i].d1 + bend[ch] - (ch == ART_CH0 + li && OUT[i].t >= 2000u ? 450.0f : 0.0f);
+            while (f + 1u < A.nframes && A.frame[f + 1u].start <= OUT[i].t)
+                f++;
+            for (c = ART_CH0; c < ART_CH0 + ARR_SAX_SOLI.n; c++) {   /* against every part sounding with it */
+                unsigned r = A.frame[f].chord.root, a = (OUT[i].d1 + 12u - r) % 12u, b;
+                float want, got;
+                if (c == ch || sounding[c] < 0)
+                    continue;
+                b = ((unsigned)sounding[c] + 12u - r) % 12u;
+                if (JUST[a] < 0.0f || JUST[b] < 0.0f || (sev == INT_SEV_NONE && (a == 10u || b == 10u)) || !(A.frame[f].chord.mask >> OUT[i].d1 % 12u & 1u) ||
+                    !(A.frame[f].chord.mask >> (unsigned)sounding[c] % 12u & 1u))
+                    continue;            /* (a tension, or a note held from the chord before: not checked) */
+                want = JUST[a] - JUST[b];
+                got = pitch[ch] - pitch[c] - 100.0f * (float)(((int)OUT[i].d1 - (int)r) - ((int)sounding[c] - (int)r)) +
+                      100.0f * (float)((int)a - (int)b);
+                pairs++;
+                if (fabsf(got - want) > 0.7f && off++ < 4)
+                    printf("FAIL rule %u at %u ms: parts on %u and %u (%u, %u over %u): %.2f cents apart, just %.2f\n", sev,
+                           OUT[i].t, ch, c, OUT[i].d1, sounding[c], r, (double)got, (double)want);
+            }
+        }
+        CHECK(ons >= A.nline && !unbent, "rule %u: %u notes struck, %u without their bend", sev, ons, unbent);
+        CHECK(pairs > 10u && !off, "rule %u: %u pairs of chord tones, %u not just", sev, pairs, off);
+        CHECK(lead_checked == 1u, "rule %u: the lead's bend checked %u times", sev, lead_checked);
+        notes_balance("tuned");
+        if (sev == 0)
+            printf("arrtake: tuned, %u notes, %u pairs of chord tones sounding together, all just\n", ons, pairs);
+    }
+    /* saved, tuned: plays as it did */
+    {
+        static uint32_t W[8192];
+        static msg P[8192];
+        art_words aw;
+        rec_take saved;
+        unsigned nw = 0, got, np, same = 1;
+        int_default_options(&o);
+        TUNE = &o;
+        play(&k, 1, 0);
+        np = nout;
+        memcpy(P, OUT, sizeof(msg) * nout);
+        art_words_start(&aw, &A, 0, &k);
+        art_play_tune(&aw.p, TUNE, 0);
+        while ((got = art_words_next(&aw, W + nw, 8)) > 0)
+            nw += got;
+        memset(&saved, 0, sizeof saved);
+        saved.flat = W, saved.count = nw, saved.duration_ms = k.duration_ms;
+        play(&saved, 0, 0);
+        for (i = 0; i < np && i < nout && same; i++)
+            if (P[i].st != OUT[i].st || P[i].d1 != OUT[i].d1 || P[i].d2 != OUT[i].d2)
+                same = 0;
+        CHECK(same && np == nout, "tuned, saved: %u messages, played %u", nout, np);
+    }
+    TUNE = 0;
 }
 
 static void long_take(void)                       /* 70 line notes over a vamp: 64 arranged, the rest as it was */
@@ -296,6 +412,7 @@ int main(void)
 {
     detection();
     split_and_arrange();
+    tuned_take();
     long_take();
     no_chords();
     printf("arrtake: a take split, arranged in %u-note chunks, played and saved; %d failures (state %u bytes)\n",

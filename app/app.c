@@ -16,6 +16,7 @@
 #include "rec.c"
 #include "upi.c"                         /* (0.18) UPI, Serpe's rhythm notation: the ARP's RHYTHM */
 #include "arrange.c"                     /* (0.21) the suite's arranger in C (docs/ARRANGE.md) */
+#include "intone.c"                      /* (0.22) adaptive intonation by chord context (docs/INTONATION.md): TUNING */
 #include "arrtake.c"                     /* (0.21) a recording arranged for a section: RECORDINGS' SECTION, VERSION */
 #include "synth.h"
 #include "clp.h"
@@ -119,7 +120,7 @@ static void settings_defaults(void)
     set.rhy_steps = 0xADADu;             /* (STEPS starts as 0xDADA: K1 to K4 D A D A, K1 the lowest digit) */
     mvane_zero(set.rhy_user, sizeof set.rhy_user);
     rhy_ways_defaults();
-    set.arr_sec = 0, set.arr_pad = 0, set.arr_picks = 0;   /* (0.21) the arranger: untaught */
+    set.arr_sec = 0, set.tune = 0, set.arr_picks = 0;   /* (0.21) the arranger: untaught; (0.22) TUNING EQUAL */
     mvane_zero(set.arr_taste, sizeof set.arr_taste);
 }
 
@@ -209,6 +210,8 @@ static void settings_load(void)
         set.arp_mode = 0, set.arp_rate = 3, set.arp_gate = 50, set.arp_oct = 1, set.arp_bpm = 120;
     if ((set.arp_latch >> 1 & 3u) > 2u)  /* (bit 0 LATCH; bits 1-2, 0.17.1: SOURCE, 0..2) */
         set.arp_latch = 0;
+    if (set.tune > 3u)                   /* (0.22) TUNING: EQUAL and the three just ones */
+        set.tune = 0;
     set.arp_latch &= 7u;                 /* (bits 3-7: RHYTHM before MVA<, moved to set.rhy above) */
     if (set.arp_rot >= UPI_MAX || set.arp_ons > UPI_MAX)   /* (0.18) ROTATE and ONSETS: within a pattern's 64 steps */
         set.arp_rot = 0, set.arp_ons = 0;
@@ -1504,6 +1507,7 @@ static void take_play(uint32_t at)       /* from its start, in the scale and key
     rec_play_start(&player, &take, at);
 }
 
+static void tune_let_go(uint32_t ch);    /* (0.22: below, with TUNING) */
 static uint32_t mpe_channel(void)        /* a member channel (MIDI 2..16): free longest, else the one with fewest notes
                                           * (0.20: MPE OUT off too: inside, each note has its own bend for the legato
                                           * glide; out, bus puts them all on channel 1) */
@@ -1513,6 +1517,8 @@ static uint32_t mpe_channel(void)        /* a member channel (MIDI 2..16): free 
         if (ch_notes[c] < ch_notes[best] ||
             (ch_notes[c] == ch_notes[best] && now - ch_free_at[c] > now - ch_free_at[best]))
             best = c;
+    if (!ch_notes[best])                 /* (0.22) a free channel a tuned note left bent: straight again */
+        tune_let_go(best);
     return best;
 }
 
@@ -1522,6 +1528,49 @@ static uint32_t mpe_channel(void)        /* a member channel (MIDI 2..16): free 
 static const uint8_t BEND_RANGES[BEND_N] = {12, 24, 48, 96, 2};
 static const uint8_t BEND_ORDER[BEND_N] = {4, 0, 1, 2, 3};
 static uint32_t bend_now(void) { return BEND_RANGES[set.bend < BEND_N ? set.bend : 2u]; }
+
+/* ------------------------------------------------------------- TUNING --- */
+/* (0.22) Adaptive intonation by chord context (core/intone.c, docs/INTONATION.md): each chord a slice of one harmonic
+ * series, every note a harmonic of one fundamental divided down by octaves, its offset from equal temperament a pitch
+ * bend on the note's own channel. TUNING (set.tune): EQUAL (none of this); JUST with the minor seventh 7/4 in every
+ * chord with a third, in dominant chords alone, or in none. Two places tune: CHORDS (each chord as it sounds, from the
+ * last: common tones stay where they were, the rest of the chord moves to them) and the arranger (each part from the
+ * chord under the line note, core/arrtake.c). A note keeps the pitch it started with: a note held into the next chord
+ * is not bent again, the next chord is read around it */
+static int_options tune_o;
+static const int_options *tune_opts(void)   /* TUNING's rules, or 0: EQUAL */
+{
+    if (!set.tune || set.tune > 3u)
+        return 0;
+    int_default_options(&tune_o);
+    tune_o.seventh = (uint8_t)(set.tune - 1u);
+    return &tune_o;
+}
+static float tune_c[16];                 /* each channel's tuning (cents), CHORDS' (gl_bend adds it to the glide) */
+static uint16_t tune_bent;               /* channels the arranger's tuning bent */
+static void bend_split(uint32_t ch, float semis, uint32_t hist)   /* a bend of semis semitones on channel ch: the synths
+                                                   * (48 a full bend) and MPE OUT (BEND's range) apart, as gl_bend */
+{
+    float fi = 8192.0f + semis * (8192.0f / 48.0f), fo = 8192.0f + semis * (8192.0f / (float)bend_now());
+    int32_t in = clamp((int32_t)(fi + 0.5f), 0, 16383), out = clamp((int32_t)(fo + 0.5f), 0, 16383);
+    bus(0xE0u | ch, (uint32_t)in & 0x7Fu, (uint32_t)in >> 7, TO_SYNTH | hist);
+    if (set.mpe_out)
+        bus(0xE0u | ch, (uint32_t)out & 0x7Fu, (uint32_t)out >> 7, TO_OUT);
+}
+static void tune_let_go(uint32_t ch)     /* a free channel straight again, for the next note (whatever TUNING is now) */
+{
+    if (tune_c[ch] == 0.0f && !(tune_bent >> ch & 1u))
+        return;
+    tune_c[ch] = 0.0f, tune_bent &= (uint16_t)~(1u << ch);
+    bend_split(ch, 0.0f, TO_HIST);
+}
+/* CHORDS' reading: the chord sounding, read from the one before; after TUNE_FRESH_MS with no chord, the next starts
+ * afresh (its root at equal temperament), so that the drift a progression makes (free: rule 3) stays within reach of
+ * the bend's range and of the other instruments */
+#define TUNE_FRESH_MS 3000u
+static int_reading ch_rd;
+static uint8_t ch_rd_ok;
+static uint32_t ch_rd_ms;                /* when a chord last sounded, or was let go */
 static void mpe_config(void)             /* MPE configuration message: lower zone, 15 member channels (MPE OUT off: none);
                                           * the members' bend range */
 {
@@ -1586,6 +1635,7 @@ typedef char arr_taste_size[SET_TASTE_N == ARR_NFEAT ? 1 : -1];
 static const arr_section *const ARR_SECS[3] = {&ARR_SAX_SOLI, &ARR_QUARTET, &ARR_CHOIR};
 static const char *const ARR_SEC_N[4] = {"OFF", "SOLI", "QUARTET", "CHOIR"};
 static void arr_redraw(void);            /* (the screen again: below, with the panel's state) */
+static int tune_shown(void);             /* (0.22: TUNING's layer open: below) */
 static union {
     arr_scratch s;                       /* arranging */
     art_raw raw[ART_MAX_ONS];            /* splitting, just before */
@@ -1604,12 +1654,14 @@ static struct {
 } arrg;
 static int arr_heard(void) { return arrg.sec && !arrg.busy; }
 static void arr_out(void *ctx, uint8_t st, uint8_t d1, uint8_t d2);
+static void arr_bend(void *ctx, uint8_t ch, float semis);
 static void arr_play_msg(uint8_t st, uint8_t d1, uint8_t d2) { art_play(&arr_pl, st, d1, d2, arr_out, 0); }
 static void arr_play_begin(void)         /* the take from its start, arranged: what the last pass left sounding let go */
 {
     if (arr_pl.a)
         art_play_end(&arr_pl, arr_out, 0);
     art_play_start(&arr_pl, &arr_tk, arrg.ver);
+    art_play_tune(&arr_pl, tune_opts(), arr_bend);   /* (0.22) TUNING: each part bent to the chord under the line note */
 }
 static void arr_weights(float w[ARR_NFEAT])   /* the taste: the defaults and what the picks moved */
 {
@@ -1624,11 +1676,20 @@ static void arr_forget(void)             /* the take changed: nothing arranged *
 }
 static void arr_out(void *ctx, uint8_t st, uint8_t d1, uint8_t d2)   /* the arrangement playing: as play_emit plays */
 {
-    uint32_t kind = st & 0xF0u;
+    uint32_t kind = st & 0xF0u, hist = ov.on ? TO_HIST : 0u;
     (void)ctx;
     if (kind == 0x80u || kind == 0x90u || kind == 0xA0u)
         d1 = (uint8_t)take_note(d1);     /* (in the scale and key now set, as the take's own notes) */
-    bus(st, d1, d2, TO_SYNTH | TO_OUT | FROM_TAKE | (ov.on ? TO_HIST : 0u));
+    bus(st, d1, d2, TO_SYNTH | TO_OUT | FROM_TAKE | hist);
+}
+static void arr_bend(void *ctx, uint8_t ch, float semis)   /* (0.22) tuned: a part's bend, to the synths (48) and to MPE
+                                                            * OUT (BEND's range) apart */
+{
+    (void)ctx;
+    bend_split(ch, semis, ov.on ? TO_HIST : 0u);
+    tune_bent |= (uint16_t)(1u << ch);
+    if (tune_shown())                    /* (the screen's reading, as it plays) */
+        arr_redraw();
 }
 static void arr_learn_pick(void)         /* the version kept: the taste moves toward it, away from the others */
 {
@@ -1773,7 +1834,8 @@ static void tw_start(void)
 {
     tkw.i = 0, tkw.arr = (uint8_t)arr_heard();
     if (tkw.arr)
-        art_words_start(&arr_wd, &arr_tk, arrg.ver, &take);
+        art_words_start(&arr_wd, &arr_tk, arrg.ver, &take), art_play_tune(&arr_wd.p, tune_opts(), 0);   /* (as heard:
+                                                                 * kept as bends in the synths' range, 48) */
 }
 static uint32_t tw_next(uint32_t *out, uint32_t max)
 {
@@ -2002,6 +2064,10 @@ static void gl_bend(uint32_t ch, int32_t off64, uint32_t hist)   /* a channel's 
                                                    * bend, as theirs) and MPE OUT (its range) apart */
 {
     int32_t in = 8192 + off64 * 8192 / (48 * 64), out = 8192 + off64 * 8192 / ((int32_t)bend_now() * 64);
+    if (tune_c[ch] != 0.0f) {            /* (0.22) the note tuned (CHORDS): its offset under the glide */
+        bend_split(ch, (float)off64 * (1.0f / 64.0f) + tune_c[ch] * 0.01f, hist);
+        return;
+    }
     in = clamp(in, 0, 16383), out = clamp(out, 0, 16383);
     bus(0xE0u | ch, (uint32_t)in & 0x7Fu, (uint32_t)in >> 7, TO_SYNTH | hist);
     if (set.mpe_out)                     /* (MPE OUT off: one channel out, so no note's own bend; the synth there glides
@@ -2060,6 +2126,7 @@ static void glide_tick(void)             /* main loop: each gliding voice's bend
 static void chord_release(void)
 {
     uint32_t i;
+    ch_rd_ms = plat_ms();                /* (TUNING: the silence counts from here) */
     for (i = 0; i < ui.chord_n; i++)
         bus(0x80u | ui.chord_ch[i], ui.chord_note[i], 0, LIVE);
     ui.chord_n = 0;
@@ -2163,6 +2230,7 @@ static void chord_sound(void)
     /* QUANT (as Coral Flower's): OFF, the roots chromatic from the tonic (a semitone a key); BASIC, the roots the
      * scale's degrees; FULL, the chord's tones too, each to the nearest tone of the scale (the qualities diatonic) */
     uint16_t mask = scale_mask(), eff = qual_eff();
+    const int_options *tuned = tune_opts();
     uint8_t q[CHORD_BANK];
     uint32_t nq = qual_order(eff, q);
     chord_pcs c = set.bank && nq ? chord_build_qualities(set.quant ? mask : 0xFFFu, set.tonic, ui.chord_degree, q, nq,
@@ -2205,6 +2273,27 @@ static void chord_sound(void)
                 gl[k].on = 0;
                 gl_bend(gl[k].ch, 0, gl[k].hist);
             }
+    }
+    if (tuned) {                         /* (0.22) TUNING: the chord read from the last, around the notes kept (where
+                                          * they sound: they are not bent again) */
+        uint16_t m = 0;
+        uint32_t now = plat_ms();
+        int_prev pv;
+        int fresh = !ch_rd_ok || (!ui.chord_n && now - ch_rd_ms > TUNE_FRESH_MS), kept = 0;
+        for (j = 0; j < nn; j++)
+            m |= (uint16_t)(1u << notes[j] % 12u);
+        if (fresh)                       /* (nothing to read from: the notes kept, if any, alone; TUNING just set) */
+            mvane_zero(&pv, sizeof pv), pv.root = (uint8_t)(c.root % 12u);
+        else
+            int_prev_of(&pv, &ch_rd);
+        for (i = 0; i < ui.chord_n; i++)
+            for (j = 0; j < nn; j++)
+                if (notes[j] == ui.chord_note[i]) {
+                    uint16_t b = (uint16_t)(1u << ui.chord_note[i] % 12u);
+                    pv.off[ui.chord_note[i] % 12u] = tune_c[ui.chord_ch[i]], pv.mask |= b, pv.held |= b, kept = 1;
+                }
+        int_read(c.root % 12u, m, fresh && !kept ? 0 : &pv, tuned, &ch_rd);
+        ch_rd_ok = 1, ch_rd_ms = now;
     }
     /* common tones hold; the voices that leave are released first, so the new ones glide from them */
     for (i = 0; i < ui.chord_n; i++) {
@@ -2249,6 +2338,10 @@ static void chord_sound(void)
             chs[j] = ui.chord_ch[held];
         else {
             chs[j] = (uint8_t)mpe_channel();
+            if (tuned) {                 /* its pitch in the chord's series, before it sounds (and under its glide) */
+                tune_c[chs[j]] = int_offset(&ch_rd, notes[j] % 12u, tuned);
+                gl_bend(chs[j], 0, TO_HIST);
+            }
             if (glide_on()) {            /* bent to the note it comes from (gl_src), before it sounds */
                 uint32_t k, best = gl_src[j], rank = 0;
                 int32_t d = best < GL_N ? (int32_t)gl_from[best] - (int32_t)notes[j] : 0;
@@ -2886,6 +2979,7 @@ static void slot_step(int32_t d)          /* SEQ / HOME: the next or previous sl
 static const char *const QUANT_N[3] = {"OFF", "BASIC", "FULL"};
 static const char *const PLAY_N[4] = {"POLY", "MONO", "POLY+BR", "MONO+BR"};
 static int32_t layer_now(void) { return ui.held >= 0 ? ui.held : ui.latched; }
+static int tune_shown(void) { return layer_now() == B_SEQ && set.page; }
 static int clp_on(void);
 /* EDIT follows the knobs' page (2026-11-22): on PLAY the chords' layer, on SOUND the sound's own editing. The
  * sound's layers (0.17: "the distinction between layers of FX is a bit confusing ... some envelope controls
@@ -2896,9 +2990,30 @@ static int clp_on(void);
  *                    width) and ROOM (the reverb's model) together; YARD has none yet
  * SAVE in any of them keeps the sound. The layer the knobs answer to */
 static int sound_edit(void) { return layer_now() == B_EDIT && set.page; }
+/* (0.22) TUNING (SEQ on the SOUND page, K1 or SELECT): EQUAL, or just by chord context with the minor seventh 7/4 in
+ * every chord with a third, in dominant chords alone, or in none. What sounds keeps its pitch; the next chord (or part
+ * struck) is read afresh. Set to EQUAL, the arranger's parts left bent go straight at once */
+static const char *const TUNE_N[4] = {"EQUAL", "JUST, 7/4 ALL", "JUST, 7/4 DOM", "JUST, NO 7/4"};
+static void tune_step(int32_t d)
+{
+    int32_t t = clamp((int32_t)set.tune + d, 0, 3);
+    uint32_t c;
+    if (t != (int32_t)set.tune) {
+        set.tune = (uint8_t)t, set_dirty = 1;
+        ch_rd_ok = 0;
+        if (arr_pl.a)
+            art_play_tune(&arr_pl, tune_opts(), arr_bend);
+        for (c = 0; c < 16u && !t; c++)   /* (EQUAL: the arranger strikes nothing bent again, so straight now) */
+            if (tune_bent >> c & 1u)
+                tune_bent &= (uint16_t)~(1u << c), bend_split(c, 0.0f, ov.on ? TO_HIST : 0u);
+    }
+    app_say("TUNING", TUNE_N[set.tune % 4u]);
+    ui.redraw = 1;
+}
 #define L_CEDIT 100                      /* (the knobs on a Clipper sound's editing: clp_edit_*) */
 #define L_OUT 101                        /* (GLO on the SOUND page: the output, PHONES MAX) */
 #define L_YEDIT 102                      /* (a YARD sound's editing: its three pages) */
+#define L_TUNE 103                       /* (0.22: SEQ on the SOUND page: TUNING) */
 #define CLP_ENG_PAGES 2u                 /* (EDIT's: clp_edit's pages 0, 1; its page 2, the envelope, is ENV's) */
 #define CEDIT_PAGES 3u                   /* (0.17.1) EDIT on a Clipper sound: its engine's 1-4, 5-8, and LEVEL (K3, as
                                           * YARD's third page has it) */
@@ -2921,13 +3036,15 @@ static int32_t layer_knobs(void)
 {
     if (sound_edit())
         return clp_on() ? L_CEDIT : L_YEDIT;
+    if (layer_now() == B_SEQ && set.page)
+        return L_TUNE;
     return layer_now() == B_GLO && set.page ? L_OUT : layer_now();
 }
 static const char *layer_name(int32_t l)
 {
     return l == B_EDIT ? (sound_edit() ? "SOUND" : "CHORD") : l == B_FX ? "FX" : l == B_ENV ? "ENVELOPE"
            : l == B_GLO ? (set.page ? "MORE" : "SETTINGS")
-           : l == B_SEQ ? "RECORDINGS" : l == B_SEL ? "SCALE" : l == B_ARP ? "ARP" : l == B_LFO ? "RHYTHM" : 0;
+           : l == B_SEQ ? (set.page ? "TUNING" : "RECORDINGS") : l == B_SEL ? "SCALE" : l == B_ARP ? "ARP" : l == B_LFO ? "RHYTHM" : 0;
 }
 /* YARD's values as the layers show and turn them (EDIT's four pages, ENV); (0.19) the fourth: Vane's wavetables */
 #define YED_PAGES 4u
@@ -3327,6 +3444,10 @@ static void knob_info(uint32_t i, const char **label, char *val)
         static const uint16_t P[4] = {1000, 100, 10, 1};
         *label = N[i];
         int_text((int32_t)(scale_num() / P[i] % 10u), val);
+    } else if (l == L_TUNE) {            /* (0.22) TUNING: K1 (and SELECT) */
+        *label = i ? "-" : "TUNING";
+        if (!i)
+            text_cat(val, TUNE_N[set.tune % 4u]);
     } else if (l == B_SEQ) {
         if (i == 0) {
             *label = "SLOT";
@@ -3388,6 +3509,11 @@ static void knob_turn(uint32_t i, int32_t e)
     int32_t l = layer_knobs(), d = e > 0 ? 1 : -1;
     const char *label;
     char val[16];
+    if (l == L_TUNE) {
+        if (!i)
+            tune_step(d);
+        return;
+    }
     if (l == L_OUT) {
         if (i == 0) {
             set.phones = (uint8_t)clamp(set.phones + d, 2, 20);
@@ -3689,7 +3815,9 @@ static void select_turn(int32_t e)       /* SELECT: what the context lists */
     } else if (l == B_GLO) {             /* USB: a computer, or host to a MIDI device (the Diosynth) */
         plat_usb_host(e > 0);
         app_say("USB", e > 0 ? "HOST: A DEVICE" : "TO A COMPUTER");
-    } else if (l == B_SEQ)
+    } else if (l == L_TUNE)
+        tune_step(d);
+    else if (l == B_SEQ)
         slot_step(d);
     else if (l == B_LFO) {               /* (0.18) RHYTHM: its pages, SELECT's way round */
         static const char *const PG[RHY_PAGES] = {"STEPS (HEX)", "EUCLID", "BARLOW", "MORSE", "AKSAK",
@@ -4164,7 +4292,44 @@ static void draw(void)
     cv_blit(0, 0);
 
     cv_begin(240, 64, C_BLACK);          /* what sounds: the chord's name, or the notes held; a layer's own page */
-    if (lay == B_SEQ) {                  /* TAKES: the eight slots, the current one lit, the full ones filled */
+    if (lay == B_SEQ && set.page) {      /* (0.22) TUNING: the setting, and the last chord read: over which fundamental,
+                                          * each of its notes' offset from equal temperament (cents) and harmonic */
+        static const char *const NN[12] = {"C", "C#", "D", "EB", "E", "F", "F#", "G", "AB", "A", "BB", "B"};
+        const int_reading *r = player.playing && arr_heard() && arr_pl.rd_ok ? &arr_pl.rd : ch_rd_ok ? &ch_rd : 0;
+        cv_text(10, 2, &FONT_S, TUNE_N[set.tune % 4u], set.tune ? C_WHITE : C_GRAY);
+        if (!set.tune)
+            cv_text(10, 24, &FONT_XS, "EVERY NOTE AS THE KEYS HAVE IT", C_GRAY);
+        else if (!r)
+            cv_text(10, 24, &FONT_XS, "NO CHORD READ YET: PLAY ONE", C_GRAY);
+        else {
+            char l1[48], l2[48], n[12];
+            uint32_t pc, k = 0;
+            l1[0] = l2[0] = 0;
+            for (pc = 0; pc < 12u; pc++) {
+                uint32_t p = (r->root + pc) % 12u;   /* (from the root up) */
+                int32_t c;
+                char *l;
+                if (!(r->mask >> p & 1u))
+                    continue;
+                l = k++ < 4u ? l1 : l2;
+                c = (int32_t)(r->off[p] + (r->off[p] < 0.0f ? -0.5f : 0.5f));
+                text_cat(l, NN[p]);
+                text_cat(l, c < 0 ? "-" : "+");
+                int_text(c < 0 ? -c : c, n);
+                text_cat(l, n);
+                text_cat(l, "(");
+                int_text(r->h[p], n);
+                text_cat(l, n);
+                text_cat(l, ") ");
+            }
+            n[0] = 0;
+            text_cat(n, NN[r->fund % 12u]);
+            cv_text(cv_text(150, 6, &FONT_XS, "OVER ", C_GRAY), 6, &FONT_XS, n, C_HI);
+            cv_text(10, 22, &FONT_XS, l1, C_WHITE);
+            cv_text(10, 32, &FONT_XS, l2, C_WHITE);
+        }
+        cv_text(10, 44, &FONT_XS, "SELECT / K1: TUNING   (HARMONIC)", C_GRAY);
+    } else if (lay == B_SEQ) {           /* TAKES: the eight slots, the current one lit, the full ones filled */
         for (i = 0; i < TAKE_SLOTS; i++) {
             int32_t x = 10 + (int32_t)i * 28, full = i == set.slot ? take.count != 0 : takes_size(i) > 16;
             char d[3] = {(char)('1' + i), 0, 0};
@@ -4830,6 +4995,27 @@ int app_expect(const char *what, int *got)
         *got = (int)(arp_rhythm(), arp.rhy.n);
     else if (!strcmp(what, "rhy_steps")) /* STEPS as a number: bit i step i (0xDADA, K1 to K4 D A D A: 0xADAD, 44461) */
         *got = set.rhy_steps;
+    else if (!strcmp(what, "tune"))      /* (0.22) TUNING: 0 EQUAL, 1 JUST 7/4 ALL, 2 DOM, 3 NO 7/4 */
+        *got = set.tune;
+    else if (!strncmp(what, "tune_pc", 7) || !strncmp(what, "tune_ch", 7) || !strncmp(what, "arr_cents", 9)) {
+        /* CHORDS' last reading: pitch class N's offset (tenths of a cent; -9999 not in the chord); a channel's tuning
+         * (tune_chN, 0-15); the arranger's part N's (arr_centsN) */
+        int k = atoi(what + (what[0] == 'a' ? 9 : 7));
+        float c = what[0] == 'a' ? (k >= 0 && k < (int)ARR_MAX_PARTS ? arr_pl.cents[k] : 0.0f)
+                : what[5] == 'c' ? (k >= 0 && k < 16 ? tune_c[k] : 0.0f)
+                : ch_rd_ok && k >= 0 && k < 12 && (ch_rd.mask >> k & 1u) ? ch_rd.off[k] : -999.9f;
+        *got = (int)(c * 10.0f + (c < 0.0f ? -0.5f : 0.5f));
+    } else if (!strncmp(what, "tune_note", 9)) {   /* the chord sounding (CHORDS): MIDI note N's tuning, its channel's
+                                                  * (tenths of a cent; -9999 not sounding) */
+        int k = atoi(what + 9);
+        uint32_t i;
+        float c = -999.9f;
+        for (i = 0; i < ui.chord_n; i++)
+            if (ui.chord_note[i] == k)
+                c = tune_c[ui.chord_ch[i]];
+        *got = (int)(c * 10.0f + (c < 0.0f ? -0.5f : 0.5f));
+    } else if (!strcmp(what, "tune_fund"))   /* CHORDS' last reading: its fundamental's pitch class (-1: none) */
+        *got = ch_rd_ok ? ch_rd.fund : -1;
     else if (!strcmp(what, "arr_sec"))   /* (0.21) the arranger: the section heard (0 none), 1 SOLI .. 3 CHOIR */
         *got = arr_heard() ? arrg.sec : 0;
     else if (!strcmp(what, "arr_busy"))  /* arranging */

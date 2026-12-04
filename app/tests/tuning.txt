@@ -1,0 +1,180 @@
+# TUNING (0.22, docs/INTONATION.md): adaptive just intonation by chord context, each note a harmonic of one
+# fundamental, its offset from equal temperament a bend on its own channel. SEQ on the SOUND page, K1 or SELECT:
+# EQUAL, JUST 7/4 ALL, JUST 7/4 DOM, JUST NO 7/4. Offsets below in tenths of a cent (tune_pcN: CHORDS' last reading,
+# pitch class N, -9999 not in the chord; tune_chN: channel N's; arr_centsN: the arranger's part N's).
+# app/build/host/mvane-yard_host app/tests/tuning.txt app/build/host
+wait 600
+expect mode 1
+expect tune 0
+# EQUAL: nothing read, nothing bent
+key 0 down 100
+wait 50
+expect tune_fund -1
+expect tune_note52 0
+key 0 up
+wait 50
+# JUST, 7/4 ALL (SEQ on the SOUND page)
+tap HOME
+wait 50
+press SEQ
+turn K1 1
+release SEQ
+wait 50
+tap HOME
+wait 50
+expect tune 1
+# Cmaj7 alone, read afresh: 8:10:12:15 over C, the root at equal temperament; each note bent before it sounds
+key 0 down 100
+wait 50
+expect tune_fund 0
+expect tune_pc0 0
+expect tune_pc4 -137
+expect tune_pc7 20
+expect tune_pc11 -117
+expect tune_pc10 -9999
+expect tune_note52 -137
+expect tune_note36 0
+# Gmaj7 over it (legato: B3 and G5 held): G and B stay where they were, the rest of the chord is read around them
+# (8:10:12:15 over G, its level +2.0: D +3.9 the ninth harmonic, F# -9.8)
+key 7 down 100
+wait 10
+expect tune_fund 7
+expect tune_pc7 20
+expect tune_pc11 -117
+expect tune_pc2 39
+expect tune_pc6 -98
+expect tune_note59 -117
+expect tune_note79 20
+expect tune_note50 39
+expect tune_note54 -98
+key 0 up
+key 7 up
+# within 3 s of the last chord: read from it (G where it was)
+wait 500
+key 7 down 100
+wait 50
+expect tune_pc7 20
+key 7 up
+# after 3 s of silence: afresh (G at equal temperament)
+wait 3100
+key 7 down 100
+wait 50
+expect tune_pc7 0
+expect tune_pc11 -137
+key 7 up
+wait 50
+# the setting, said, and kept by SAVE
+tap HOME
+wait 50
+press SEQ
+turn K1 1
+release SEQ
+wait 50
+expect tune 2
+press SEQ
+turn K1 -1
+release SEQ
+wait 50
+tap HOME
+wait 50
+expect tune 1
+tap SAVE
+wait 100
+reboot
+wait 600
+expect tune 1
+# the arranger: a recording of chords and a line over them (as app/tests/arrange.txt), arranged for SOLI, played
+# tuned: the lead's E4 over C major, 5/4 above C (-13.7), bent before it sounds (MIDI channel 2)
+wait 4500
+midi 92 30 50
+midi 99 40 64
+wait 3
+midi 92 34 50
+wait 4
+midi 92 37 50
+wait 493
+midi 89 40 00
+midi 99 43 64
+wait 500
+midi 89 43 00
+midi 99 45 64
+wait 1000
+midi 82 30 00
+midi 82 34 00
+midi 82 37 00
+midi 92 35 50
+midi 92 39 50
+midi 92 3C 50
+midi 89 45 00
+midi 99 48 64
+wait 500
+midi 89 48 00
+midi 99 45 64
+wait 500
+midi 89 45 00
+midi 82 35 00
+midi 82 39 00
+midi 82 3C 00
+wait 50
+tap REC
+wait 50
+expect take >0
+press SEQ
+spin K3 1
+wait 200
+expect arr_sec 1
+release SEQ
+out
+tap PLAY
+wait 100
+expect playing 1
+expect arr_cents0 -137
+expect_out USB E1 69 3F
+expect_out USB 91 40 64
+wait 3200
+expect playing 0
+# MPE OUT at BEND 2: inside, the same bend (the synths' 48); out, in BEND's range (-13.7 cents: 7631)
+press GLO
+turn K4 -3
+release GLO
+wait 30
+expect bend 2
+out
+tap PLAY
+wait 100
+expect_out USB E1 4F 3B
+expect_out USB 91 40 64
+wait 3200
+press GLO
+turn K4 3
+release GLO
+wait 30
+expect bend 48
+# EQUAL again: the arranger's parts left bent go straight at once; nothing read; CHORDS' notes straight, each
+# free channel a tuned note left bent straightened before its next note
+out
+tap HOME
+wait 50
+press SEQ
+turn K1 -3
+release SEQ
+wait 50
+tap HOME
+wait 50
+expect tune 0
+expect_out USB E1 00 40
+out
+tap PLAY
+wait 100
+expect_no_out USB E1 69 3F
+expect_out USB 91 40 64
+wait 3200
+key 0 down 100
+wait 50
+expect tune_fund -1
+expect tune_note36 0
+expect tune_note52 0
+expect tune_note59 0
+expect tune_note79 0
+key 0 up
+wait 50

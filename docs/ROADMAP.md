@@ -726,7 +726,10 @@ reference pitch, the tuning system and intonation in context apart. Here, in ord
 - **The same per-key table for YARD and WINDCORE** (their pitch paths take a note number in floating point).
   WindCore's own per-note corrections (`WC_CENTS`) to check by ear against it.
 - **Chord-aware just intonation in CHORDS mode** (M9's tuning half): the firmware knows the chord, its root and its
-  bass; MPE out carries the offsets.
+  bass; MPE out carries the offsets. **Built (0.22-dev, 2026-12-04), not yet heard on a device:** TUNING (SEQ on the
+  SOUND page), the suite's adaptive intonation (`core/intone.c`, checked step by step against the suite's engine) in
+  CHORDS mode and in the arranger's parts, MPE OUT in BEND's range ([INTONATION.md](INTONATION.md)). Next: NOTES mode
+  and MIDI in (by the scale's or the last chord's context), timing on the device, and the layer's place.
 
 ### Ideas, not yet tried (2026-12-03)
 - **Pitch-class sets on a drum kit.** With a kit mapped to the twelve classes, a set picks the pieces and the ARP

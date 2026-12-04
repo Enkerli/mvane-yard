@@ -261,9 +261,14 @@ int art_step(art_take *a, const float *weights, uint32_t seed, arr_scratch *s, a
                     pt[p] = src->note[j].pitch[p];
                 a->tied[v][i0 + j] = src->note[j].tied;
                 a->tech[v][i0 + j] = src->note[j].tech;
+                a->chord[v][i0 + j] = src->note[j].chord;
             } else {                             /* (nothing came of it: the lead alone) */
+                unsigned fr = 0;
                 pt[li] = (int8_t)mel[j].pitch;
                 a->tied[v][i0 + j] = 0, a->tech[v][i0 + j] = ARR_T_UNISON;
+                while (fr + 1u < a->nframes && a->frame[fr + 1u].start <= mel[j].start)
+                    fr++;
+                a->chord[v][i0 + j] = (uint8_t)fr;
             }
         }
         if (src) {
@@ -295,20 +300,77 @@ void art_play_start(art_player *p, const art_take *a, unsigned ver)
         p->on[q] = ARR_REST;
 }
 
+void art_play_tune(art_player *p, const int_options *o, art_bend_fn bend) { p->tune = o, p->bend = bend, p->rd_ok = 0; }
+
+static unsigned lead_of(const arr_section *sec)
+{
+    unsigned q, li = 0;
+    for (q = 0; q < sec->n; q++)
+        if (sec->part[q].lead)
+            li = q;
+    return li;
+}
+static void part_bend(art_player *p, unsigned q, art_emit_fn emit, void *ctx)   /* its note's offset, and the line's */
+{
+    float semis = p->cents[q] * 0.01f + (q == lead_of(p->a->section) ? p->line_bend : 0.0f);
+    float x = 8192.0f + semis * (8192.0f / (float)ART_BEND_RANGE);
+    int v = (int)(x + (x < 0.0f ? -0.5f : 0.5f));
+    if (p->bend) {
+        p->bend(ctx, (uint8_t)(ART_CH0 + q), semis);
+        return;
+    }
+    v = v < 0 ? 0 : v > 16383 ? 16383 : v;
+    emit(ctx, (uint8_t)(0xE0u | (ART_CH0 + q)), (uint8_t)(v & 0x7F), (uint8_t)(v >> 7));
+}
+static int held_over(const art_player *p, unsigned q, const int8_t *np, unsigned tied)
+{
+    return p->on[q] != ARR_REST && (tied >> q & 1u) && p->on[q] == np[q];
+}
+/* the chord line note i is heard against, read from the last (the parts held over: where they sound) */
+static void tune_read(art_player *p, unsigned i)
+{
+    const art_take *a = p->a;
+    const int8_t *np = a->pitch[p->ver][i];
+    unsigned q, tied = a->tied[p->ver][i], f = a->chord[p->ver][i];
+    int_prev pv;
+    if (f >= a->nframes)
+        f = a->nframes - 1u;
+    if (p->rd_ok && f == p->rd_frame)
+        return;
+    if (p->rd_ok) {
+        int_prev_of(&pv, &p->rd);
+        for (q = 0; q < a->section->n; q++)
+            if (held_over(p, q, np, tied)) {
+                unsigned pc = (unsigned)p->on[q] % 12u;
+                pv.off[pc] = p->cents[q], pv.mask |= (uint16_t)(1u << pc), pv.held |= (uint16_t)(1u << pc);
+            }
+    }
+    int_read(a->frame[f].chord.root, a->frame[f].chord.mask, p->rd_ok ? &pv : 0, p->tune, &p->rd);
+    p->rd_ok = 1, p->rd_frame = (uint8_t)f;
+}
+
 static void strike(art_player *p, unsigned i, art_emit_fn emit, void *ctx)
 {
     const art_take *a = p->a;
     const int8_t *np = a->pitch[p->ver][i];
     unsigned q, tied = a->tied[p->ver][i];
+    int tuned = p->tune && a->nframes;
+    if (tuned)
+        tune_read(p, i);
     for (q = 0; q < a->section->n; q++) {
         uint8_t ch = (uint8_t)(ART_CH0 + q);
-        if (p->on[q] != ARR_REST && (tied >> q & 1u) && p->on[q] == np[q])
+        if (held_over(p, q, np, tied))
             continue;                    /* held over, not struck again */
         if (p->on[q] != ARR_REST)
             emit(ctx, (uint8_t)(0x80u | ch), (uint8_t)p->on[q], 0);
         p->on[q] = np[q];
-        if (np[q] != ARR_REST)
+        if (np[q] != ARR_REST) {
+            if (tuned) {                 /* its pitch in the chord's series, before it sounds */
+                p->cents[q] = int_offset(&p->rd, (unsigned)np[q] % 12u, p->tune);
+                part_bend(p, q, emit, ctx);
+            }
             emit(ctx, (uint8_t)(0x90u | ch), (uint8_t)np[q], p->vel);
+        }
     }
 }
 
@@ -371,7 +433,12 @@ void art_play(art_player *p, uint8_t st, uint8_t d1, uint8_t d2, art_emit_fn emi
     for (q = 0; q < n; q++)
         if (a->section->part[q].lead)
             li = q;
-    if (kind == 0xE0u)                   /* the line's bend: the lead's */
+    if (kind == 0xE0u && p->tune && a->nframes) {   /* tuned: the line's bend (in the synths' range on its channel)
+                                                   * on top of the lead's offset */
+        p->line_bend = ((float)(d2 << 7 | d1) - 8192.0f) * (1.0f / 8192.0f) * (float)(ch ? ART_BEND_RANGE : ART_BEND_MASTER);
+        if (p->on[li] != ARR_REST)
+            part_bend(p, li, emit, ctx);
+    } else if (kind == 0xE0u)            /* the line's bend: the lead's */
         emit(ctx, (uint8_t)(0xE0u | (ART_CH0 + li)), d1, d2);
     else if ((kind == 0xB0u && d1 < 120u) || kind == 0xD0u)
         for (q = 0; q < n; q++)

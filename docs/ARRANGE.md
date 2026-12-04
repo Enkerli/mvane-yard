@@ -169,6 +169,11 @@ while arranged, SAVE (the taste learned), a restart (the section in the slot, th
 the record now 732 bytes, magic "MVA?"; 0.19 and 0.20's 536-byte record is read and moved on, by the FM-1, the
 VIBE port and the page). One taste for every section, as the suite keeps it.
 
+**Tuned** (0.22-dev, [INTONATION.md](INTONATION.md)): with TUNING set to JUST, each part, as the section strikes,
+is bent before its note to the chord under the line note, read as one harmonic series from the chord before (a part
+held over keeps its pitch). `art_play_tune` turns it on; the app sends each bend to the synths and to MPE OUT in
+their own ranges (`art_bend_fn`).
+
 **Not yet**: timing on the device; the taste to and from the page as the suite's taste file (the names and order
 are the suite's already, so it is a page feature to add); a sound per part (multitimbral, ROADMAP); the live mode:
 the same features chosen note by note, each note's candidate given the one before (the first half of the search),

@@ -86,7 +86,9 @@ typedef struct {
     /* (0.21, MVA?) the arranger (docs/ARRANGE.md): the section RECORDINGS' SECTION offers first, and the taste the
      * versions picked have taught it, for every section (as the suite keeps one) */
     uint8_t arr_sec;                     /* the section last chosen: 1 SOLI, 2 QUARTET, 3 CHOIR (0: SOLI) */
-    uint8_t arr_pad;
+    uint8_t tune;                        /* (0.22) TUNING (core/intone.h, docs/INTONATION.md): 0 EQUAL; just, by chord
+                                          * context, its seventh 7/4 1 in every chord with a third, 2 in dominant
+                                          * chords alone, 3 in none (the record kept its size: arr_pad was 0) */
     uint16_t arr_picks;                  /* versions picked so far (each one learned from) */
     int16_t arr_taste[SET_TASTE_N];      /* each weight's difference from its default, in thousandths (0: the default),
                                           * in core/arrange.h's order of features */
