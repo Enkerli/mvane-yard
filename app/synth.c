@@ -514,6 +514,9 @@ static void wind_block(void)             /* (synth_render, before the cores spli
         float pos[WC_NCONTROLS];
         for (i = 0; i < WC_NCONTROLS; i++)
             pos[i] = wc_control_default(i);
+        pos[WCC_KEYNOISE] = 0.0f;        /* (0.20) no key noise: Vane's control starts at 0.2, its engine at 0; on
+                                          * the FM-1 no knob reached it, so a slur always hissed (its own control: to
+                                          * come) */
         for (i = 0; i < 11u; i++)
             wc_knob[i] = prm[WC_FROM_SP[i]], pos[WC_TO_CTL[i]] = (float)wc_knob[i] * (1.0f / 127.0f);
         for (k = 0; k < wc_have; k++)

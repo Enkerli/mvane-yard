@@ -261,6 +261,10 @@ With CHIFF up, the key noise took the chiff's time instead of its own (0.6 of it
 matches `burstTau`. `make windcore-golden` changes on purpose, from a2a87578227b01cc to 3111d7e71378dc29 (this machine);
 `make windcore-cmp`, which measures settled notes, is unchanged.
 
+Key noise itself is off on the FM-1 for now: Vane's control for it starts at 0.2 (its engine at 0), but no knob on the
+FM-1 reached it, so it played on every slur whatever the panel said. It wants a control of its own (the fourth
+WINDCORE page has K4 free; the sound record has no free value, so it needs the bank format to grow).
+
 On this computer, after the fix: no subnormals anywhere in the take, and the mean block fell from 49 to 30 us. The
 slowest blocks move from run to run, so they are this computer's scheduler, not the code. The test on the FM-1 is the
 same session again: chords, then single notes, watching the xrun count.
