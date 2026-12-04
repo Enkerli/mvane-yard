@@ -762,8 +762,10 @@ static void app_render_(int32_t *lr, uint32_t n, uint32_t master_q12)
     }
     if (eng_now)
         clp_render(lr, n, master_q12);
-    else
+    else {
         synth_render(lr, n, master_q12);
+        clp_fx_side(lr, n);              /* (0.20) the house effects, YARD's and WINDCORE's sounds too */
+    }
     {
         static vcomp_t vc;               /* (0.17.2) POLY COMP: the engine's held notes, then LOUD on what it gives */
         static loud_t loud;              /* (LOUD: after both engines, the same for either) */
@@ -2885,8 +2887,16 @@ static void knob_info(uint32_t i, const char **label, char *val)
             text_cat(val, clp_reverb_step(0));
         else if (i == 2)
             text_cat(val, ybank.hon ? "ON" : "OFF");
-    } else if (l == B_FX) {              /* YARD: none yet */
-        *label = "-";
+    } else if (l == B_FX) {              /* YARD: (0.20) the house effects, shown (set on a Clipper sound's FX page) */
+        static const char *const HN[4] = {"CHORUS", "REVERB", "SPACE", "ROOM"};
+        static const uint8_t HK[3] = {1, 3, 4};
+        *label = ybank.hon ? HN[i & 3u] : "-";
+        if (ybank.hon && i < 3u && ybank.hv[HK[i]] <= 127u)
+            int_text((int32_t)ybank.hv[HK[i]], val);
+        else if (ybank.hon && i < 3u)
+            text_cat(val, "0");
+        else if (ybank.hon && ybank.hrtype >= 0)
+            text_cat(val, clp_reverb_step(0));
     } else if (l == L_OUT) {             /* GLO on SOUND: the output */
         if (i == 0) {
             static const char *const DB[21] = {"", "", "-20 DB", "-16", "-14", "-12", "-10", "-9", "-8", "-7", "-6",
@@ -3957,10 +3967,10 @@ static void draw(void)
         cv_text(84, 4, &FONT_S, ybank.hon ? "2/2 SPACE ROOM HOUSE" : "2/2 SPACE ROOM", fx_pg ? C_WHITE : C_GRAY);
         sound_layers_line(clp_sound_engine(clp_at()));
         cv_text(10, 44, &FONT_XS, "SELECT: NEXT PAGE   SAVE: KEEP THE SOUND", C_GRAY);
-    } else if (lay == B_FX) {            /* FX: YARD has none yet */
-        cv_text(10, 4, &FONT_S, "YARD HAS NO EFFECTS YET", C_WHITE);
+    } else if (lay == B_FX) {            /* FX: YARD's are the house effects (0.20) */
+        cv_text(10, 4, &FONT_S, ybank.hon ? "THE HOUSE EFFECTS" : "NO EFFECTS: HOUSE IS OFF", C_WHITE);
         sound_layers_line("YARD");
-        cv_text(10, 44, &FONT_XS, "A CLIPPER SOUND: DRIVE CHORUS DELAY REVERB", C_GRAY);
+        cv_text(10, 44, &FONT_XS, "SET ON A CLIPPER SOUND: FX, SELECT, HOUSE", C_GRAY);
     } else if (lay == B_EDIT && sound_edit()) {   /* SOUND: YARD's three pages */
         /* (0.16, the first user test: three pages' names did not fit) this page's, then the next one's */
         static const char *const YPG[YED_PAGES] = {"1/4 DETUNE SUB RES PLUCK", "2/4 WAVE PW NOISE FILTER",

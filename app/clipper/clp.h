@@ -55,6 +55,7 @@ void clp_edit_text(uint32_t page, uint32_t k, char *out);
 int32_t clp_edit_turn(uint32_t page, uint32_t k, int32_t e);                  /* play sound i (main loop: the part switches at its next block) */
 void clp_event(uint32_t st, uint32_t d1, uint32_t d2);   /* a MIDI message (render: before clp_render) */
 void clp_render(int32_t *lr, uint32_t n, uint32_t master_q12);   /* n stereo frames, 24-bit, MASTER as the render has it */
+void clp_fx_side(int32_t *lr, uint32_t n);       /* (0.20) the house effects on YARD's output (after synth_render) */
 void clp_panic(void);
 uint32_t clp_glide(void);                   /* the sound's GLIDE now, 0..127 (host checks) */
 void clp_expr_on(int on);

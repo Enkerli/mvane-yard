@@ -52,7 +52,9 @@ three layers, the same for every engine (EDIT the engine's own, ENV the envelope
 together); favourites (SAVE held; FAVOURITES first on PRESETS); the same effects on many sounds (the page,
 `yard.py sounds --fx`, `ysb.py fx`); a "Download all" ZIP loaded back on the page. Next from them:
 - **YARD's effects**: route YARD through Clipper's buses (chorus, delay, reverb, SPACE) so FX means the same on every
-  sound; its CPU on the FM-1 to measure first (YARD's point is being light).
+  sound; its CPU on the FM-1 to measure first (YARD's point is being light). **First step done (0.20):** the house
+  effects on YARD's and WINDCORE's sounds (`clp_fx_side`: the mid through Clipper's idle buses, skipped once silent).
+  Next: each YARD sound's own sends, which needs the bank to grow (with WINDCORE's key noise: one new section).
 - **House effects. Done (0.17):** FX's second page, K3 HOUSE (this sound's CHORUS, REVERB, SPACE, ROOM under every
   Clipper sound as it loads, the factory ones too), the page's row, `yard.py sounds --house`; in the bank (version 4).
   The native port too: Clipper's SOUND page, F6 to its third page, SPACE and HOUSE; the same bank.

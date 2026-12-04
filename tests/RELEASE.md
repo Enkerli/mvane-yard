@@ -31,6 +31,7 @@ Legato glides, detached does not. GLIDE on the PLAY page; try a YARD, a WINDCORE
 - [ ] **WINDCORE with a breath controller**. POLY+BR and MONO+BR; notes silent until you blow.
 - [ ] **TABLE: OBOE, VIOLIN, STACK**
 - [ ] **POLY COMP and LOUD**. Chords eased down by their number of notes; +3 and +6 DB on the output.
+- [ ] **House effects on YARD and WINDCORE sounds**. HOUSE on (set on a Clipper sound): a YARD sound and a WINDCORE one have its reverb and chorus; FX shows them; watch the xruns with REED CHOIR.
 - [ ] **SAVE with only LEVEL changed**. Keeps the level for the factory sound, with no copy.
 
 ## Playing and recording since 0.17.1

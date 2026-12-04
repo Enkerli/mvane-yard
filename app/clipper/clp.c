@@ -739,6 +739,53 @@ const char *clp_reverb_step(int32_t d)          /* the reverb's model (main loop
     return g->names ? g->names[song.g[G_RTYPE] - g->min] : "";
 }
 
+/* (0.20: "House FX would be useful") the house effects on YARD's and WINDCORE's sounds: their output through
+ * Clipper's buses, idle while they play (one engine renders at a time). The house's CHORUS, DELAY (when the page set
+ * it), REVERB and SPACE (more reverb, half as much more delay, as on a Clipper sound) as sends from the mid; ROOM the
+ * reverb's model. YARD's output is Clipper's mix x MASTER x 320 (clp_render, synth.c): the sends at Clipper's
+ * scale, the wet back at YARD's, so dry and wet balance as on a Clipper sound. The sends glide over a block (HOUSE
+ * on or off: no crack); the buses are skipped once the sends have been silent past any tail (CLP_FX_GATE) */
+void clp_fx_side(int32_t *lr, uint32_t n)
+{
+    static int32_t c_now, d_now, r_now;
+    int32_t c = 0, d = 0, r = 0;
+    uint32_t b;
+    if (clp_house_on) {
+        int32_t sp = clp_house_v[4] <= 127u ? clp_house_v[4] : 0;
+        c = clp_house_v[1] <= 127u ? clp_house_v[1] : 0;
+        d = clp_house_v[2] <= 127u ? clp_house_v[2] : 0;
+        r = clp_house_v[3] <= 127u ? clp_house_v[3] : 0;
+        if (sp)
+            r = clamp(r + sp, 0, 127), d = clamp(d + sp / 2, 0, 127);
+        c *= 258, d *= 258, r *= 258;
+        if (clp_house_rt >= 0) {
+            const param_desc_t *g = &GP[G_RTYPE];
+            song.g[G_RTYPE] = (int16_t)clamp(clp_house_rt, g->min, g->max);
+        }
+    }
+    if (!(c | d | r | c_now | d_now | r_now) && clp_fx_quiet >= CLP_FX_QUIET_BLOCKS)
+        return;                                  /* (nothing sent, the tails long gone: no cost) */
+    for (b = 0; b + CTL <= n; b += CTL) {
+        int32_t *x = lr + 2u * b, dc = c - c_now, dd = d - d_now, dr = r - r_now;
+        uint32_t i;
+        for (i = 0; i < CTL; i++) {
+            int32_t m = clamp((x[2u * i] + x[2u * i + 1u]) / 640, -60000, 60000);   /* (the mid, /2, /320) */
+            int32_t ci = c_now + ((dc * (int32_t)i) >> CTL_LOG2), di = d_now + ((dd * (int32_t)i) >> CTL_LOG2);
+            int32_t ri = r_now + ((dr * (int32_t)i) >> CTL_LOG2);
+            send_c[i] = mulq15(m, ci), send_d[i] = mulq15(m, di), send_r[i] = mulq15(m, ri);
+        }
+        c_now = c, d_now = d, r_now = r;
+        if (clp_fx_gate(send_c, send_d, send_r, CTL))
+            continue;
+        fx_buses(send_c, send_d, send_r, wet_l, wet_r, CTL);
+        for (i = 0; i < CTL; i++) {
+            int32_t l = x[2u * i] + wet_l[i] * 320, rr = x[2u * i + 1u] + wet_r[i] * 320;
+            x[2u * i] = l > 8388607 ? 8388607 : l < -8388607 ? -8388607 : l;
+            x[2u * i + 1u] = rr > 8388607 ? 8388607 : rr < -8388607 ? -8388607 : rr;
+        }
+    }
+}
+
 void clp_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     uint32_t b;

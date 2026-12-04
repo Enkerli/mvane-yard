@@ -153,7 +153,7 @@ On both pages SELECT goes to the next family's first sound. Every turn on these 
 | **EDIT** on the SOUND page, a Clipper sound (three pages) | its engine's values 1 / 5 / - | 2 / 6 / - | 3 / 7 / LEVEL (0.17.1) | 4 / 8 / - | the next page; SAVE keeps the sound |
 | **ENV** (0.17), every sound | ATTACK | DECAY | SUSTAIN (YARD: PLUCK) | RELEASE | SAVE keeps the sound |
 | **FX**, a Clipper sound (two pages, 0.17) | DRIVE / SPACE | CHORUS / ROOM (the reverb's model) | DELAY / HOUSE (right: this sound's effects under every sound; left: off) | REVERB / - (sends; CC 12, 93, 94, 91; SPACE 19) | the other page; SAVE keeps the sound |
-| **FX**, a YARD sound | none yet (YARD has no effects) | | | | |
+| **FX**, a YARD sound (0.20) | CHORUS | REVERB | SPACE | ROOM: the house effects, shown (set on a Clipper sound) | |
 | **SEL**: SCALE | thousands (0 to 4) | hundreds | tens | units (at most 4095) | the named list, then yours; SAVE keeps the number in your list |
 | **SEQ**: RECORDINGS | SLOT (1 to 8) | LOOP (OFF, ON) | | | the slot |
 | **ARP** (PLAY while ARP is lit: the ARP on, off) | MODE / TEMPO / SOURCE | RATE / LATCH / RHYTHM | GATE / VELO / ROTATE | OCTAVES / FEEL / ONSETS | the next page (three) |
@@ -536,12 +536,14 @@ ZIP (its sounds and scales); `tools/yard.py sounds` fetches them as JSON, `--put
 those on every Clipper sound of yours (or the favourites only), replacing each one's own, a field left empty leaving
 it be; then Send to the FM-1. From the command line, on the FM-1 at once: `tools/yard.py sounds --fx
 "CHO=4,REV=8,SPACE=12" [--reverb HALL] [--favourites]`; on files: `tools/ysb.py fx IN.json OUT.json CHO=4 REV=8
-SPACE=12`. A sound that would pass 14 changes is left as it was (and named). YARD's sounds have no effects yet.
+SPACE=12`. A sound that would pass 14 changes is left as it was (and named). YARD's sounds have no effects of their
+own yet: they take the house effects (below).
 
 **House effects** (0.17): one set of effects under every Clipper sound as it loads, Clipper's 337 factory sounds
 too, without making each one yours. On the FM-1: on a Clipper sound with the CHORUS, REVERB, SPACE and ROOM you
 want, FX, SELECT to its second page, **K3 HOUSE** right: ON: EVERY SOUND (kept at once, across a restart); left:
-OFF. DRIVE and DELAY stay each sound's own unless the page sets them. A sound of yours keeps its own changes over
+OFF. DRIVE and DELAY stay each sound's own unless the page sets them. (0.20) YARD's and WINDCORE's sounds play through the house
+effects too: CHORUS, REVERB, SPACE, ROOM (and DELAY if the page set it); FX on one of them shows the values. A sound of yours keeps its own changes over
 the house's (and saving a sound keeps only what differs from them). On the page: the same row's **Make them the
 house effects** (an empty field: as each sound has it) and **house effects on**, then Send to the FM-1; from the
 command line, `tools/yard.py sounds --house "CHO=4,REV=8,SPACE=12" [--reverb HALL]`, `--house off`. They live in
@@ -620,4 +622,4 @@ device. Meanwhile there is no computer: no USB audio, no files. GLO, SELECT left
   and crash (felucca-bsp's docs/CPU.md). If mvane yard crashes or glitches on Clipper's sounds, say so.
 - The FM-1's analog stage can distort at high levels with headphones: PHONES MAX lowers the top.
 - Clipper's sounds use both cores (half the voices each); some cost far more than others: watch CPU on the screen.
-- YARD has no effects yet (FX says so); the knobs' CCs are fixed (a map that makes sense is on the roadmap).
+- YARD's sounds have no effects of their own yet, only the house effects (FX shows them); the knobs' CCs are fixed (a map that makes sense is on the roadmap).
