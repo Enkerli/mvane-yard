@@ -2,7 +2,7 @@
 CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -Wsign-compare
 B = build/desktop
-.PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal windcore-golden windcore-replay take-level glide-test yard-factory
+.PHONY: loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost cushn-measure synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal windcore-golden windcore-replay take-level glide-test yard-factory
 check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test $(B)/upi_test $(B)/arrange_test $(B)/arrtake_test $(B)/intone_test
 	$(B)/harmony_demo
 	$(B)/rec_test
@@ -50,6 +50,12 @@ $(B)/chords_test: core/chords.c core/chords.h core/port.h core/chords_test.c
 $(B)/wind_test: core/wind.c core/wind.h core/port.h core/wind_test.c
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) core/wind.c core/wind_test.c -o $@ -lm
+
+cushn-measure:   # the house reverb's models (0.22: CUSHN) on this computer: cost, decay per octave, echo density, ringing, level, clicks while knobs turn (numpy, scipy)
+	@mkdir -p $(B)/cushn
+	$(CC) -O2 -std=gnu99 -w -DPLAT_HOST -Iapp/clipper -Iapp/clipper/src -Iapp/clipper/gen -Iapp/clipper/hal tools/cushn_measure.c -o $(B)/cushn_measure -lm
+	$(B)/cushn_measure $(B)/cushn 64 60
+	python3 tools/cushn_measure.py $(B)/cushn
 
 clp-cost:   # each Clipper sound's cost tier, EZ or HRD, as the FM-1's two cores play a chord (app/clipper/gen/clp_cost.h)
 	@mkdir -p $(B)

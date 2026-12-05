@@ -140,7 +140,8 @@ enum { FM_SVF = 1, FM_MOOG = 2, FM_MS20, FM_DIODE, FM_SEM, FM_NOTCH, FM_BP, FM_H
  * TYPE (ROOM, PLATE: fx.c) and the plate's PRE-delay (ms) */
 #define G_RTYPE G_DUCK
 #define G_RPRE G_ROLL
-enum { RT_ROOM, RT_PLATE, RT_HALL, RT_SHIMMER };   /* (1.0: HALL and SHIMMER: the plate's tank, fx.c) */
+enum { RT_ROOM, RT_PLATE, RT_HALL, RT_SHIMMER, RT_CUSHN };   /* (1.0: HALL and SHIMMER: the plate's tank, fx.c;
+                                                              * mvane yard 0.22: CUSHN, after Vane's Cushion) */
 enum { DM_MONO, DM_PING, DM_TAPE };   /* (1.0) G_DMODE */
 /* Clipper 0.3: the drum globals are the master bus (bus.c): EQ LOW / MID / HIGH, dB around their centre (so a SLOOP
  * project, its drum level 100, reverb 16, channel 10, loads flat), and COMP (the drums' delay send: 0 = off) */

@@ -177,7 +177,7 @@ def main(argv=None, link=None):
     p.add_argument("--put", metavar="FILE", help="settings, sounds: send this file to the FM-1")
     p.add_argument("--fx", metavar="NAME=V,...", help="sounds: these changes on your Clipper sounds, sent back")
     p.add_argument("--house", metavar="NAME=V,...|off", help="sounds: the house effects (DRIVE CHORUS DELAY REVERB SPACE), or off")
-    p.add_argument("--reverb", metavar="MODEL", help="sounds --fx, --house: the reverb's model too (ROOM PLATE HALL SHIMR)")
+    p.add_argument("--reverb", metavar="MODEL", help="sounds --fx, --house: the reverb's model too (ROOM PLATE HALL SHIMR CUSHN)")
     p.add_argument("--favourites", action="store_true", help="sounds --fx: only your favourites")
     p.add_argument("--port")
     p.add_argument("--serve-cmd")

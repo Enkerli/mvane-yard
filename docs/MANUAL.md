@@ -557,6 +557,17 @@ things to know: the house is every sound's, so Clipper's sounds take these too a
 keeps its own changes over them); and a turn is kept two seconds after the last one (SELECT at once). Saving a YARD
 sound does not keep effects with it.
 
+**The reverb's models** (ROOM, on either FX page): ROOM (four lines, light), PLATE, HALL and SHIMR (Clipper's plate,
+a hall, a shimmer an octave up), and **CUSHN** (0.22): a small warm room after Cushion, Vane's reverb for wind and
+voice sections, for sax sections, choirs and YARD's or WINDCORE's held notes. Its tail starts from the sound itself
+(no ringing: no tone stands out of it) and is smooth within about a tenth of a second; its highs die sooner than its
+mids, its lows a little sooner too (no boom); early reflections, random and darker as they come later, give it a
+room's first 40 ms. Its knobs on Clipper's REVERB page: SIZE is the decay (0.3 to 3 s; 0.26 to 2.4 measured), DAMP
+the warmth (how much sooner the highs die), PRE the pre-delay; turning them makes no clicks or zipper (they glide, and
+a new PRE cross-fades). It takes the plate's memory, so it costs no RAM; it costs a little more than the plate to
+run. Measured on a computer with `make cushn-measure` (the decay per octave, echo density, ringing, level, and the
+clicks while its knobs turn, against the other models).
+
 **House effects** (0.17): one set of effects under every Clipper sound as it loads, Clipper's 337 factory sounds
 too, without making each one yours. On the FM-1: on a Clipper sound with the CHORUS, REVERB, SPACE and ROOM you
 want, FX, SELECT to its second page, **K3 HOUSE** right: ON: EVERY SOUND (kept at once, across a restart); left:

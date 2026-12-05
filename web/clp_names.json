@@ -361,5 +361,5 @@
   "20": ["SEQ", "RATE", "XFADE", "LOOP", "START", "PITCH", "CUT", "RES"],
   "21": ["WAVE", "PW", "SUB", "NOIS", "HPF", "CUT", "RES", "CHOR"],
   "22": ["A", "B", "C", "D", "X", "Y", "MOVE", "CUT"]},
- "reverb": {"min": 0, "names": ["ROOM", "PLATE", "HALL", "SHIMR"]}
+ "reverb": {"min": 0, "names": ["ROOM", "PLATE", "HALL", "SHIMR", "CUSHN"]}
 }
