@@ -373,7 +373,7 @@ static void plate_step(int32_t x, int32_t decay, int32_t damp, uint32_t pre, int
 /* the plate over a block: rev_in (the reverb sends) -> + wet_l, wet_r */
 static void plate_run(const int32_t *rev_in, int32_t *wet_l, int32_t *wet_r, uint32_t n, int32_t rg0, int32_t rg1)
 {
-    int32_t rt = song.g[G_RTYPE], hall = rt >= RT_HALL;
+    int32_t rt = song.g[G_RTYPE], hall = rt == RT_HALL || rt == RT_SHIMMER;
     int32_t decay = hall ? 16384 + song.g[G_RSIZE] * 104          /* (1.0) HALL: 0.5 .. 0.9, RT60 ~2 .. 10 s */
                          : 6554 + song.g[G_RSIZE] * 155;        /* 0.2 .. 0.8: RT60 ~0.8 .. 5 s (twice a half) */
     int32_t damp = 32767 - song.g[G_RDAMP] * 193;               /* the damping low-pass: open .. 0.25 */
@@ -449,6 +449,222 @@ static inline int32_t lp_step(int32_t d, int32_t k)   /* (1.0) mulq15(d, k), d p
 {
     return d > 65535 || d < -65535 ? (int32_t)(((int64_t)d * k) >> 15) : mulq15(d, k);
 }
+
+#if CLIPPER_SYNTH
+/* (mvane yard 0.22) CUSHN: a small warm room after Cushion, Vane's reverb for wind and voice sections (Vane
+ * Cushion/docs/DESIGN.md), cut down to what the FM-1 can carry: the plate's memory and its rate (22.05 kHz), so it
+ * adds no RAM (the plate's tank is silent while it plays: they take turns, as the room and the plate do).
+ * - The tail is fed by the input itself (pre-delayed), not by the reflections: in Cushion's measurements that is
+ *   what stopped the tail ringing. CU_NL lines of 21 to 69 ms (Cushion's 20 to 65), coprime, mixed by a Hadamard
+ *   transform (every echo feeds every line, losslessly), each with its own loss, from its own length: a gain for
+ *   the mids (SIZE: the decay, 0.3 to 3 s), a shelf under 250 Hz (the lows die a little sooner than the mids: no
+ *   boom) and one over 3 kHz (DAMP: warmth, the highs and the air die sooner). The gain's remainder is carried to
+ *   the next pass, so the tail keeps its decay down to the 16-bit lines' last steps, and still ends in silence.
+ * - The early reflections, 12 a side from 3 to 40 ms after the pre-delay (times drawn denser as they come later,
+ *   random signs, softer with time), the later half darker; to the output only, as in Cushion.
+ * - The lines' lengths never change: no rebuild, so no zipper. SIZE and DAMP move gains and filters, gliding (about
+ *   20 ms); a new PRE cross-fades from the old (12 ms).
+ * The constants: tools/cushn_gen.py. */
+#define CU_NL 16
+#define CU_PRE (2206u + 882u + 2u)                     /* 100 ms of pre-delay, then 40 ms of reflections */
+#define CU_SUM 15730u
+static const uint16_t CU_LEN[CU_NL] = {491, 547, 641, 677, 769, 821, 877, 967, 997, 1087, 1129, 1201, 1283, 1373,
+                                       1399, 1471};
+#define CU_SIGN_IN 0x5A3Cu                              /* (each line's sign: the input, the left, the right) */
+#define CU_SIGN_L 0x3C96u
+#define CU_SIGN_R 0x6A59u
+typedef char cu_fits_the_plates_memory[CU_PRE + CU_SUM <= PL_TOTAL ? 1 : -1];
+static const uint16_t CU_ERD[2][12] = {{297, 480, 524, 567, 642, 663, 704, 761, 801, 820, 834, 870},
+                                       {223, 390, 519, 586, 636, 678, 737, 765, 781, 810, 851, 878}};
+static const int16_t CU_ERG[2][12] = {{-4243, 2755, -2545, -2369, -2118, 2058, -1951, 1819, -1737, -1699, 1674, 1611},
+                                      {5477, 3321, -2566, -2300, -2136, 2016, -1872, -1809, 1777, 1719, 1645, 1598}};
+#define CU_A250 2255                                    /* the low shelf's corner, 250 Hz at 22.05 kHz (Q15) */
+#define CU_A3K 18850                                    /* the high shelf's, 3 kHz */
+static struct {
+    uint16_t base[CU_NL], w[CU_NL], pw;
+    int32_t lo[CU_NL], hi[CU_NL];                       /* the low and high shelves' low-passes */
+    int32_t r[CU_NL];                                   /* what the loss's last multiply left over (carried on) */
+    int32_t g[CU_NL], c[CU_NL], a[CU_NL];               /* now (Q15): the mids' gain, the low and high shelves' depths */
+    int32_t gt[CU_NL], ct[CU_NL], at[CU_NL];            /* .. and where they glide to */
+    int32_t erk, erkt, erl[2];                          /* the later reflections' low-pass */
+    int32_t y0l, y0r, y1l, y1r, acc;
+    int16_t size, damp;                                 /* the knobs the targets were made for */
+    uint8_t half, ready;
+} cu;
+#define cu_buf pl_buf
+
+static float cu_exp2(float x)                           /* 2^x, to about 1e-4 (no libm here) */
+{
+    union { float f; int32_t i; } v;
+    int32_t e;
+    float f;
+    if (x < -60.0f)
+        return 0.0f;
+    e = (int32_t)x;
+    if ((float)e > x)
+        e--;
+    f = x - (float)e;
+    v.f = 1.0f + f * (0.6951786f + f * (0.2261832f + f * 0.0780262f));
+    v.i += e * (1 << 23);
+    return v.f;
+}
+static int32_t cu_q15(float x) { return x <= 0.0f ? 0 : x >= 1.0f ? 32767 : (int32_t)(x * 32767.0f + 0.5f); }
+/* the lines' losses for SIZE and DAMP (0..127), Cushion's decay times (DECAY, LOW DECAY 0.9, WARMTH): a gain for the
+ * mids, then a shelf under 250 Hz and one over 3 kHz, each line's from its own length (a pass's loss, in dB, is
+ * 60 x its length / the decay time) */
+static void cu_targets(int32_t size, int32_t damp)
+{
+    float t = 0.3f * cu_exp2((float)size * (3.3219281f / 127.0f));   /* 0.3 .. 3 s */
+    float w = (float)damp * 0.01f, th, tl = 0.9f * t;
+    uint32_t k;
+    if (w > 1.0f)
+        w = 1.0f;
+    th = t * (1.0f - 0.65f * w) * (1.0f - 0.6f * w);   /* (Cushion's air: a first-order shelf reaches it only above
+                                                         * 3 kHz, Cushion's highs on the way) */
+    if (th < 0.06f)
+        th = 0.06f;
+    for (k = 0; k < CU_NL; k++) {
+        float l = -9.9657843f * (float)CU_LEN[k] * (1.0f / 22050.0f);   /* (log2 of a pass's gain, x the decay) */
+        cu.gt[k] = cu_q15(cu_exp2(l / t));
+        cu.ct[k] = cu_q15(1.0f - cu_exp2(l * (1.0f / tl - 1.0f / t)));
+        cu.at[k] = cu_q15(1.0f - cu_exp2(l * (1.0f / th - 1.0f / t)));
+    }
+    cu.erkt = cu_q15(1.0f - cu_exp2(-1.442695f * 6.2831853f * 6500.0f * (1.0f - 0.5f * w) / 22050.0f));
+    cu.size = (int16_t)size, cu.damp = (int16_t)damp;
+}
+static void cushion_clear(void)
+{
+    uint32_t k, b = CU_PRE;
+    for (k = 0; k < PL_TOTAL; k++)
+        cu_buf[k] = 0;
+    for (k = 0; k < CU_NL; k++) {
+        cu.base[k] = (uint16_t)b, cu.w[k] = 0, cu.lo[k] = cu.hi[k] = cu.r[k] = 0;
+        b += CU_LEN[k];
+    }
+    cu.pw = 0, cu.erl[0] = cu.erl[1] = 0;
+    cu.y0l = cu.y0r = cu.y1l = cu.y1r = cu.acc = 0;
+    cu.half = 0;
+    cu_targets(song.g[G_RSIZE], song.g[G_RDAMP]);
+    for (k = 0; k < CU_NL; k++)
+        cu.g[k] = cu.gt[k], cu.c[k] = cu.ct[k], cu.a[k] = cu.at[k];
+    cu.erk = cu.erkt;
+    cu.ready = 1;
+}
+static inline int32_t cu_pre_tap(uint32_t d)            /* the pre-delay line, d steps back (0: the newest) */
+{
+    uint32_t i = cu.pw + CU_PRE - d;
+    return cu_buf[i >= CU_PRE ? i - CU_PRE : i];
+}
+static inline int32_t cu_rnd(int32_t x, int32_t q) { return (x * q + 16384) >> 15; }   /* x q (Q15), rounded */
+static inline int32_t cu_glide(int32_t now, int32_t to)
+{
+    int32_t d = to - now;
+    return d > 32 || d < -32 ? now + (d >> 5) : to;
+}
+/* the reflections, PRE steps after the newest: e[side][0] the first six, e[side][1] the six later (to darken) */
+static void cu_early(uint32_t pre, int32_t e[2][2])
+{
+    uint32_t s, j;
+    for (s = 0; s < 2u; s++)
+        for (j = 0; j < 12u; j++)
+            e[s][j >= 6u] += (cu_pre_tap(pre + CU_ERD[s][j]) * CU_ERG[s][j]) >> 15;
+}
+#define CU_XF 256u                                      /* a new PRE: the old and new taps cross-fade, 12 ms (sliding the
+                                                         * read point bends the pitch) */
+/* one step (22.05 kHz) on x: the left and right outputs */
+static void cushion_step(int32_t x, uint32_t pre, uint32_t pre_old, uint32_t xf, int32_t *yl, int32_t *yr)
+{
+    int32_t v[CU_NL], in, e[2][2] = {{0, 0}, {0, 0}}, ol = 0, orr = 0;
+    uint32_t k, j, s;
+    if (++cu.pw >= CU_PRE)
+        cu.pw = 0;
+    cu_buf[cu.pw] = (int16_t)clamp(x, -32768, 32767);
+    in = cu_pre_tap(pre);
+    cu_early(pre, e);
+    if (xf < CU_XF) {                                   /* (cross-fading from the old PRE) */
+        int32_t eo[2][2] = {{0, 0}, {0, 0}}, f = (int32_t)(xf * 128u);   /* (Q15) */
+        cu_early(pre_old, eo);
+        in = cu_pre_tap(pre_old) + mulq15(in - cu_pre_tap(pre_old), f);
+        for (s = 0; s < 2u; s++)
+            for (j = 0; j < 2u; j++)
+                e[s][j] = eo[s][j] + mulq15(e[s][j] - eo[s][j], f);
+    }
+    cu.erl[0] += mulq15(e[0][1] - cu.erl[0], cu.erk);
+    cu.erl[1] += mulq15(e[1][1] - cu.erl[1], cu.erk);
+    for (k = 0; k < CU_NL; k++) {                       /* each line's oldest, through its losses */
+        int32_t y = cu_buf[cu.base[k] + cu.w[k]];
+        cu.lo[k] += cu_rnd(y - cu.lo[k], CU_A250);
+        y -= cu_rnd(cu.lo[k], cu.c[k]);                 /* the lows: less */
+        cu.hi[k] += cu_rnd(y - cu.hi[k], CU_A3K);
+        y -= cu_rnd(y - cu.hi[k], cu.a[k]);             /* the highs: less */
+        {   /* the loss, its remainder carried to the next pass (error feedback): the decay holds at the lowest levels,
+             * where a sample of the 16-bit lines is a few steps and a truncated loss would cut the tail short */
+            int32_t p = y * cu.g[k] + cu.r[k];
+            v[k] = p >> 15;
+            cu.r[k] = p - (v[k] * 32768);
+        }
+        ol += (CU_SIGN_L >> k) & 1u ? v[k] : -v[k];
+        orr += (CU_SIGN_R >> k) & 1u ? v[k] : -v[k];
+    }
+    for (s = 1; s < CU_NL; s <<= 1)                     /* the Hadamard transform, in place */
+        for (k = 0; k < CU_NL; k += 2u * s)
+            for (j = k; j < k + s; j++) {
+                int32_t a = v[j], b = v[j + s];
+                v[j] = a + b, v[j + s] = a - b;
+            }
+    for (k = 0; k < CU_NL; k++) {
+        int32_t y = v[k] / 4;                           /* (1 / sqrt 16: lossless; toward zero) */
+        y += (CU_SIGN_IN >> k) & 1u ? in : -in;
+        cu_buf[cu.base[k] + cu.w[k]] = (int16_t)clamp(y, -32768, 32767);
+        if (++cu.w[k] >= CU_LEN[k])
+            cu.w[k] = 0;
+    }
+    *yl = (ol >> 2) + e[0][0] + cu.erl[0];
+    *yr = (orr >> 2) + e[1][0] + cu.erl[1];
+}
+#ifndef CU_GAIN
+#define CU_GAIN 8                                       /* (x 2, in quarters: as loud as the plate and HALL, a noise
+                                                         * burst's tail, tools/cushn_measure.py) */
+#endif
+/* the room over a block: rev_in (the reverb sends) -> + wet_l, wet_r; at half the rate, as the plate */
+static void cushion_run(const int32_t *rev_in, int32_t *wet_l, int32_t *wet_r, uint32_t n, int32_t rg0, int32_t rg1)
+{
+    uint32_t pre = (uint32_t)clamp(song.g[G_RPRE], 0, 100) * 2205u / 100u, i, k;
+    static uint32_t pre_cur, pre_old, xf = CU_XF;
+    if (!cu.ready)
+        cushion_clear(), pre_cur = pre, xf = CU_XF;
+    if (song.g[G_RSIZE] != cu.size || song.g[G_RDAMP] != cu.damp)
+        cu_targets(song.g[G_RSIZE], song.g[G_RDAMP]);
+    for (k = 0; k < CU_NL; k++)                         /* a knob glides, a block at a time */
+        cu.g[k] = cu_glide(cu.g[k], cu.gt[k]), cu.c[k] = cu_glide(cu.c[k], cu.ct[k]),
+        cu.a[k] = cu_glide(cu.a[k], cu.at[k]);
+    cu.erk = cu_glide(cu.erk, cu.erkt);
+    for (i = 0; i < n; i++) {
+        int32_t x = mulq15(rev_in[i], 13000), wl, wr;
+        int32_t g = rg0 + (((rg1 - rg0) * (int32_t)i) >> CTL_LOG2);
+        if (!cu.half) {
+            cu.acc = x;
+            wl = (cu.y0l + cu.y1l) >> 1;
+            wr = (cu.y0r + cu.y1r) >> 1;
+        } else {
+            int32_t yl, yr;
+            if (pre != pre_cur && xf >= CU_XF)          /* (one fade at a time: a knob turning lands where it ends) */
+                pre_old = pre_cur, pre_cur = pre, xf = 0;
+            cushion_step((cu.acc + x) >> 1, pre_cur, pre_old, xf, &yl, &yr);
+            xf += xf < CU_XF;
+            cu.y0l = cu.y1l, cu.y0r = cu.y1r;
+            cu.y1l = (yl * CU_GAIN) >> 2, cu.y1r = (yr * CU_GAIN) >> 2;
+            wl = cu.y0l, wr = cu.y0r;
+        }
+        if (g != 32767)
+            wl = mulq15(wl, g), wr = mulq15(wr, g);
+        wet_l[i] += wl;
+        wet_r[i] += wr;
+        cu.half ^= 1u;
+    }
+}
+#endif
+
 /* process the three buses for one block; sends in, wet out (stereo). The LFOs (chorus, reverb line)
  * are computed per block and ramped: no sine per sample */
 static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet_l,
@@ -460,14 +676,15 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
     int32_t g = 17000 + song.g[G_RSIZE] * 104, lpk = 32767 - song.g[G_RDAMP] * 200;   /* loop gain (RT60 ~0.4..4 s), damping */
     int32_t cdepth = song.g[G_CDEPTH] * 6, cdep0;
     int32_t ca0, ca1, cb0, cb1, ma, mb, dca, dcb;
-    int plate = CLIPPER_SYNTH && song.g[G_RTYPE] >= RT_PLATE;   /* Clipper: the plate (1.0: HALL, SHIMMER: its tank)
-                                                                 * instead of the room */
+    int plate = !CLIPPER_SYNTH ? 0 : song.g[G_RTYPE] == RT_CUSHN ? 2 : song.g[G_RTYPE] >= RT_PLATE;   /* the family:
+                                                                 * 0 the room, 1 the plate's tank (Clipper 1.0: HALL,
+                                                                 * SHIMMER too), 2 CUSHN (in the tank's memory) */
     const uint32_t L0 = REV_LINE[0] + REV_MOD + 2u, B1 = L0, B2 = B1 + REV_LINE[1], B3 = B2 + REV_LINE[2];
     int32_t rg0 = 32767, rg1 = 32767;                   /* (1.0) the reverb's share over the block (a change of type) */
 #if CLIPPER_SYNTH
-    {   /* a change between the room and the plate's tank (PLATE, HALL, SHIMMER share it: they change on the fly): the
-         * old one fades out over 6 blocks (1.0: it was cut, a click on a ringing tail), then the other starts from
-         * silence (no old tail bursting out of its lines) */
+    {   /* a change between the room, the plate's tank (PLATE, HALL, SHIMMER share it: they change on the fly) and
+         * CUSHN: the old one fades out over 6 blocks (1.0: it was cut, a click on a ringing tail), then the other
+         * starts from silence (no old tail bursting out of its lines; the tank and CUSHN share their memory) */
         static int fam_used = -1, was_shim;
         static uint8_t rv_fade;
         int shim = song.g[G_RTYPE] == RT_SHIMMER;
@@ -477,15 +694,17 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
             if (!rv_fade)
                 rv_fade = 6;
             rg0 = rv_fade * 5461, rg1 = (rv_fade - 1) * 5461;   /* (32767 / 6) */
-            plate = fam_used;                           /* (this block: the old one) */
             if (!--rv_fade) {
-                if (fam_used)
+                if (plate == 0)
                     for (k = 0; k < NELEM(rev_line); k++)
                         rev_line[k] = 0;
-                else
+                else if (plate == 1)
                     pl.ready = 0;
-                fam_used = !fam_used;
-            }
+                else
+                    cu.ready = 0;
+                k = (uint32_t)plate, plate = fam_used, fam_used = (int)k;
+            } else
+                plate = fam_used;                       /* (this block: the old one) */
         }
         if (shim && !was_shim) {                        /* (the octave line from silence) */
             memset(ps_buf, 0, sizeof ps_buf);
@@ -645,8 +864,10 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         wet_r[i] = yr + o1 - o3;
     }
 #if CLIPPER_SYNTH
-    if (plate)
+    if (plate == 1)
         plate_run(rev_in, wet_l, wet_r, n, rg0, rg1);
+    else if (plate == 2)
+        cushion_run(rev_in, wet_l, wet_r, n, rg0, rg1);
 #endif
 }
 

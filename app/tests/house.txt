@@ -94,6 +94,26 @@ wait 500
 peakreset
 wait 300
 expect peak_db_min -58
+# (0.22) K4 ROOM: one turn back from ROOM goes round to the last model, CUSHN, the warm room after Vane's Cushion
+# (in the plate's memory); a tail after the note; then back to ROOM
+expect reverb 0
+press FX
+turn K4 -1
+release FX
+wait 50
+expect reverb 4
+key 0 down 100
+wait 150
+key 0 up
+wait 500
+peakreset
+wait 300
+expect peak_db_min -58
+press FX
+turn K4 1
+release FX
+wait 50
+expect reverb 0
 wait 2500
 reboot
 wait 800

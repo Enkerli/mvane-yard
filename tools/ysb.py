@@ -23,7 +23,7 @@ bytes. Written only when the JSON has them on or set (an older firmware would no
 The JSON: {"format": "mvane-yard-sounds", "version": 3, "scales": [{"slot", "name", "pcs"}], "sounds": [YARD's: {"slot", "name", "mono", "tone",
 "release", "glide", "attack", "decay", "res", "detune", "sub", "pluck", "wave" (0..42 SAW, 43..84 PULSE, 85..127
 TRIANGLE), "pw", "noise", "filter" (0..42 LOW, 43..84 BAND, 85..127 HIGH)}], "clipper": [{"slot", "name", "engine",
-"preset", "sound" (its name, to read), "reverb" (ROOM, PLATE, HALL, SHIMR or null), "changes": [{"id", "name" (to
+"preset", "sound" (its name, to read), "reverb" (ROOM, PLATE, HALL, SHIMR, CUSHN or null), "changes": [{"id", "name" (to
 read), "value"}]}]}; a sound without a slot takes the first free one; a Clipper sound may name its sound ("sound")
 instead of its engine and preset, a change its parameter ("name", when one has that label) instead of its id: BRITE,
 TIMBR, MOTN and SPACE are a HYBRID sound's M1..M4, as on the panel. Either kind may have "favourite": true (0.17:
