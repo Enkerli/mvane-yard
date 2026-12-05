@@ -190,7 +190,7 @@ measured several ways (`make loud-report`). Next, by ear first:
     as a mono WIND engine, single precision, judged by ear at one times the rate, probably on two cores.
 18b. **The arranger** (music-suite's, decided there 2026-12-04: "a C port of the core, and a 'playflow' firmware on
     the Hub"): a line played, a sax soli, barbershop quartet or SATB choir back, versions to pick from and a taste
-    learned. **The core is done** (`core/arrange.c`, checked against the suite's engine: 27 phrases, no failures).
+    learned. **The core is done** (`core/arrange.c`, checked against the suite's engine: 29 phrases, no failures).
     **The playflow is built (0.21-dev)**: RECORDINGS' K3 SECTION and K4 VERSION arrange the recording in the slot,
     SAVE keeps a version and teaches the taste (core/arrtake.c; [ARRANGE.md](ARRANGE.md)). Next: timing it on the
     FM-1 (unmeasured: the host simulator only), the taste to and from the page as the suite's taste file, and the

@@ -686,7 +686,7 @@ static void block_candidates(gen *g, int lead, int root, uint16_t mask, int labe
                 sink(g, env, &c);
         }
     cs = chord_scale_for(root, mask);
-    if (cs.scale) {                                  /* five: the members and a tension of the chord-scale */
+    if (cs.scale) {   /* five: the root in the baritone, four notes in drop 2 over it (the other members, a tension) */
         static const int PREF[7] = { 2, 9, 5, 6, 1, 3, 8 };
         int k, t = -1;
         for (k = 0; k < 7 && t < 0; k++) {
@@ -695,11 +695,22 @@ static void block_candidates(gen *g, int lead, int root, uint16_t mask, int labe
                 pc != m12(lead))
                 t = pc;
         }
-        if (t >= 0) {
-            int five_pcs[5] = { pcs[0], pcs[1], pcs[2], pcs[3], t };
-            vce five;
-            if (close_below(lead, five_pcs, 5, &five))
-                ADD(ARR_T_FIVE, drop(five, P2 | P4));
+        /* (when a tension already stands in for the root, drop 2 over the root is this voicing) */
+        if (t >= 0 && (pcs[0] == m12(root) || pcs[1] == m12(root) || pcs[2] == m12(root) || pcs[3] == m12(root))) {
+            int up[4], nu = 0, r = m12(root);
+            vce four;
+            if (m12(lead) == r) {                    /* the root on top: the tension takes the fifth's place */
+                up[nu++] = r;
+                for (k = 0; k < 4; k++)
+                    if (pcs[k] != r && k != 2 && nu < 3)
+                        up[nu++] = pcs[k];
+            } else
+                for (k = 0; k < 4; k++)
+                    if (pcs[k] != r && nu < 3)
+                        up[nu++] = pcs[k];
+            up[nu++] = t;
+            if (close_below(lead, up, nu, &four))
+                ADD(ARR_T_FIVE, root_bass(drop(four, P2), root));
         }
     }
     for (gi = 1; gi <= 3; gi += 2) {                 /* spread: root bass, guide tone (third or seventh) above it */
@@ -1015,17 +1026,22 @@ static int scale_steps(uint16_t scale, int n, int k)        /* the note k scale 
         while (!has_pc(scale, x));
     return x;
 }
-static void sink_diatonic(gen *g, void *env, arr_cand *t)   /* the next voicing moved a scale step, bass held */
+/* the next voicing moved a scale step, the root of this note's chord in the baritone under it */
+static void sink_diatonic(gen *g, void *env, arr_cand *t)
 {
     app_env *e = (app_env *)env;
-    int notes[ARR_MAX_PARTS], i, dir = isign(e->delta), np = g->sec->n;
+    int notes[ARR_MAX_PARTS], i, dir = isign(e->delta), np = g->sec->n, low = 1000;
     arr_cand c;
     if (t->tech != ARR_T_CLOSE && t->tech != ARR_T_DROP2)
         return;
     if (!e->dia_ok)
         return;
-    for (i = 0; i < np; i++)
-        notes[i] = t->notes[i] == ARR_REST ? ARR_REST : i == np - 1 ? t->notes[i] : scale_steps(e->scale, t->notes[i], dir);
+    for (i = 0; i < np - 1; i++) {
+        notes[i] = t->notes[i] == ARR_REST ? ARR_REST : scale_steps(e->scale, t->notes[i], dir);
+        if (notes[i] != ARR_REST && notes[i] < low)
+            low = notes[i];
+    }
+    notes[np - 1] = note_below(g->ctx->chord.root, low);
     if (finish(g, ARR_T_APP_DIATONIC, notes, g->ctx->chord.root, g->ctx->chord.mask, 0, &c))
         push(g, &c);
 }

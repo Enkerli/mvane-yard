@@ -64,7 +64,8 @@ make check
 ```
 
 The phrases: the spec's three test phrases (with exclusions, perfect fourths only, no anticipation, an unfitted
-octave), the barbershop "around the circle", the chorale, and 18 melodies from the suite's melody generator over
+octave), two lines for the saxes that reach the approaches and the five-note voicing (the baritone on the root),
+the barbershop "around the circle", the chorale, and 18 melodies from the suite's melody generator over
 six progressions (ii-V-I, minor, a turnaround, a blues, modal, a hymn), one per section. For each:
 
 | What | How closely |
@@ -77,7 +78,7 @@ six progressions (ii-V-I, minor, a turnaround, a blues, modal, a hymn), one per 
 | Three versions and their leans | exactly, or a version of the same cost |
 | The weights after learning from a pick | within 1e-4 |
 
-**Result (2026-12-04): 27 phrases, 279 notes, 2,856 candidates, no failures.** Seven ties were broken the other way,
+**Result (2026-12-05): 29 phrases, 302 notes, 3,078 candidates, no failures.** Seven ties were broken the other way,
 and the test prints each one: two whole paths of the same cost (the chorale, a blues for the quartet), two versions
 of the same cost, two runners-up of the same margin, and one note decided by `omit5` here and `innerLeap` there,
 each counting 0.5. It also builds with clang, and with the extra warnings that catch a stray `double`.

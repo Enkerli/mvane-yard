@@ -46,6 +46,11 @@ add("spec C, perfect fourths, no anticipation", "soli", "Bb6 | Eb7", line([["Bb4
   { quartalDiatonic: false, anticipation: false });
 add("spec B, an octave down, unfitted", "soli", "Gm7 | C7 | Fmaj7", line([["D3", 1], ["C3", 1], ["Bb2", 1], ["A2", 1], ["G2", 2], ["Bb2", 2], ["A2", 4]]), { fitLead: false });
 add("spec B, an octave down", "soli", "Gm7 | C7 | Fmaj7", line([["D3", 1], ["C3", 1], ["Bb2", 1], ["A2", 1], ["G2", 2], ["Bb2", 2], ["A2", 4]]));
+// approach notes a scale step from the next chord, and long notes with room for a tension (the baritone on the root)
+add("approaches, five notes", "soli", "Dm7 | G7 | Cmaj7 | A7 | Dm7 | G7 | C6", line([["F5", 1], ["E5", 1], ["D5", 1], ["C5", 1], ["B4", 2], ["A4", 2],
+  ["E5", 4], ["G5", 2], ["Bb4", 1], ["Db5", 1], ["A4", 3], ["E5", 1], ["F5", 2], ["Ab4", 2], ["A4", 4]]));
+// the avoid note of G7 a scale step over its resolution (approach-diatonic, the baritone on G under the moved voices)
+add("diatonic approaches", "soli", "G7 | G7 | Am7 | Am7", line([["C5", 1], ["B4", 3], ["C6", 1], ["B5", 3], ["F5", 1], ["E5", 3], ["Bb4", 1], ["A4", 3]]));
 add("circle", "barbershop", "C | A7 | D7 | G7 | C", line([["G3", 2], ["E3", 2], ["A3", 2], ["G3", 2], ["Gb3", 3], ["E3", 1],
   ["Gb3", 2], ["A3", 2], ["G3", 2], ["F3", 1], ["E3", 1], ["D3", 2], ["E3", 2]]), { versions: 3 });
 add("chorale", "satb", "C F | C G | Am D7 | G G7 | C Am | Dm G7 | C", line([["E5", 2], ["F5", 2], ["E5", 2], ["D5", 2], ["C5", 2], ["D5", 1], ["C5", 1], ["B4", 4],
