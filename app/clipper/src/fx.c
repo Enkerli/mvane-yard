@@ -464,22 +464,43 @@ static inline int32_t lp_step(int32_t d, int32_t k)   /* (1.0) mulq15(d, k), d p
  *   random signs, softer with time), the later half darker; to the output only, as in Cushion.
  * - The lines' lengths never change: no rebuild, so no zipper. SIZE and DAMP move gains and filters, gliding (about
  *   20 ms); a new PRE cross-fades from the old (12 ms).
+ * (0.22 lite, 2026-12-06: as first built it cost 4.6 times the plate, and with HORN's horns it gave xruns on the
+ * FM-1; now 1.8 times, make cushn-cost) The tail runs at half the rate, 11.025 kHz: the same 16 lines and times at
+ * half the samples (its highs over 3 kHz die early anyway: warmth); the early reflections and the pre-delay stay at
+ * 22.05 kHz. The signs in and out are rows of the Hadamard transform, which then makes them (no signed sums); the
+ * transform is two radix-4 passes in registers; the lows' shelf is on every other line, twice as deep for the pair
+ * (the tail's decay is the lines' mean); the reflections test the pre-delay's wrap once, not at each tap. Measured
+ * (make cushn-measure) as before within about 0.1 s a band, the level within 0.3 dB, no click when knobs turn.
  * The constants: tools/cushn_gen.py. */
 #define CU_NL 16
-#define CU_PRE (2206u + 882u + 2u)                     /* 100 ms of pre-delay, then 40 ms of reflections */
-#define CU_SUM 15730u
-static const uint16_t CU_LEN[CU_NL] = {491, 547, 641, 677, 769, 821, 877, 967, 997, 1087, 1129, 1201, 1283, 1373,
-                                       1399, 1471};
-#define CU_SIGN_IN 0x5A3Cu                              /* (each line's sign: the input, the left, the right) */
-#define CU_SIGN_L 0x3C96u
-#define CU_SIGN_R 0x6A59u
+#define CU_PRE (2206u + 882u + 2u)                     /* 100 ms of pre-delay, then 40 ms of reflections (22.05 kHz) */
+#define CU_SUM 7846u                                    /* (the lines: 11.025 kHz, 22 to 66 ms) */
+static const uint16_t CU_LEN[CU_NL] = {241, 271, 317, 337, 383, 409, 439, 487, 499, 541, 563, 601, 641, 683, 701, 733};
+/* (0.22 lite) the input's, the left's and the right's signs over the lines: rows of the 16-point Hadamard transform
+ * (each half +, half -, the three orthogonal), so the transform itself makes them. CU_HS(r, k): its row r, column k */
+#ifndef CU_TAIL
+#define CU_TAIL 10                                      /* (0.22 lite) the tail's level, /32 of its lines' sum x 4: the
+                                                         * tail at half the rate takes half the input's steps (as loud
+                                                         * as before: tools/cushn_measure.py, -3.1 dB for -3.0) */
+#endif
+#ifndef CU_ROW_IN
+#define CU_ROW_IN 7u                                    /* (the fourth of a four: cushion_step) */
+#define CU_ROW_L 9u
+#define CU_ROW_R 14u
+#endif
+#define CU_HS(r, k) ((0x6996u >> ((r) & (k) & 15u)) & 1u ? -1 : 1)   /* (0x6996: the parity of 0..15) */
 typedef char cu_fits_the_plates_memory[CU_PRE + CU_SUM <= PL_TOTAL ? 1 : -1];
 static const uint16_t CU_ERD[2][12] = {{297, 480, 524, 567, 642, 663, 704, 761, 801, 820, 834, 870},
                                        {223, 390, 519, 586, 636, 678, 737, 765, 781, 810, 851, 878}};
 static const int16_t CU_ERG[2][12] = {{-4243, 2755, -2545, -2369, -2118, 2058, -1951, 1819, -1737, -1699, 1674, 1611},
                                       {5477, 3321, -2566, -2300, -2136, 2016, -1872, -1809, 1777, 1719, 1645, 1598}};
-#define CU_A250 2255                                    /* the low shelf's corner, 250 Hz at 22.05 kHz (Q15) */
-#define CU_A3K 18850                                    /* the high shelf's, 3 kHz */
+#define CU_A250 4351                                    /* the low shelf's corner, 250 Hz at 11.025 kHz (Q15) */
+#ifndef CU_A3K
+#define CU_A3K 24884                                    /* the high shelf's, 2.5 kHz (0.22 lite: at half the rate a
+                                                         * first-order low-pass at 3 kHz hardly bends before Nyquist, and
+                                                         * the highs held on; 2.5 kHz decays as 3 kHz did at 22.05 kHz,
+                                                         * tools/cushn_measure.py) */
+#endif
 static struct {
     uint16_t base[CU_NL], w[CU_NL], pw;
     int32_t lo[CU_NL], hi[CU_NL];                       /* the low and high shelves' low-passes */
@@ -488,8 +509,9 @@ static struct {
     int32_t gt[CU_NL], ct[CU_NL], at[CU_NL];            /* .. and where they glide to */
     int32_t erk, erkt, erl[2];                          /* the later reflections' low-pass */
     int32_t y0l, y0r, y1l, y1r, acc;
+    int32_t tin, t0l, t0r, t1l, t1r;                    /* (the tail at half the rate) */
     int16_t size, damp;                                 /* the knobs the targets were made for */
-    uint8_t half, ready;
+    uint8_t half, ready, odd;
 } cu;
 #define cu_buf pl_buf
 
@@ -524,10 +546,22 @@ static void cu_targets(int32_t size, int32_t damp)
     if (th < 0.06f)
         th = 0.06f;
     for (k = 0; k < CU_NL; k++) {
-        float l = -9.9657843f * (float)CU_LEN[k] * (1.0f / 22050.0f);   /* (log2 of a pass's gain, x the decay) */
+        float l = -9.9657843f * (float)CU_LEN[k] * (1.0f / 11025.0f);   /* (log2 of a pass's gain, x the decay) */
         cu.gt[k] = cu_q15(cu_exp2(l / t));
-        cu.ct[k] = cu_q15(1.0f - cu_exp2(l * (1.0f / tl - 1.0f / t)));
         cu.at[k] = cu_q15(1.0f - cu_exp2(l * (1.0f / th - 1.0f / t)));
+        if (k & 1u) {                                   /* (0.22 lite) the lows' shelf on every other line, for the
+                                                         * pair: the energy the two would lose at the lows, lost by one
+                                                         * (the transform mixes every pass, so the tail's decay is the
+                                                         * lines' mean): half the shelves */
+            float m = 2.0f * l * (1.0f / tl - 1.0f / t), lp = -9.9657843f * (float)CU_LEN[k - 1u] * (1.0f / 11025.0f);
+            float g2 = cu_exp2(m) + cu_exp2(2.0f * lp * (1.0f / tl - 1.0f / t)) - 1.0f, g = 1.0f;
+            uint32_t it;
+            if (g2 < 0.0f)
+                g2 = 0.0f;
+            for (it = 0; it < 6u; it++)                 /* (its square root: Newton's, from 1) */
+                g = 0.5f * (g + g2 / g);
+            cu.ct[k - 1u] = cu_q15(1.0f - g), cu.ct[k] = 0;
+        }
     }
     cu.erkt = cu_q15(1.0f - cu_exp2(-1.442695f * 6.2831853f * 6500.0f * (1.0f - 0.5f * w) / 22050.0f));
     cu.size = (int16_t)size, cu.damp = (int16_t)damp;
@@ -543,6 +577,7 @@ static void cushion_clear(void)
     }
     cu.pw = 0, cu.erl[0] = cu.erl[1] = 0;
     cu.y0l = cu.y0r = cu.y1l = cu.y1r = cu.acc = 0;
+    cu.tin = cu.t0l = cu.t0r = cu.t1l = cu.t1r = 0, cu.odd = 0;
     cu.half = 0;
     cu_targets(song.g[G_RSIZE], song.g[G_RDAMP]);
     for (k = 0; k < CU_NL; k++)
@@ -561,21 +596,55 @@ static inline int32_t cu_glide(int32_t now, int32_t to)
     int32_t d = to - now;
     return d > 32 || d < -32 ? now + (d >> 5) : to;
 }
-/* the reflections, PRE steps after the newest: e[side][0] the first six, e[side][1] the six later (to darken) */
+/* the reflections, PRE steps after the newest: e[side][0] the first six, e[side][1] the six later (to darken). (0.22
+ * lite) The pre-delay line's wrap is tested once, not at each of the 24 taps: only when the reflections straddle it
+ * (CU_ERMAX steps from its start) are the taps wrapped one by one */
+#define CU_ERMAX 878u                                   /* (CU_ERD's largest) */
 static void cu_early(uint32_t pre, int32_t e[2][2])
 {
-    uint32_t s, j;
+    uint32_t i = cu.pw + CU_PRE - pre, s, j;
+    if (i >= CU_PRE)
+        i -= CU_PRE;
+    if (i >= CU_ERMAX) {                                /* (written out: the times and gains are constants) */
+        const int16_t *b = cu_buf + i;
+#define CU_T(s, j) ((b[-(int32_t)CU_ERD[s][j]] * CU_ERG[s][j]) >> 15)
+        e[0][0] += CU_T(0, 0) + CU_T(0, 1) + CU_T(0, 2) + CU_T(0, 3) + CU_T(0, 4) + CU_T(0, 5);
+        e[0][1] += CU_T(0, 6) + CU_T(0, 7) + CU_T(0, 8) + CU_T(0, 9) + CU_T(0, 10) + CU_T(0, 11);
+        e[1][0] += CU_T(1, 0) + CU_T(1, 1) + CU_T(1, 2) + CU_T(1, 3) + CU_T(1, 4) + CU_T(1, 5);
+        e[1][1] += CU_T(1, 6) + CU_T(1, 7) + CU_T(1, 8) + CU_T(1, 9) + CU_T(1, 10) + CU_T(1, 11);
+#undef CU_T
+        return;
+    }
     for (s = 0; s < 2u; s++)
         for (j = 0; j < 12u; j++)
             e[s][j >= 6u] += (cu_pre_tap(pre + CU_ERD[s][j]) * CU_ERG[s][j]) >> 15;
 }
 #define CU_XF 256u                                      /* a new PRE: the old and new taps cross-fade, 12 ms (sliding the
                                                          * read point bends the pitch) */
+/* a 4-point Hadamard transform, in registers (two of the 16-point transform's four stages) */
+#define CU_H4(a, b, c, d) do { int32_t t0 = a + b, t1 = a - b, t2 = c + d, t3 = c - d; \
+                               a = t0 + t2, c = t0 - t2, b = t1 + t3, d = t1 - t3; } while (0)
+/* line k's oldest, through its losses: the lows' shelf, the highs', the mids' gain (the remainder carried on) */
+static inline __attribute__((always_inline)) int32_t cu_line(uint32_t k, int lows)
+{
+    int32_t y = cu_buf[cu.base[k] + cu.w[k]], p;
+    if (lows) {                                         /* (the even lines: cu_targets) */
+        cu.lo[k] += cu_rnd(y - cu.lo[k], CU_A250);
+        y -= cu_rnd(cu.lo[k], cu.c[k]);                 /* the lows: less */
+    }
+    cu.hi[k] += cu_rnd(y - cu.hi[k], CU_A3K);
+    y -= cu_rnd(y - cu.hi[k], cu.a[k]);                 /* the highs: less */
+    /* the loss, its remainder carried to the next pass (error feedback): the decay holds at the lowest levels, where a
+     * sample of the 16-bit lines is a few steps and a truncated loss would cut the tail short */
+    p = y * cu.g[k] + cu.r[k];
+    cu.r[k] = p & 32767;
+    return p >> 15;
+}
 /* one step (22.05 kHz) on x: the left and right outputs */
 static void cushion_step(int32_t x, uint32_t pre, uint32_t pre_old, uint32_t xf, int32_t *yl, int32_t *yr)
 {
     int32_t v[CU_NL], in, e[2][2] = {{0, 0}, {0, 0}}, ol = 0, orr = 0;
-    uint32_t k, j, s;
+    uint32_t k, s, j;
     if (++cu.pw >= CU_PRE)
         cu.pw = 0;
     cu_buf[cu.pw] = (int16_t)clamp(x, -32768, 32767);
@@ -591,36 +660,37 @@ static void cushion_step(int32_t x, uint32_t pre, uint32_t pre_old, uint32_t xf,
     }
     cu.erl[0] += mulq15(e[0][1] - cu.erl[0], cu.erk);
     cu.erl[1] += mulq15(e[1][1] - cu.erl[1], cu.erk);
-    for (k = 0; k < CU_NL; k++) {                       /* each line's oldest, through its losses */
-        int32_t y = cu_buf[cu.base[k] + cu.w[k]];
-        cu.lo[k] += cu_rnd(y - cu.lo[k], CU_A250);
-        y -= cu_rnd(cu.lo[k], cu.c[k]);                 /* the lows: less */
-        cu.hi[k] += cu_rnd(y - cu.hi[k], CU_A3K);
-        y -= cu_rnd(y - cu.hi[k], cu.a[k]);             /* the highs: less */
-        {   /* the loss, its remainder carried to the next pass (error feedback): the decay holds at the lowest levels,
-             * where a sample of the 16-bit lines is a few steps and a truncated loss would cut the tail short */
-            int32_t p = y * cu.g[k] + cu.r[k];
-            v[k] = p >> 15;
-            cu.r[k] = p - (v[k] * 32768);
+    if (!cu.odd) {                                      /* (the tail at half the rate: between its steps, halfway) */
+        cu.tin = in;
+        ol = (cu.t0l + cu.t1l) >> 1, orr = (cu.t0r + cu.t1r) >> 1;
+    } else {
+        in = (cu.tin + in) >> 1;
+        /* (0.22 lite) the signs are rows of the Hadamard transform, so the transform makes them: the left and right are
+         * two of its outputs (each line's oldest, with its row's signs), and the input, added to one line before it, goes
+         * to every line with its column's signs. Before, 48 signed sums a step */
+        for (k = 0; k < CU_NL; k += 4u) {                   /* the transform: radix 4, two passes in registers */
+            int32_t a = cu_line(k, 1), b = cu_line(k + 1u, 0), c = cu_line(k + 2u, 1), d = cu_line(k + 3u, 0);
+            if (k + 3u == CU_ROW_IN)                        /* (the input, x 4: the transform's 1/4 undone) */
+                d += 4 * in;
+            CU_H4(a, b, c, d);
+            v[k] = a, v[k + 1u] = b, v[k + 2u] = c, v[k + 3u] = d;
         }
-        ol += (CU_SIGN_L >> k) & 1u ? v[k] : -v[k];
-        orr += (CU_SIGN_R >> k) & 1u ? v[k] : -v[k];
+        for (k = 0; k < 4u; k++)
+            CU_H4(v[k], v[k + 4u], v[k + 8u], v[k + 12u]);
+        ol = v[CU_ROW_L] - 4 * in * CU_HS(CU_ROW_L, CU_ROW_IN);   /* (the input out of the outputs: the tail's only) */
+        orr = v[CU_ROW_R] - 4 * in * CU_HS(CU_ROW_R, CU_ROW_IN);
+        for (k = 0; k < CU_NL; k++) {
+            int32_t y = v[k] / 4;                           /* (1 / sqrt 16: lossless; toward zero) */
+            cu_buf[cu.base[k] + cu.w[k]] = (int16_t)clamp(y, -32768, 32767);
+            if (++cu.w[k] >= CU_LEN[k])
+                cu.w[k] = 0;
+        }
+        cu.t0l = cu.t1l, cu.t0r = cu.t1r, cu.t1l = ol, cu.t1r = orr;
+        ol = cu.t0l, orr = cu.t0r;
     }
-    for (s = 1; s < CU_NL; s <<= 1)                     /* the Hadamard transform, in place */
-        for (k = 0; k < CU_NL; k += 2u * s)
-            for (j = k; j < k + s; j++) {
-                int32_t a = v[j], b = v[j + s];
-                v[j] = a + b, v[j + s] = a - b;
-            }
-    for (k = 0; k < CU_NL; k++) {
-        int32_t y = v[k] / 4;                           /* (1 / sqrt 16: lossless; toward zero) */
-        y += (CU_SIGN_IN >> k) & 1u ? in : -in;
-        cu_buf[cu.base[k] + cu.w[k]] = (int16_t)clamp(y, -32768, 32767);
-        if (++cu.w[k] >= CU_LEN[k])
-            cu.w[k] = 0;
-    }
-    *yl = (ol >> 2) + e[0][0] + cu.erl[0];
-    *yr = (orr >> 2) + e[1][0] + cu.erl[1];
+    cu.odd ^= 1u;
+    *yl = ((ol * CU_TAIL) >> 5) + e[0][0] + cu.erl[0];
+    *yr = ((orr * CU_TAIL) >> 5) + e[1][0] + cu.erl[1];
 }
 #ifndef CU_GAIN
 #define CU_GAIN 8                                       /* (x 2, in quarters: as loud as the plate and HALL, a noise

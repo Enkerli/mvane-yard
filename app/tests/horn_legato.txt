@@ -1,0 +1,49 @@
+# HORN legato (0.22): a glided note keys a new note on a horn still ringing, bent back to the old note's pitch. The
+# bend was the horn's, every tap's: the old note, fading, leapt as far (-23 semitones, say) within a control period,
+# a click on every glided note; at ARP GATE 100% (legato, the steps glide) and not below (detached, no glide). Now
+# a tap keeps its own bend. The click meter: the output's sharpest corner (app.c, click_meter); before, GATE 100%
+# measured 5957178 (detached 318373), now 242438.
+# app/build/host/mvane-yard_host app/tests/horn_legato.txt app/build/host
+wait 600
+sound HORN
+wait 100
+expect wind 1
+expect glide >0
+# the ARP at GATE 95%: detached steps, no glide; the corners the horn makes on its own
+tap ARP
+tap PLAY
+spin K3 9
+release ARP
+wait 50
+tap HOME
+wait 50
+expect arp 1
+key 7 down 100
+key 11 down 100
+key 14 down 100
+wait 100
+clickreset
+wait 1900
+expect click <600000
+key 7 up
+key 11 up
+key 14 up
+wait 500
+# GATE 100%: every step glides from the one before, on the horn still ringing; no sharper than detached
+press ARP
+spin K3 1
+release ARP
+wait 50
+tap HOME
+wait 50
+key 7 down 100
+key 11 down 100
+key 14 down 100
+wait 100
+clickreset
+wait 1900
+expect click <600000
+key 7 up
+key 11 up
+key 14 up
+wait 500
