@@ -564,8 +564,9 @@ voice sections, for sax sections, choirs and YARD's or WINDCORE's held notes. It
 mids, its lows a little sooner too (no boom); early reflections, random and darker as they come later, give it a
 room's first 40 ms. Its knobs on Clipper's REVERB page: SIZE is the decay (0.3 to 3 s; 0.26 to 2.4 measured), DAMP
 the warmth (how much sooner the highs die), PRE the pre-delay; turning them makes no clicks or zipper (they glide, and
-a new PRE cross-fades). It takes the plate's memory, so it costs no RAM; it costs a little more than the plate to
-run. Measured on a computer with `make cushn-measure` (the decay per octave, echo density, ringing, level, and the
+a new PRE cross-fades). It takes the plate's memory, so it costs no RAM. Its tail runs at half the plate's rate
+(its early reflections do not), so it costs about twice the plate to run, not the four and a half times it did at
+first (xruns with WINDCORE's horns; `make cushn-cost`). Measured on a computer with `make cushn-measure` (the decay per octave, echo density, ringing, level, and the
 clicks while its knobs turn, against the other models).
 
 **House effects** (0.17): one set of effects under every Clipper sound as it loads, Clipper's 337 factory sounds

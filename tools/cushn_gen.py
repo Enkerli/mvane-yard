@@ -46,6 +46,11 @@ for lo10 in range(50, 400):
 lo, L = best
 print("lines %.1f-%.1f ms, CU_SUM %d (of %d)" % (lo, lo * 3.25, sum(L), PL_TOTAL - PRE))
 print("CU_LEN", L)
+# (0.22 lite) the tail at half the rate (11.025 kHz): the same times at half the samples, the nearest distinct primes
+H = []
+for x in L:
+    H.append(min((q for q in P if q not in H), key=lambda q: abs(q - x / 2)))
+print("CU_LEN at 11.025 kHz (fx.c)", H, "CU_SUM", sum(H))
 rng = random.Random(11)
 for side in (0, 1):
     t0, t1, taps = 3.0, 40.0, []
