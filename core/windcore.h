@@ -23,7 +23,8 @@
 #define WC_CTL 16u                       /* the control rate at 2x: every 16 internal samples (as the C++); at 1x, WC_CTL1 */
 #define WC_CTL1 16u                      /* at 1x (the FM-1): the same; 32 was tried (0.19) and did not calibrate */
 
-typedef struct { float note, g, target, d, d_inc; } wc_tap;
+typedef struct { float note, g, target, d, d_inc, bend; } wc_tap;   /* (0.22) bend: the tap's own (the sounding one's
+                                                                        * follows the horn's; one fading keeps its own) */
 typedef struct { float s1, s2, g, k, den, A; } wc_mode;
 typedef struct { float b0, b1, b2, a1, a2, z1, z2; } wc_peak;
 

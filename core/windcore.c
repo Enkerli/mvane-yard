@@ -164,7 +164,7 @@ void wc_reset(wc_engine *e)
         e->mouth[i] = z;
     }
     for (i = 0; i < WC_TAPS; i++) {
-        wc_tap t = {-1.0f, 0.0f, 0.0f, -1.0f, 0.0f};
+        wc_tap t = {-1.0f, 0.0f, 0.0f, -1.0f, 0.0f, 0.0f};
         e->taps[i] = t;
     }
     for (i = 0; i < 2u * WC_DEC_N; i++)
@@ -441,7 +441,7 @@ static void control(wc_engine *e)
             ni = clampi(lroundf_(t->note), 0, 127);
             if (dirty || ni != e->c_tuneN[i])
                 e->c_tuneN[i] = ni, e->c_tune[i] = tune_cents(e, ni);
-            f = note_hz(t->note + e->bend_semis + 0.01f * (e->lifeCents + e->scoopNow) +
+            f = note_hz(t->note + t->bend + 0.01f * (e->lifeCents + e->scoopNow) +
                         (e->c_tune[i] + (WC_LOUD[ni] + WC_BEND[ni] * embS) * embS) * 0.01f);
             D = fm_minf((float)e->mask - 8.0f, delay_for(e, f));
             if (t->d < 0.0f)
@@ -456,17 +456,19 @@ static void control(wc_engine *e)
     e->dirty = 0;
 }
 
-static void key_to(wc_engine *e, float note)
+static void key_to(wc_engine *e, float note, float bend)
 {
     float gmax = 0.0f;
     uint32_t i, best = 0;
+    /* (0.22) intervals here are the pitches sounding (note + bend): a legato glide keys a new note bent back to the
+     * old pitch, no jump at all */
     /* (0.20, not Vane's) a wide slur up crossfades faster: two bore lengths far apart, summed, are two tubes at once
      * (a dip, a "fwoop", after the jump); Fingers' time divided by half the interval in semitones, WC_KEY_MIN at the
      * least. Down, Fingers' time as Vane's: there a fast crossfade reads the longer bore before it rings and clicks.
      * The output gain, each note's own, rises over twice the crossfade's time (it falls as fast as before): rising
      * at once, it lifted the old note still ringing (a spike of 2x, an octave down at low breath) */
-    if (e->cur_tap >= 0 && note > e->taps[e->cur_tap].note + 2.0f) {
-        float iv = note - e->taps[e->cur_tap].note, kt = fm_maxf(1e-4f, e->p.keyTime);
+    if (e->cur_tap >= 0 && note + bend > e->taps[e->cur_tap].note + e->taps[e->cur_tap].bend + 2.0f) {
+        float iv = note + bend - (e->taps[e->cur_tap].note + e->taps[e->cur_tap].bend), kt = fm_maxf(1e-4f, e->p.keyTime);
         e->keyMul = fm_minf(iv * 0.5f, fm_maxf(1.0f, kt / WC_KEY_MIN));
     } else
         e->keyMul = 1.0f;
@@ -493,10 +495,14 @@ static void key_to(wc_engine *e, float note)
                                                  * 1 s with CHIFF off: the key noise swelled over a second and
                                                  * hissed on for ten, after every slurred note) */
     }
-    e->taps[best].note = note, e->taps[best].target = 1.0f, e->taps[best].d = -1.0f, e->taps[best].d_inc = 0.0f;
+    e->taps[best].note = note, e->taps[best].bend = bend, e->taps[best].target = 1.0f, e->taps[best].d = -1.0f, e->taps[best].d_inc = 0.0f;
     e->cur_tap = (int32_t)best, e->noteAge = 0.0f;
 }
 
+/* the note and the bend (semitones). The bend moves the sounding tap only: a tap fading out keeps the bend it had.
+ * (0.22: the bend was the horn's, every tap's: the legato glide keys a new note bent back to the old one, -23
+ * semitones say, and the old tap, still ringing as it faded, leapt as far within a control period: a click on every
+ * glided note, ARP at GATE 100%, mono legato) */
 void wc_set_pitch(wc_engine *e, float note, float bend)
 {
     e->bend_semis = bend;
@@ -507,10 +513,10 @@ void wc_set_pitch(wc_engine *e, float note, float bend)
         return;
     }
     if (e->cur_tap >= 0 && fm_fabsf(note - e->taps[e->cur_tap].note) <= 0.5f) {
-        e->taps[e->cur_tap].note = note;
+        e->taps[e->cur_tap].note = note, e->taps[e->cur_tap].bend = bend;
         return;
     }
-    key_to(e, note);
+    key_to(e, note, bend);
 }
 void wc_set_gate(wc_engine *e, int on) { e->tongue_target = on && !e->above ? 1.0f : 0.0f; }
 void wc_set_breath(wc_engine *e, float b) { e->breath = fm_clampf(b, 0.0f, 1.0f); }
@@ -524,7 +530,7 @@ void wc_note_on(wc_engine *e, int note)
         e->tongue_target = 0.0f;
         return;
     }
-    key_to(e, (float)note);
+    key_to(e, (float)note, e->bend_semis);
     e->tongue_target = 1.0f;
 }
 void wc_note_off(wc_engine *e, int note)

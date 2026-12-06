@@ -736,10 +736,31 @@ static void xr_watch(void)               /* main loop: the xruns that came withi
     }
 }
 static void app_render_(int32_t *lr, uint32_t n, uint32_t master_q12);
+#ifdef PLAT_HOST
+/* (0.22, host checks) the output's sharpest corner since clickreset: the largest second difference of the left channel
+ * (|x[i] - 2 x[i-1] + x[i-2]|, the output's units): a click is a corner far sharper than the sound around it (expect
+ * click) */
+static int32_t ck_x1, ck_x2;
+static uint32_t ck_max;
+static void click_meter(const int32_t *lr, uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        int32_t x = lr[2u * i], d = x - 2 * ck_x1 + ck_x2;
+        uint32_t a = (uint32_t)(d < 0 ? -d : d);
+        if (a > ck_max)
+            ck_max = a;
+        ck_x2 = ck_x1, ck_x1 = x;
+    }
+}
+#endif
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     uint32_t t0 = plat_ticks24(), us, pct, budget = n * 1000000u / 44100u;
     app_render_(lr, n, master_q12);
+#ifdef PLAT_HOST
+    click_meter(lr, n);
+#endif
     us = (plat_ticks24() - t0) / PLAT_TICKS_PER_US;
     pct = budget ? us * 100u / budget : 0u;
     if (rt_marked) {                     /* a change of sound: both start over */
@@ -4941,6 +4962,10 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         printf(plat_store_save(OBJ_SETTINGS, &o, sizeof o) ? "fail\n" : "ok\n");
         return 1;
     }
+    if (!strcmp(cmd, "clickreset")) {    /* (0.22) the click meter from here (expect click) */
+        ck_max = 0;
+        return 1;
+    }
     if (strcmp(cmd, "flood"))
         return 0;
     n = (uint32_t)atoi(a);
@@ -5244,6 +5269,10 @@ int app_expect(const char *what, int *got)
         *got = (int)synth_core_pct(1);
     else if (!strcmp(what, "horns_on"))
         *got = (int)synth_wind_sounding();
+#ifdef PLAT_HOST
+    else if (!strcmp(what, "click"))     /* (0.22) the sharpest corner since clickreset (click_meter) */
+        *got = (int)ck_max;
+#endif
     else if (!strcmp(what, "morph"))
         *got = (int)synth_param(SP_MORPH);
     else if (!strcmp(what, "mmod"))
