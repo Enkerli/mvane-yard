@@ -859,6 +859,12 @@ static rec_ring hist;
 static rec_take take;                   /* a capture (in the history, locked) or a saved take (in the flash) */
 static rec_player player;
 static uint8_t take_dirty;
+static uint8_t take_save_failed;       /* the last autosave's flash write failed: wait for a change or SAVE */
+/* The recording changed: the slot no longer holds it, and a write that failed for the old one may succeed for this */
+static void take_changed(void)
+{
+    take_dirty = 1, take_save_failed = 0;
+}
 static uint8_t ch_notes[16];             /* notes sounding per channel (out): the MPE allocator's view */
 static uint32_t ch_free_at[16];
 static uint8_t knob[SP_N];               /* the knobs as the panel last sent them */
@@ -1795,7 +1801,7 @@ static void arr_tick(void)               /* app_frame: a chunk at a time */
     arrg.busy = 0, arrg.sec = arrg.want;
     if (arrg.ver >= arr_tk.nver)
         arrg.ver = 0;
-    take_dirty = 1;                      /* (the slot does not hold this yet: SAVE keeps it) */
+    take_changed();                      /* (the slot does not hold this yet: SAVE keeps it) */
     t[0] = 0;
     text_cat(t, ARR_SEC_N[arrg.sec]);
     text_cat(t, arr_tk.nver > 1u ? ": VERSIONS 1-" : ": ONE VERSION");
@@ -2503,7 +2509,7 @@ static void capture(uint32_t gap)
         app_say("HISTORY", "EMPTY");
         return;
     }
-    take_dirty = 1;
+    take_changed();
     arr_forget();
     time_text(take.duration_ms, t);
     app_say(gap ? "PHRASE" : "ALL", t);
@@ -2572,7 +2578,7 @@ static void ov_undo(void)                /* REC held while a take loops: the tak
         ov.layers--;
     if (take.ring)
         hist.lock = take.start, hist.locked = 1;
-    take_dirty = 1;
+    take_changed();
     take_play(plat_ms());
     app_say("UNDO", "LAYER GONE");
 }
@@ -2593,7 +2599,7 @@ static int ov_pass_end(uint32_t b)
             take = nt;
             arr_forget();
             ov_lock();
-            take_dirty = 1, got = 1;
+            take_changed(), got = 1;
             if (ov.layers < 99u)
                 ov.layers++;
             int_text(ov.layers, t);
@@ -4705,15 +4711,16 @@ void app_ui_init(void)
  * computer, and not saved yet, is kept in its slot by itself once the playing rests: nothing playing, no overdub,
  * the history asleep (SLEEP_MS without a note). A flash write silences the sound while it erases (fm1-base), so it
  * waits for silence; SAVE while the recording plays asks for the same, at its end. A write that fails is not
- * retried until the recording changes again */
-static uint8_t take_save_failed;
+ * retried by itself (each try silences the sound), but a change to the recording (take_changed) or a SAVE does
+ * retry it. Until 2026-12 nothing cleared the failure but a SAVE while stopped, so autosave stayed off for the
+ * slot, and a SAVE while playing was ignored */
 static void take_autosave(uint32_t now)
 {
     if (!take_dirty) {
         take_save_failed = 0, take_pending = 0;
         return;
     }
-    if (player.playing || ov.on || ov.armed || take_save_failed || !MVY_TAKE_FLASH)
+    if (player.playing || ov.on || ov.armed || (take_save_failed && !take_pending) || !MVY_TAKE_FLASH)
         return;
     if (take_pending || (rec_sleeping(&hist, now) && !arr_heard())) {   /* (0.21: an arrangement only by SAVE) */
         char n[4] = {(char)('1' + set.slot), 0, 0, 0};
