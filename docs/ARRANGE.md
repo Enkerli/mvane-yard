@@ -110,7 +110,8 @@ The suite's wind-controller player: "plays a line and hears a section ... live .
 whole phrase at once, so this first version is call and response: play, then hear it arranged. A truly live one
 (note by note) comes after.
 
-**On the panel** (RECORDINGS, the SEQ layer, whose K3 and K4 were free):
+**On the panel** (RECORDINGS, the SEQ layer on the PLAY page, whose K3 and K4 were free; on the SOUND page, SEQ is
+TUNING):
 
 1. Record a line over chords: both at once (the chords on the keys, the line from a wind controller over USB MIDI),
    or the chords first, looped, and the line overdubbed over them. REC keeps it, as always.
@@ -118,7 +119,15 @@ whole phrase at once, so this first version is call and response: play, then hea
    last. The recording is split into its line and chords and arranged in three versions, a chunk of 16 line notes a
    screen frame; the screen says ARRANGED, SOLI: VERSIONS 1-3.
 3. **PLAY**: the section plays the recording, through the current sound and out over MIDI, each part on its own
-   channel (MIDI channels 2 to 6, the first MPE members: with MPE OUT on, a part a track in a DAW, as the plugin does).
+   channel from MIDI channel 2, the first MPE member, top part first (with MPE OUT on, a part a track in a DAW, as the
+   plugin does; with it off, every part goes out on channel 1):
+
+   | SECTION | Channel 2 | 3 | 4 | 5 | 6 |
+   | --- | --- | --- | --- | --- | --- |
+   | SOLI | alto 1 (the lead) | alto 2 | tenor 1 | tenor 2 | baritone |
+   | QUARTET | tenor | lead | baritone | bass | |
+   | CHOIR | soprano (the lead) | alto | tenor | bass | |
+
    The line's breath, expression and pressure go to every part (the section breathes with the player); its pitch
    bend to the lead only. The chords' own notes are left out: the section plays them now.
 4. **K4 VERSION**: 1 to 3, at once, even while it plays (the line note sounding is struck again in the new version),
@@ -170,7 +179,7 @@ while arranged, SAVE (the taste learned), a restart (the section in the slot, th
 the record now 732 bytes, magic "MVA?"; 0.19 and 0.20's 536-byte record is read and moved on, by the FM-1, the
 VIBE port and the page). One taste for every section, as the suite keeps it.
 
-**Tuned** (0.22-dev, [INTONATION.md](INTONATION.md)): with TUNING set to JUST, each part, as the section strikes,
+**Tuned** (0.21-dev, [INTONATION.md](INTONATION.md)): with TUNING set to JUST, each part, as the section strikes,
 is bent before its note to the chord under the line note, read as one harmonic series from the chord before (a part
 held over keeps its pitch). `art_play_tune` turns it on; the app sends each bend to the synths and to MPE OUT in
 their own ranges (`art_bend_fn`).

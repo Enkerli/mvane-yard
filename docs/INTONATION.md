@@ -1,4 +1,4 @@
-# Adaptive intonation on the FM-1: TUNING (0.22-dev)
+# Adaptive intonation on the FM-1: TUNING (0.21-dev)
 
 The suite's adaptive just intonation, on the FM-1. The design, its rules and the maintainer's examples are in the
 suite's [docs/INTONATION.md](https://github.com/Enkerli/music-suite/blob/main/docs/INTONATION.md); this page is what

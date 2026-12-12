@@ -165,8 +165,8 @@ footer button { font-size: 13px; padding: 3px 9px; }
         <li>HOME switches the knobs between PLAY (QUANT, KEY, SCALE, GLIDE) and SOUND (the sound's own); on SOUND, EDIT edits
           the sound (SAVE keeps it as yours) and GLO sets the output (PHONES MAX).</li>
         <li>EDIT on PLAY: the voicing, how many voices, the bass, the quality bank; FX: a Clipper sound's sends; GLO: the
-          play mode, USB audio, MPE out, the bend range; SEQ: the recording's slot, LOOP, and the arranger (SECTION, VERSION: the recording for a sax soli, a
-          barbershop quartet or a choir); SEL: the scale by its number.</li>
+          play mode, USB audio, MPE out, the bend range; SEQ: on the PLAY page, the recording's slot, LOOP, and the arranger (SECTION, VERSION: the recording for a
+          sax soli, a barbershop quartet or a choir), and on the SOUND page, TUNING; SEL: the scale by its number.</li>
         <li>The bottom line: the CPU's load, missed deadlines (XR), the sound's load (EZ, HRD).</li>
       </ul>
     </details>
@@ -200,7 +200,7 @@ footer button { font-size: 13px; padding: 3px 9px; }
   <section class="card" id="takeCard" hidden>
     <h2>Recordings</h2>
     <div class="slots" id="slots" role="group" aria-label="Recording slots"></div>
-    <div class="meta" id="takeMeta">No recording saved in this slot yet: on the FM-1, SEQ or HOME to it, REC, then SAVE.</div>
+    <div class="meta" id="takeMeta">No recording saved in this slot yet: on the FM-1, SEQ (PLAY page) and SELECT to it, REC, then SAVE.</div>
     <canvas id="roll" width="1400" height="360" aria-label="The recording as a piano roll"></canvas>
     <div class="row">
       <button id="getMid" type="button" disabled>Download as MIDI</button>
@@ -210,7 +210,7 @@ footer button { font-size: 13px; padding: 3px 9px; }
       <button id="reload" type="button">Read again</button>
       <label class="btn">Send a MIDI or .mvt file to this slot<input id="put" type="file" accept=".mid,.midi,.mvt"></label>
     </div>
-    <p class="note">The FM-1 keeps eight recordings: SEQ and HOME pick the slot, SAVE keeps the recording there.
+    <p class="note">The FM-1 keeps eight recordings: SEQ on the PLAY page and SELECT pick the slot, SAVE keeps the recording there.
       <b>Download all</b> gives every slot at once, in a ZIP: each recording as MIDI, as MIDI with MPE channels, and as
       .mvt. A MIDI file sent to a slot becomes the recording PLAY plays in it: its
       notes, controllers, pressure and bend, all tracks merged (30,000 events at most). <b>Download as MIDI</b> puts
@@ -541,7 +541,7 @@ function show() {
   const c = $("roll"), g = c.getContext("2d"), css = getComputedStyle(document.documentElement);
   g.clearRect(0, 0, c.width, c.height);
   $("getMid").disabled = $("getMpe").disabled = $("getMvt").disabled = !take;
-  if (!take) { $("takeMeta").textContent = "No recording saved in this slot yet: on the FM-1, SEQ or HOME to it, REC, then SAVE."; return; }
+  if (!take) { $("takeMeta").textContent = "No recording saved in this slot yet: on the FM-1, SEQ (PLAY page) and SELECT to it, REC, then SAVE."; return; }
   const notes = notesOf(take.events, take.duration), dur = Math.max(1, take.duration);
   const lo = Math.min(...notes.map((n) => n.note), 60) - 2, hi = Math.max(...notes.map((n) => n.note), 72) + 2;
   const s = Math.round(dur / 1000), chans = new Set(notes.map((n) => n.ch)).size;
