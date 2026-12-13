@@ -2,7 +2,7 @@
 // The suite's chord dictionary for the FM-1's chord detection (core/arrtake.c), and test vectors made by the suite's
 // own detection (music-suite packages/theory, detectChordFromPcs), which is the reference:
 //   (cd ../music-suite && npm run build-packages)      # read from its dist/
-//   node tools/gen_chord_dict.mjs [path/to/music-suite]    (default ../music-suite, or $MUSIC_SUITE)
+//   node tools/gen_chord_dict.mjs [path/to/music-suite]    (default ../mtilt-suite or ../music-suite, or $MTILT_SUITE)
 // writes:
 //   core/chord_dict.h       every quality the detection can report: its pitch classes as a 12-bit mask (bit 0 the
 //                           root) and its size, sorted by mask (the suite's first entry for a mask, as its index keeps)
@@ -10,11 +10,12 @@
 //                           detects from each: the root and the quality's mask, or nothing
 // The detection names a chord by its quality's place in the table: the suite's display names are all different (the
 // script checks), so two frames share a name exactly when they share a root, a quality and the extra notes.
-import { writeFileSync } from "node:fs";
+import { writeFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
-const suite = resolve(process.argv[2] || process.env.MUSIC_SUITE || resolve(here, "../../music-suite"));
+const suite = resolve(process.argv[2] || process.env.MTILT_SUITE || process.env.MUSIC_SUITE
+  || [resolve(here, "../../mtilt-suite"), resolve(here, "../../music-suite")].find((p) => existsSync(p)) || resolve(here, "../../music-suite"));
 const T = await import(pathToFileURL(resolve(suite, "packages/theory/dist/index.js")).href);
 
 const mod12 = (p) => ((p % 12) + 12) % 12;

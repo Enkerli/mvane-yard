@@ -5,7 +5,8 @@
 # suite's engine changes:  sh tools/sync_upi.sh [path/to/music-suite]
 set -eu
 cd "$(dirname "$0")/.."
-SUITE=${1:-${MUSIC_SUITE:-../music-suite}}
+SUITE=${1:-${MTILT_SUITE:-${MUSIC_SUITE:-}}}
+if [ -z "$SUITE" ]; then SUITE=../mtilt-suite; [ -d "$SUITE" ] || SUITE=../music-suite; fi
 SRC="$SUITE/packages/upi/src"
 REV=$(git -C "$SUITE" rev-parse --short HEAD 2>/dev/null || echo unknown)
 mkdir -p web/lib/upi

@@ -2,15 +2,16 @@
 // Test vectors for the FM-1's adaptive intonation (core/intone.c), made by the suite's own engine (music-suite
 // packages/theory, intonation.ts), which is the reference:
 //   (cd ../music-suite && npm run build-packages)      # read from its dist/
-//   node tools/gen_intone_vectors.mjs [path/to/music-suite]    (default ../music-suite, or $MUSIC_SUITE)
+//   node tools/gen_intone_vectors.mjs [path/to/music-suite]    (default ../mtilt-suite or ../music-suite, or $MTILT_SUITE)
 // writes core/intone_vectors.h: chords alone (every quality of the suite's dictionary, on two roots, under each
 // setting of the seventh rule) and progressions (random qualities and roots, some notes held into the next chord),
 // each step with what the suite reads: the fundamental, the level, and every pitch class's offset in that context.
-import { writeFileSync } from "node:fs";
+import { writeFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
-const suite = resolve(process.argv[2] || process.env.MUSIC_SUITE || resolve(here, "../../music-suite"));
+const suite = resolve(process.argv[2] || process.env.MTILT_SUITE || process.env.MUSIC_SUITE
+  || [resolve(here, "../../mtilt-suite"), resolve(here, "../../music-suite")].find((p) => existsSync(p)) || resolve(here, "../../music-suite"));
 const T = await import(pathToFileURL(resolve(suite, "packages/theory/dist/index.js")).href);
 
 const mod12 = (p) => ((p % 12) + 12) % 12;

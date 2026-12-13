@@ -2,18 +2,19 @@
 // Arranger test vectors for core/arrange.c, made by the suite's own engine (music-suite packages/arrange), which is
 // the reference:
 //   (cd ../music-suite && npm run build-packages)      # the engine is read from its dist/
-//   node tools/gen_arrange_vectors.mjs [path/to/music-suite]   (default ../music-suite, or $MUSIC_SUITE)
+//   node tools/gen_arrange_vectors.mjs [path/to/music-suite]   (default ../mtilt-suite or ../music-suite, or $MTILT_SUITE)
 // writes core/arrange_vectors.h. Each case is a phrase (chords and a melody) for a section, with:
 //   - every note's candidates (their notes, technique and cost under the default weights), in the suite's order;
 //   - the chosen path, its cost and feature totals, and each note's runner-up and what decided against it;
 //   - for some cases, three versions (seeded) and the weights after learning from a pick among them.
 // Phrases: the spec's three test phrases (docs/ARRANGE.md §13), the barbershop and chorale test lines, and melodies
 // from the suite's melody generator over a few progressions, so the cases are lines the arranger will really see.
-import { writeFileSync } from "node:fs";
+import { writeFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
-const suite = resolve(process.argv[2] || process.env.MUSIC_SUITE || resolve(here, "../../music-suite"));
+const suite = resolve(process.argv[2] || process.env.MTILT_SUITE || process.env.MUSIC_SUITE
+  || [resolve(here, "../../mtilt-suite"), resolve(here, "../../music-suite")].find((p) => existsSync(p)) || resolve(here, "../../music-suite"));
 const imp = (p) => import(pathToFileURL(resolve(suite, p)).href);
 const A = await imp("packages/arrange/dist/index.js");
 const { generateMelody } = await imp("packages/melody/dist/index.js");
