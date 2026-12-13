@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // UPI test vectors for core/upi.c, made by the suite's JS engine (music-suite packages/upi), which is the reference:
-//   node tools/gen_upi_vectors.mjs [path/to/music-suite]   (default ../mtilt-suite or ../music-suite, or $MTILT_SUITE)
+//   node tools/gen_upi_vectors.mjs [path/to/mtilt-suite]   (default ../mtilt-suite or ../music-suite, or $MTILT_SUITE)
 // writes core/upi_vectors.h. Each case: the text, whether it parses, its steps (leftmost the first) and its accent
 // pattern. Cases the device does not take (random, Barlow, ;N, LS, PD) are listed as errors on purpose.
 import { writeFileSync, existsSync } from "node:fs";

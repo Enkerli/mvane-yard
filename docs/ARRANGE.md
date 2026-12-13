@@ -58,8 +58,8 @@ by octaves when it doesn't fit the lead's range; a note that anticipates the nex
 (and `core/arrtake_test.c`, the playflow's, below):
 
 ```bash
-(cd ../music-suite && npm run build-packages)     # the engine is read from its dist/
-node tools/gen_arrange_vectors.mjs                # or pass music-suite's path, or set MUSIC_SUITE
+(cd ../mtilt-suite && npm run build-packages)     # the engine is read from its dist/
+node tools/gen_arrange_vectors.mjs                # or pass the suite's path, or set MTILT_SUITE
 make check
 ```
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Test vectors for the FM-1's adaptive intonation (core/intone.c), made by the suite's own engine (music-suite
 // packages/theory, intonation.ts), which is the reference:
-//   (cd ../music-suite && npm run build-packages)      # read from its dist/
-//   node tools/gen_intone_vectors.mjs [path/to/music-suite]    (default ../mtilt-suite or ../music-suite, or $MTILT_SUITE)
+//   (cd ../mtilt-suite && npm run build-packages)      # read from its dist/
+//   node tools/gen_intone_vectors.mjs [path/to/mtilt-suite]    (default ../mtilt-suite or ../music-suite, or $MTILT_SUITE)
 // writes core/intone_vectors.h: chords alone (every quality of the suite's dictionary, on two roots, under each
 // setting of the seventh rule) and progressions (random qualities and roots, some notes held into the next chord),
 // each step with what the suite reads: the fundamental, the level, and every pitch class's offset in that context.
