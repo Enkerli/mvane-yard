@@ -188,7 +188,7 @@ measured several ways (`make loud-report`). Next, by ear first:
     bass following it; and recordings keeping the chart's place.
 18. **WindCore in C** (from `Vane/WindCore/WindCore.h`): native first, compared with Vane's render; then on the FM-1
     as a mono WIND engine, single precision, judged by ear at one times the rate, probably on two cores.
-18b. **The arranger** (music-suite's, decided there 2026-12-04: "a C port of the core, and a 'playflow' firmware on
+18b. **The arranger** (mtilt-suite's, decided there 2026-12-04: "a C port of the core, and a 'playflow' firmware on
     the Hub"): a line played, a sax soli, barbershop quartet or SATB choir back, versions to pick from and a taste
     learned. **The core is done** (`core/arrange.c`, checked against the suite's engine: 29 phrases, no failures).
     **The playflow is built (0.21-dev)**: RECORDINGS' K3 SECTION and K4 VERSION arrange the recording in the slot,
@@ -220,7 +220,7 @@ In order, each to judge by ear on the FM-1:
    what it follows still sounds (a chord, a held key, the ARP's step at GATE 100%), and starts fresh when detached.
    `make glide-test` shows which sounds follow a note's own bend. Next: MIDI in's legato (an external controller's
    notes on one channel), by ear.
-5. **Progressions on the device** (M3, ProgGenie) and music-suite's voice leading in C.
+5. **Progressions on the device** (M3, ProgGenie) and mtilt-suite's voice leading in C.
 6. **Chord memory and pads** (M2b), **parameter locks and gestures** (M4), **a compact take** (thinned controllers).
 7. **The sound list curated**: engines dropped or folded (asked: variety over count), which frees flash and RAM.
 8. **CPU**: a per-bus effect gate (about 15% of a light sound back while playing), the hot engine code in RAM if the
@@ -336,12 +336,12 @@ order:
   Diosynth needs its own battery or a powered hub; while hosting, the computer's USB (audio, MIDI, files) is off.
 - **Document everything** (now: [MANUAL.md](MANUAL.md)).
 - **More discoverable UI** (soon): what each control does on screen when it is touched, the chord banks named.
-- **Smooth voice leading as in music-suite**: its reference is `packages/theory/src/voiceLeading.ts`, Tymoczko's
+- **Smooth voice leading as in mtilt-suite**: its reference is `packages/theory/src/voiceLeading.ts`, Tymoczko's
   minimal taxicab voice leading between pitch-class sets (the dynamic program over cyclic rotations, doublings
   allowed), with three modes in `packages/proggen/src/generate.js` `voiceProgression`: none (home position), loose
   (home position moved to the nearest register), strict (minimal taxicab motion). mvane yard's `core/chords` searches
   voicings within a style's limits and scores each note's distance to the previous chord's nearest: close in spirit to
-  strict, but not the same algorithm. To do: port voiceLeading.ts to C in core/ against music-suite's shared vectors
+  strict, but not the same algorithm. To do: port voiceLeading.ts to C in core/ against mtilt-suite's shared vectors
   (`vectors/voice-leading.json`), and offer the three modes.
 - **Submit to the FM-1 Firmware Hub**, eventually: <https://thefirmwarehub.com/submit/> (fm1.toml's install, repo and
   screenshot fields, a release build, firmware.json).
@@ -421,7 +421,7 @@ include. Bluetooth here means fm1-base's own stack (`ble_stack = "own"`) or none
 - Quantization as Coral Flower's: off, basic, full (the maintainer uses full): chord changes land on a grid of the internal or
   external clock.
 - A take replayed through other sounds: presets (M6) switchable while PLAY runs.
-- **Any pitch-class set by its number**, music-suite's convention (bit 0 the root, C major 2741 = `0xAB5`; the maintainer's
+- **Any pitch-class set by its number**, mtilt-suite's convention (bit 0 the root, C major 2741 = `0xAB5`; the maintainer's
   PCO is 1723, Noodling 1267): entered on the device, sent as a companion parameter, or read from the Exquis's scale
   files (`<SCALE ... m2="1" .../>`). 0.4 shows the current set's number on screen. More voicing styles
   (spread over three octaves, drop-2-and-4, bass an octave lower), strum and arpeggio from pressure or a knob.
@@ -596,7 +596,7 @@ Then, from the maintainer's list:
 
 ### M3: ProgGenie on the device
 - Port ProgGenie's engine to C in `core/proggen`: corpus transition tables (compact, in flash) and the curation
-  weights (`packages/proggen/src/curation.js` in music-suite). Phrases come out as chord events that
+  weights (`packages/proggen/src/curation.js` in mtilt-suite). Phrases come out as chord events that
   `harmony_voice_loop` voices for the whole loop, last chord to first included.
 - Keys pick or nudge the next chord; a thumbs-up or thumbs-down on a change updates its weight, kept in flash and
   shared with the plugin as a file.
@@ -645,7 +645,7 @@ Then, from the maintainer's list:
   thing in both by construction. Needed: VIBE's SDK or the `tools/fm1` converter (TheFirmwareHub), and a mapping
   from fm1-base's `plat.h` to `vibe_wasm_*`. fm1-base's browser emulator (`--web`) is already a WebAssembly build of
   the same app, which should make the mapping small.
-- Fallback: a plugin of our own around `core/` and `synth.c` in music-suite's plugin shells, next to Vane.
+- Fallback: a plugin of our own around `core/` and `synth.c` in mtilt-suite's plugin shells, next to Vane.
 - First attempt (2026-11-21) failed in TheFirmwareHub's converter: `tools/fm1/dinghy/libc/string.h` conflicts with
   `memset`, `memcpy` and `memcmp`. Those definitions are felucca-bsp's (`base/bsp/chip/libc.c`, with `unsigned n`
   where the converter's libc has `size_t`), not mvane's: mvane never declared `memcmp`. Since 0.3, `core/` declares
@@ -679,7 +679,7 @@ Then, from the maintainer's list:
 
 ### M10: a wind controller straight into the FM-1 (2026-11-28)
 The FM-1 hosts the Diosynth over USB (GLO, SELECT: HOST), so what the suite's Breath Router does on a computer can
-happen here. `core/wind.c` is the router's core in portable C (from music-suite `examples/breath-router/src/router.ts`,
+happen here. `core/wind.c` is the router's core in portable C (from mtilt-suite `examples/breath-router/src/router.ts`,
 the same stages and tests: `make check` runs `wind_test`): dropout filter, deadzone and curve, dequantize, one or two
 smoothing stages, lip gate, dropped duplicate CCs (the Dio's CC11), a 14-bit source (CC2 + CC34), key delay for
 fingering flubs, and bend from bite or lip (rest point, deadzone, travel each way, curve, semitones up and down, as
@@ -719,7 +719,7 @@ playground, a schoolyard. This synth is meant for playful exploration, and *yard
 to the image, yet does not disturb it.
 
 ### M11: tuning and intonation (proposed, 2026-12-03)
-The suite's proposal, [TUNING.md](https://github.com/Enkerli/music-suite/blob/main/docs/TUNING.md), keeps the
+The suite's proposal, [TUNING.md](https://github.com/Enkerli/mtilt-suite/blob/main/docs/TUNING.md), keeps the
 reference pitch, the tuning system and intonation in context apart. Here, in order of effort:
 - **Clipper's TUNING on a layer**: the system, ROOT, A4 (built in `app/clipper/src/voice.c`; mvane yard's panel does
   not reach it). A `.scl` sent from the page for USER.

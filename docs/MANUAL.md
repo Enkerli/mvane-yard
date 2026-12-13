@@ -72,7 +72,7 @@ you would not have thought to pick, with the name on the screen when you land on
 - **A recording** plays in the scale set now: loop a phrase played in MAJOR and dial other numbers while it plays;
   each note moves to the same degree of the new scale.
 
-**Where the numbers come from.** The same numbering runs through the [Music Suite](https://github.com/Enkerli/music-suite)'s
+**Where the numbers come from.** The same numbering runs through the [MTILT Suite](https://github.com/Enkerli/mtilt-suite)'s
 tools ([docs/CONTEXT.md](CONTEXT.md)), and [Ian Ring's list](https://ianring.com/musictheory/scales/) describes all
 4096 sets by the same numbers: their names, their modes, which of them are scales in the usual sense. The page's
 scale editor ticks notes and shows the number, or the other way round. The reference is under
@@ -260,7 +260,7 @@ with SPREAD up), not with the sounds' own glide it had then.
 
 ### Scales: pitch-class sets
 
-**A scale is a number**, 0 to 4095, as in the Music Suite: each of the twelve semitones above the key is a bit (the
+**A scale is a number**, 0 to 4095, as in the MTILT Suite: each of the twelve semitones above the key is a bit (the
 key 1, a semitone up 2, a whole tone up 4 ... the major seventh 2048), and the scale is their sum. C major is 2741
 (1 + 4 + 16 + 32 + 128 + 512 + 2048), the minor 1453, the whole-tone scale 1365, the chromatic 4095. The key is
 always in: an even number plays as the next odd one. SEL's layer shows the number, its name when it has one, and the
