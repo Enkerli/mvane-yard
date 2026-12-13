@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Arranger test vectors for core/arrange.c, made by the suite's own engine (music-suite packages/arrange), which is
 // the reference:
-//   (cd ../music-suite && npm run build-packages)      # the engine is read from its dist/
-//   node tools/gen_arrange_vectors.mjs [path/to/music-suite]   (default ../mtilt-suite or ../music-suite, or $MTILT_SUITE)
+//   (cd ../mtilt-suite && npm run build-packages)      # the engine is read from its dist/
+//   node tools/gen_arrange_vectors.mjs [path/to/mtilt-suite]   (default ../mtilt-suite or ../music-suite, or $MTILT_SUITE)
 // writes core/arrange_vectors.h. Each case is a phrase (chords and a melody) for a section, with:
 //   - every note's candidates (their notes, technique and cost under the default weights), in the suite's order;
 //   - the chosen path, its cost and feature totals, and each note's runner-up and what decided against it;

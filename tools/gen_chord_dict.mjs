@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The suite's chord dictionary for the FM-1's chord detection (core/arrtake.c), and test vectors made by the suite's
 // own detection (music-suite packages/theory, detectChordFromPcs), which is the reference:
-//   (cd ../music-suite && npm run build-packages)      # read from its dist/
-//   node tools/gen_chord_dict.mjs [path/to/music-suite]    (default ../mtilt-suite or ../music-suite, or $MTILT_SUITE)
+//   (cd ../mtilt-suite && npm run build-packages)      # read from its dist/
+//   node tools/gen_chord_dict.mjs [path/to/mtilt-suite]    (default ../mtilt-suite or ../music-suite, or $MTILT_SUITE)
 // writes:
 //   core/chord_dict.h       every quality the detection can report: its pitch classes as a 12-bit mask (bit 0 the
 //                           root) and its size, sorted by mask (the suite's first entry for a mask, as its index keeps)
