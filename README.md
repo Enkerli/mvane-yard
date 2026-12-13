@@ -2,7 +2,7 @@
 
 A custom firmware for the M-VAVE FM-1, on [fm1-base](https://github.com/charlesvestal/fm1-base). See
 [docs/MANUAL.md](docs/MANUAL.md) for how to play it, [docs/ROADMAP.md](docs/ROADMAP.md) for where it is going,
-[docs/CONTEXT.md](docs/CONTEXT.md) for how it fits with the [Music Suite](https://github.com/Enkerli/music-suite) (Vane, ProgGenie, Serpe), and
+[docs/CONTEXT.md](docs/CONTEXT.md) for how it fits with the [MTILT Suite](https://github.com/Enkerli/mtilt-suite) (Vane, ProgGenie, Serpe), and
 [CREDITS.md](CREDITS.md) for whose work it builds on: Coral Flower's chord mode, Clipper's synth, fm1-base.
 
 **What it is (0.20):** a lead, bass and chord instrument for the FM-1.

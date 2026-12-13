@@ -1,7 +1,7 @@
 # Adaptive intonation on the FM-1: TUNING (0.21-dev)
 
 The suite's adaptive just intonation, on the FM-1. The design, its rules and the maintainer's examples are in the
-suite's [docs/INTONATION.md](https://github.com/Enkerli/music-suite/blob/main/docs/INTONATION.md); this page is what
+suite's [docs/INTONATION.md](https://github.com/Enkerli/mtilt-suite/blob/main/docs/INTONATION.md); this page is what
 the firmware does with it, where it lives on the panel, what it costs, and what is not done yet.
 
 ## In a sentence
@@ -81,7 +81,7 @@ nothing would bend them again. A channel a tuned chord left bent goes straight w
 
 - `core/intone.c` is the suite's engine in C99, single precision, no allocation. `make check` runs
   `core/intone_test.c`: the harmonic tables against libm, the maintainer's examples by name, and 2,946 steps against
-  the suite's own answers (`core/intone_vectors.h`, made by `tools/gen_intone_vectors.mjs` from music-suite's
+  the suite's own answers (`core/intone_vectors.h`, made by `tools/gen_intone_vectors.mjs` from mtilt-suite's
   `packages/theory`): every chord quality alone, on two roots, under each setting, and 240 progressions of 8 chords
   with random held notes. **0 differ; the worst offset is 0.0002 cent.**
 - `core/arrtake_test.c` plays a tuned arrangement and checks the MIDI it emits, under each setting: every part's

@@ -49,7 +49,7 @@ strings by Emilie Gillet, MIT), the PHASE engine's waveforms (CrispyZebra by Leo
 
 ## The maintainer's own
 
-The harmony and voice-leading ideas come from the [music-suite](https://github.com/Enkerli/music-suite) and
+The harmony and voice-leading ideas come from the [mtilt-suite](https://github.com/Enkerli/mtilt-suite) and
 ProgGenie (see [docs/CONTEXT.md](docs/CONTEXT.md)); the maintainer's pitch-class sets PCO and Noodling come from their Exquis
 layouts; the PAIRS voicing (3rd and 7th under root and 5th) is how the maintainer voices sevenths.
 

@@ -3,7 +3,7 @@
 **One line in, a section out.** You play a melody; it comes back as a sax soli, a barbershop quartet or an SATB
 choir, every note voiced, the whole phrase chosen at once. Then it offers versions, and your picks teach it a taste.
 
-This is music-suite's arranger (its [docs/ARRANGE.md](https://github.com/Enkerli/music-suite/blob/main/docs/ARRANGE.md),
+This is mtilt-suite's arranger (its [docs/ARRANGE.md](https://github.com/Enkerli/mtilt-suite/blob/main/docs/ARRANGE.md),
 the package `@enkerli/arrange`) ported to C for the FM-1. The suite decided the order on 2026-12-04: barbershop,
 counterpoint, SATB, the plugin, then "the FM-1: a C port of the core, and a 'playflow' firmware on the Hub".
 
