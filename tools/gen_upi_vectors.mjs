@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // UPI test vectors for core/upi.c, made by the suite's JS engine (music-suite packages/upi), which is the reference:
-//   node tools/gen_upi_vectors.mjs [path/to/music-suite]   (default ../music-suite, or $MUSIC_SUITE)
+//   node tools/gen_upi_vectors.mjs [path/to/music-suite]   (default ../mtilt-suite or ../music-suite, or $MTILT_SUITE)
 // writes core/upi_vectors.h. Each case: the text, whether it parses, its steps (leftmost the first) and its accent
 // pattern. Cases the device does not take (random, Barlow, ;N, LS, PD) are listed as errors on purpose.
-import { writeFileSync } from "node:fs";
+import { writeFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
-const suite = resolve(process.argv[2] || process.env.MUSIC_SUITE || resolve(here, "../../music-suite"));
+const suite = resolve(process.argv[2] || process.env.MTILT_SUITE || process.env.MUSIC_SUITE
+  || [resolve(here, "../../mtilt-suite"), resolve(here, "../../music-suite")].find((p) => existsSync(p)) || resolve(here, "../../music-suite"));
 const { parseUPI, rotate, barlowTransform, shortLong } = await import(pathToFileURL(resolve(suite, "packages/upi/src/upi.js")).href);
 const { barlowIndispensabilityTable } = await import(pathToFileURL(resolve(suite, "packages/upi/src/rhythm.js")).href);
 const { parseProgressive, progressiveAt } = await import(pathToFileURL(resolve(suite, "packages/upi/src/progressive.js")).href);
