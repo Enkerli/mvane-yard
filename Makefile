@@ -2,7 +2,7 @@
 CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -Wsign-compare
 B = build/desktop
-.PHONY: cushn-cost loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost cushn-measure synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal windcore-golden windcore-replay take-level glide-test yard-factory
+.PHONY: clair-cmp cushn-cost loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost cushn-measure synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal windcore-golden windcore-replay take-level glide-test yard-factory
 check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test $(B)/upi_test $(B)/arrange_test $(B)/arrtake_test $(B)/intone_test
 	$(B)/harmony_demo
 	$(B)/rec_test
@@ -197,6 +197,13 @@ clp-rebalance:   # (0.17.1) every sound's level on the maintainer's playing (too
 	$(CC) -O2 -std=gnu99 -w -DPLAT_HOST -Iapp/clipper -Iapp/clipper/src -Iapp/clipper/gen -Iapp/clipper/hal tools/clp_trim.c -o $(B)/clp_trim -lm
 	$(B)/clp_trim fix app/clipper/gen/clp_trim.h
 	$(MAKE) loud-report
+
+SUITE ?= ../mtilt-suite
+clair-cmp:   # (0.22) CLAIR's C port against the suite's C++ (needs the suite beside, on a branch with packages/clair: SUITE=../mtilt-suite)
+	@mkdir -p $(B)
+	$(CC) -O2 -std=c99 -Wall -Wextra -Werror -DCL_WITH_BANK -Icore -Ibase/include -c core/clair.c -o $(B)/clair.o
+	$(CXX) -O2 -std=c++17 -Wall -I$(SUITE)/packages/clair/cpp -Icore -Ibase/include tools/clair_cmp.cpp $(B)/clair.o -o $(B)/clair_cmp
+	$(B)/clair_cmp
 
 windcore-golden:   # WindCore's output as one hash: the same before and after a change meant to keep the sound exactly
 	@mkdir -p $(B)

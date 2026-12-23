@@ -82,22 +82,35 @@ o.append("} wc_params;")
 o.append(f"#define WC_NPARAMS {len(names)}u")
 o.append("enum {" + ", ".join("WCP_" + n for n in names) + "};")
 o.append("static const wc_params WC_DEFAULTS = {" + ", ".join(fl(defaults[n]) for n in names) + "};")
+# (0.22) every per-note table holds one value below note WC_LO and another above WC_HI (Vane calibrated the horn's
+# range in between): only that span is kept, a note outside it reads the span's end, the same value. 7 KB of flash
+# back (for CLAIR), not a value changed: the check below fails the day a table varies outside the span
+LO, HI = 30, 100
+def span(v, what, fmt="%d"):
+    t = [fmt % x for x in v]             # (as the header writes them: the values the C reads)
+    assert all(x == t[LO] for x in t[:LO]) and all(x == t[HI] for x in t[HI:]), f"{what}: varies outside notes {LO}..{HI}"
+    return list(v)[LO:HI + 1]
+o.append(f"/* (0.22) each per-note table keeps notes WC_LO to WC_HI: below, it holds WC_LO's value, above WC_HI's (tools/\n"
+         f" * gen_windcore.py checks it); wc_ix(n) is a note's place */\n#define WC_LO {LO}\n#define WC_HI {HI}\n"
+         f"#define WC_SPAN (WC_HI - WC_LO + 1)\n"
+         f"static inline int32_t wc_ix(int32_t n) {{ return (n < WC_LO ? WC_LO : n > WC_HI ? WC_HI : n) - WC_LO; }}")
 o.append("/* per note: tuning (cents = c0 + c1 e + c2 e^2, e the square root of the embouchure), level, bell, floor */")
 for k, cn in (("kBaseCents", "WC_CENTS"), ("kBaseLoud", "WC_LOUD"), ("kBaseBend", "WC_BEND"), ("kBaseGain", "WC_GAIN"),
               ("kBellAdd", "WC_BELL_ADD"), ("kFloorAdd", "WC_FLOOR_ADD")):
-    o.append(f"static const float {cn}[128] = {{\n{arr(base[k], '%.4ff')}\n}};")
+    o.append(f"static const float {cn}[WC_SPAN] = {{\n{arr(span(base[k], cn, '%.4ff'), '%.4ff')}\n}};")
 o.append("/* the horn across the range: a multiplier per note, in Curve order (cutoff, lossRatio, coneBeta, chamber, baffle,\n"
          " * aperture, lay, embTrack, boreLoss) */\nenum { WC_CUTOFF, WC_LOSS_RATIO, WC_CONE_BETA, WC_CHAMBER, WC_BAFFLE, WC_APERTURE, WC_LAY, WC_EMB_TRACK,\n"
          "       WC_BORE_LOSS, WC_NCURVES };")
-o.append("static const float WC_CURVES[WC_NCURVES][128] = {")
+o.append("static const float WC_CURVES[WC_NCURVES][WC_SPAN] = {")
 for i in range(9):
-    o.append("  {\n" + arr(curves[i * 128:(i + 1) * 128]) + "\n  },")
+    o.append("  {\n" + arr(span(curves[i * 128:(i + 1) * 128], f"curve {i}", "%.5ff")) + "\n  },")
 o.append("};")
 o.append("/* a trimmed control at each end (0, then 1): cents and dB per note, in hundredths */")
-o.append("typedef struct { int16_t cents[128], gain[128]; } wc_trim;")
+o.append("typedef struct { int16_t cents[WC_SPAN], gain[WC_SPAN]; } wc_trim;")
 o.append("static const wc_trim WC_TRIMS[16] = {")
-for t in tr:
-    o.append("  {{\n" + arr(h100(t[:128]), "%d", 16) + "\n  }, {\n" + arr(h100(t[128:]), "%d", 16) + "\n  }},")
+for i, t in enumerate(tr):
+    o.append("  {{\n" + arr(span(h100(t[:128]), f"trim {i} cents"), "%d", 16) + "\n  }, {\n" +
+             arr(span(h100(t[128:]), f"trim {i} gain"), "%d", 16) + "\n  }},")
 o.append("};")
 o.append("/* the character's controls (Vane's windMouth, windBite ...): each 0..1 moves one field */")
 o.append("typedef struct { const char *id; uint8_t field, scale; int8_t trim; float lo, hi, def; } wc_control;")

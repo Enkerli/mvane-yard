@@ -63,8 +63,16 @@ extern const char *const SYNTH_ONSET_NAMES[SYNTH_ONSETS];
 #define SYNTH_TABLE_WIND 7u
 #define SYNTH_TABLE(v) ((v) * SYNTH_TABLES / 128u)
 #define SYNTH_TABLE_V(t) (((t) * 128u + 64u) / SYNTH_TABLES)   /* a choice's middle value */
-#define SYNTH_WIND(p) (SYNTH_TABLE((p)[SP_TABLE]) == SYNTH_TABLE_WIND)   /* a WINDCORE sound */
+/* (0.22) CLAIR, the suite's electric piano (core/clair.c, Clair EP 0.1, CC0): an engine of its own, its sounds marked
+ * by TABLE's very last value (127, inside WINDCORE's zone, which stores 120: a WINDCORE sound stays one). Its numbers on
+ * YARD's values (synth.c CL_FROM): RES Body, TONE Bell, WAVE Ratio (1 to 18, a quarter a step), DETUNE Stretch, SUB
+ * Strike, DECAY Decay, PLUCK Ring, REL Release, ATTACK Sustain, PW Shimmer, NOISE Space, FMODE Tremolo, MORPH Pressure,
+ * MORPH BY Breath; GLIDE, ONSET and LEVEL as YARD's. Its room's lines take WINDCORE's memory (never both at once) */
+#define SYNTH_CLAIR_V 127u
+#define SYNTH_CLAIR(p) ((p)[SP_TABLE] == SYNTH_CLAIR_V)
+#define SYNTH_WIND(p) (SYNTH_TABLE((p)[SP_TABLE]) == SYNTH_TABLE_WIND && !SYNTH_CLAIR(p))   /* a WINDCORE sound */
 #define SYNTH_WIND_V SYNTH_TABLE_V(SYNTH_TABLE_WIND)
+#define SYNTH_CLAIR_RATIO(v) (1.0f + 0.25f * (float)(((v) * 68u + 63u) / 127u))   /* WAVE as Clair's ratio, 1..18 */
 #define SYNTH_HORNS_MAX 4u
 #define SYNTH_HORNS(v) (1u + (v) * SYNTH_HORNS_MAX / 128u)        /* WAVE's value as HORNS, 1..4 */
 #define SYNTH_HORNS_V(h) ((((h) - 1u) * 128u + 64u) / SYNTH_HORNS_MAX)

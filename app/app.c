@@ -489,20 +489,23 @@ static uint8_t pfam[PL_MAX];
 static uint32_t plist_n;
 #define FAM_FAV 7u                       /* (0.17) FAVOURITES: the user's sounds marked so, before every family */
 #define FAM_WIND 8u                      /* (0.19) WINDCORE: its sounds, a family of their own after the EZ ones */
+#define FAM_CLAIR 9u                     /* (0.22) CLAIR: the electric piano's, after WINDCORE's */
 static uint32_t yard_fam(const synth_sound_t *y)   /* YARD's: mono a lead, PLUCK up a hit, else chords (all EZ);
                                                     * WINDCORE's, its own */
 {
     if (SYNTH_WIND(y->p))
         return FAM_WIND;
+    if (SYNTH_CLAIR(y->p))
+        return FAM_CLAIR;
     return y->mono ? 1u : y->p[SP_PLUCK] >= 64u ? 2u : 0u;
 }
 static const char *fam_name(uint32_t f)
 {
-    return f == FAM_FAV ? "FAVOURITES" : f == FAM_WIND ? "WINDCORE" : clp_family_name(f);
+    return f == FAM_FAV ? "FAVOURITES" : f == FAM_WIND ? "WINDCORE" : f == FAM_CLAIR ? "CLAIR" : clp_family_name(f);
 }
 static void plist_build(void)
 {
-    static const uint8_t ORDER[8] = {0, 1, 2, FAM_WIND, 3, 4, 5, 6};   /* (the families as PRESETS lists them) */
+    static const uint8_t ORDER[9] = {0, 1, 2, FAM_WIND, FAM_CLAIR, 3, 4, 5, 6};   /* (the families as PRESETS lists them) */
     uint32_t f, o, i, n = 0;
     for (i = 0; i < nyuser && n < PL_MAX; i++)   /* (each also in its own family, below) */
         if (yuser_fav[i])
@@ -510,7 +513,7 @@ static void plist_build(void)
     for (i = 0; i < ncuser && n < PL_MAX; i++)
         if (cuser_fav[i])
             pfam[n] = FAM_FAV, plist[n++] = (uint16_t)(PL_CUSER | i);
-    for (o = 0; o < 8u; o++) {
+    for (o = 0; o < 9u; o++) {
         f = ORDER[o];
         for (i = 0; i < SYNTH_NSOUNDS && n < PL_MAX; i++)
             if (yard_fam(&SYNTH_SOUNDS[i]) == f)
@@ -3093,6 +3096,17 @@ static const uint8_t WED_CC[YED_PAGES][4] = {{SYNTH_CC_MORPH, SYNTH_CC_MMOD, SYN
 static const char *const WED_N[YED_PAGES][4] = {{"MOUTH", "MOUTH STR", "EMBOUCHURE", "AIR"},
                                                 {"REED", "BODY", "BELL", "RESPONSE"},
                                                 {"CHIFF", "BLOOM", "VIBRATO", "HORNS"}, {"ONSET", "ONSET LVL", "LEVEL", "-"}};
+/* (0.22) CLAIR's own pages: the tone, the strike and the room, the touch, then ONSET and LEVEL (ENV: SUSTAIN DECAY
+ * RING RELEASE) */
+static const uint8_t CED_P[YED_PAGES][4] = {{SP_RES, SP_TONE, SP_WAVE, SP_DETUNE}, {SP_SUB, SP_PLUCK, SP_PW, SP_NOISE},
+                                            {SP_FMODE, SP_MORPH, SP_MMOD, SP_ATTACK}, {SP_ONSET, SP_ONSET_LVL, SP_LEVEL, SP_N}};
+static const uint8_t CED_CC[YED_PAGES][4] = {{SYNTH_CC_RES, SYNTH_CC_TONE, SYNTH_CC_WAVE, SYNTH_CC_DETUNE},
+                                             {SYNTH_CC_SUB, SYNTH_CC_PLUCK, SYNTH_CC_PW, SYNTH_CC_NOISE},
+                                             {SYNTH_CC_FMODE, SYNTH_CC_MORPH, SYNTH_CC_MMOD, SYNTH_CC_ATTACK},
+                                             {SYNTH_CC_ONSET, SYNTH_CC_ONSET_LVL, SYNTH_CC_LEVEL, 0}};
+static const char *const CED_N[YED_PAGES][4] = {{"BODY", "BELL", "RATIO", "STRETCH"}, {"STRIKE", "RING", "SHIMMER", "SPACE"},
+                                                {"TREMOLO", "PRESSURE", "BREATH", "SUSTAIN"},
+                                                {"ONSET", "ONSET LVL", "LEVEL", "-"}};
 static const uint8_t YENV_P[4] = {SP_ATTACK, SP_DECAY, SP_PLUCK, SP_REL};
 static const uint8_t YENV_CC[4] = {SYNTH_CC_ATTACK, SYNTH_CC_DECAY, SYNTH_CC_PLUCK, SYNTH_CC_REL};
 static const char *const YENV_N[4] = {"ATTACK", "DECAY", "PLUCK", "RELEASE"};
@@ -3189,10 +3203,35 @@ static void house_yard_turn(uint32_t i, int32_t e)
 
 /* (0.19) WINDCORE: YARD's values are its character's controls (synth.h); the names as the screen says them, those
  * it leaves alone "-" */
-static int wind_on(void) { return !clp_on() && SYNTH_TABLE(synth_param(SP_TABLE)) == SYNTH_TABLE_WIND; }   /* WINDCORE plays */
-static const char *yard_engine(void) { return wind_on() ? "WINDCORE" : "YARD"; }
+static int clair_on(void) { return !clp_on() && synth_param(SP_TABLE) == SYNTH_CLAIR_V; }   /* (0.22) CLAIR plays */
+static int wind_on(void)                 /* WINDCORE plays */
+{
+    return !clp_on() && SYNTH_TABLE(synth_param(SP_TABLE)) == SYNTH_TABLE_WIND && !clair_on();
+}
+static const char *yard_engine(void) { return wind_on() ? "WINDCORE" : clair_on() ? "CLAIR" : "YARD"; }
+static const uint8_t (*ed_p(void))[4] { return wind_on() ? WED_P : clair_on() ? CED_P : YED_P; }   /* EDIT's pages */
+static const uint8_t (*ed_cc(void))[4] { return wind_on() ? WED_CC : clair_on() ? CED_CC : YED_CC; }
+static const char *const (*ed_n(void))[4] { return wind_on() ? WED_N : clair_on() ? CED_N : YED_N; }
 static const char *yard_label(uint32_t w, const char *name)
 {
+    if (clair_on())                      /* (0.22) CLAIR: its numbers' names (synth.h); MORPH BY its BREATH, on ENV's
+                                          * page as SUSTAIN DECAY RING RELEASE */
+        switch (w) {
+        case SP_RES: return "BODY";
+        case SP_TONE: return "BELL";
+        case SP_WAVE: return "RATIO";
+        case SP_DETUNE: return "STRETCH";
+        case SP_SUB: return "STRIKE";
+        case SP_PLUCK: return "RING";
+        case SP_ATTACK: return "SUSTAIN";
+        case SP_PW: return "SHIMMER";
+        case SP_NOISE: return "SPACE";
+        case SP_FMODE: return "TREMOLO";
+        case SP_MORPH: return "PRESSURE";
+        case SP_MMOD: return "BREATH";
+        case SP_TABLE: return "-";
+        default: return name;
+        }
     if (!wind_on())
         return name;
     switch (w) {
@@ -3226,6 +3265,13 @@ static void yard_text(uint32_t w, char *val)   /* a YARD value as the screen say
         level_text(v ? (int32_t)v - 64 : 0, val);
     else if (w == SP_WAVE && wind_on())  /* (WINDCORE) HORNS */
         int_text((int32_t)SYNTH_HORNS(v), val);
+    else if (w == SP_WAVE && clair_on()) {   /* (CLAIR) RATIO: 1 to 18, in quarters */
+        uint32_t q = (v * 68u + 63u) / 127u;
+        static const char *const QN[4] = {"", ".25", ".5", ".75"};
+        int_text((int32_t)(1u + q / 4u), val);
+        text_cat(val, QN[q % 4u]);
+    } else if ((w == SP_FMODE || w == SP_WAVE) && clair_on())
+        int_text((int32_t)v, val);
     else if (w == SP_FMODE && wind_on()) /* (WINDCORE) REED */
         int_text((int32_t)v, val);
     else if (w == SP_WAVE)
@@ -3246,9 +3292,12 @@ static void yard_turn(uint32_t w, uint32_t cc, const char *name, int32_t e)   /*
     if (w == SP_WAVE && wind_on()) {     /* (WINDCORE) HORNS: 1 to 4, a turn a step */
         int32_t h = clamp((int32_t)SYNTH_HORNS(synth_param(w)) + (e > 0 ? 1 : -1), 1, (int32_t)SYNTH_HORNS_MAX);
         knob_set(w, cc, SYNTH_HORNS_V((uint32_t)h), name);
-    } else if (w == SP_FMODE && wind_on()) {   /* (WINDCORE) REED: a value as any */
+    } else if (w == SP_FMODE && (wind_on() || clair_on())) {   /* (WINDCORE) REED, (CLAIR) TREMOLO: a value as any */
         turn_knob(w, cc, e, name);
         return;
+    } else if (w == SP_WAVE && clair_on()) {   /* (CLAIR) RATIO: a quarter a turn */
+        int32_t q = clamp((int32_t)((synth_param(w) * 68u + 63u) / 127u) + (e > 0 ? 1 : -1), 0, 68);
+        knob_set(w, cc, ((uint32_t)q * 127u + 34u) / 68u, name);
     } else if (w == SP_ONSET) {                 /* ONSET: OFF and the ten, a turn a step (each one's middle value) */
         int32_t t = clamp((int32_t)SYNTH_ONSET(synth_param(w)) + (e > 0 ? 1 : -1), 0, (int32_t)SYNTH_ONSETS - 1);
         knob_set(w, cc, ((uint32_t)t * 128u + 64u) / SYNTH_ONSETS, name);
@@ -3297,9 +3346,9 @@ static void knob_info(uint32_t i, const char **label, char *val)
         yard_text(YENV_P[i], val);
     } else if (l == L_YEDIT) {           /* YARD's editing: its three pages, SELECT between */
         uint32_t pg = ui.yfx % YED_PAGES;
-        int w = wind_on();
-        *label = w ? WED_N[pg][i] : YED_N[pg][i];
-        yard_text(w ? WED_P[pg][i] : YED_P[pg][i], val);
+        int w = wind_on() || clair_on();
+        *label = ed_n()[pg][i];
+        yard_text(ed_p()[pg][i], val);
         if (i == 3u && pg == (w ? 3u : 2u)) {   /* (0.19) CORES: what the voices take on each core, % of the time */
             char x[8];
             *label = "CORES";
@@ -3592,10 +3641,7 @@ static void knob_turn(uint32_t i, int32_t e)
         harmony_changed();
     } else if (l == L_YEDIT) {           /* YARD's editing: its three pages */
         uint32_t pg = ui.yfx % YED_PAGES;
-        if (wind_on())
-            yard_turn(WED_P[pg][i], WED_CC[pg][i], WED_N[pg][i], e);
-        else
-            yard_turn(YED_P[pg][i], YED_CC[pg][i], YED_N[pg][i], e);
+        yard_turn(ed_p()[pg][i], ed_cc()[pg][i], ed_n()[pg][i], e);
         return;
     } else if (l == B_ENV) {             /* the envelope: Clipper's, or YARD's (recorded, its CCs) */
         if (clp_on()) {
@@ -4470,7 +4516,8 @@ static void draw(void)
         sound_layers_line(clp_sound_engine(clp_at()));
         cv_text(10, 44, &FONT_XS, "SELECT: NEXT PAGE   SAVE: KEEP THE SOUND", C_GRAY);
     } else if (lay == B_ENV) {           /* ENV: the envelope, every sound */
-        cv_text(10, 4, &FONT_S, clp_on() ? "ATTACK DECAY SUSTAIN RELEASE" : "ATTACK DECAY PLUCK RELEASE", C_WHITE);
+        cv_text(10, 4, &FONT_S, clp_on() ? "ATTACK DECAY SUSTAIN RELEASE" : clair_on() ? "SUSTAIN DECAY RING RELEASE"
+                                                                     : "ATTACK DECAY PLUCK RELEASE", C_WHITE);
         sound_layers_line(clp_on() ? clp_sound_engine(clp_at()) : yard_engine());
         cv_text(10, 44, &FONT_XS, "SAVE: KEEP THE SOUND", C_GRAY);
     } else if (lay == B_FX && clp_on()) {   /* FX: the sends, then SPACE and ROOM */
@@ -4488,7 +4535,9 @@ static void draw(void)
                                                    "3/4 ONSET, LEVEL", "4/4 TABLE MORPH"};
         static const char *const WPG[YED_PAGES] = {"1/4 PLAYER: MOUTH, AIR", "2/4 HORN: REED, BELL", "3/4 HANDS, LIFE, HORNS",
                                                    "4/4 ONSET, LEVEL"};
-        const char *const *PG = wind_on() ? WPG : YPG;
+        static const char *const CPG[YED_PAGES] = {"1/4 TONE: BODY, BELL", "2/4 STRIKE, RING, ROOM", "3/4 TOUCH, SUSTAIN",
+                                                   "4/4 ONSET, LEVEL"};   /* (0.22) CLAIR's */
+        const char *const *PG = wind_on() ? WPG : clair_on() ? CPG : YPG;
         char nx[32] = "NEXT: ";
         text_cat(nx, PG[(ui.yfx + 1u) % YED_PAGES] + 4);
         cv_text(10, 4, &FONT_S, PG[ui.yfx % YED_PAGES], C_WHITE);
@@ -5268,6 +5317,8 @@ int app_expect(const char *what, int *got)
         *got = (int)SYNTH_TABLE(synth_param(SP_TABLE));
     else if (!strcmp(what, "wind"))      /* (0.19) a WINDCORE sound plays */
         *got = wind_on();
+    else if (!strcmp(what, "clair"))     /* (0.22) a CLAIR sound plays */
+        *got = clair_on();
     else if (!strcmp(what, "horns"))     /* its HORNS, and the horns sounding */
         *got = (int)SYNTH_HORNS(synth_param(SP_WAVE));
     else if (!strcmp(what, "core1"))     /* (0.19) the voices' share of each core, % */

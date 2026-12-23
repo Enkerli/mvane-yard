@@ -1,0 +1,92 @@
+# CLAIR (0.22): the suite's electric piano (Clair EP 0.1, core/clair.c), an engine of its own with its six sounds in
+# its own family (CLAIR, after WINDCORE). A chord rings and falls silent after its release; EDIT's pages are its own.
+# app/build/host/mvane-yard_host app/tests/clair.txt app/build/host
+wait 600
+sound CLEARWATER
+wait 100
+expect clair 1
+expect wind 0
+expect family 9
+expect mono 0
+# a chord of four: it sounds
+midi 90 3C 64
+midi 90 40 64
+midi 90 43 64
+midi 90 47 64
+wait 300
+peakreset
+wait 200
+expect peak_db_min -40
+# a sixth and seventh note over it, with MPE pressure and a bend on a member channel
+midi 91 48 64
+midi D1 50 00
+midi E1 00 50
+midi 92 4C 50
+wait 300
+peakreset
+wait 100
+expect peak_db_min -40
+midi 80 3C 00
+midi 80 40 00
+midi 80 43 00
+midi 80 47 00
+midi 81 48 00
+midi 82 4C 00
+wait 3000
+peakreset
+wait 200
+expect peak_db_max -60
+# EDIT's first page is CLAIR's: BODY BELL RATIO STRETCH
+tap HOME
+wait 50
+press EDIT
+wait 50
+shot clair_edit.png
+turn K3 4
+release EDIT
+wait 50
+midi 90 3C 64
+wait 300
+peakreset
+wait 100
+expect peak_db_min -40
+midi 80 3C 00
+wait 50
+# the other five play
+sound VELVET
+wait 100
+expect clair 1
+midi 90 3C 64
+wait 300
+peakreset
+wait 100
+expect peak_db_min -40
+midi 80 3C 00
+sound POCKET_WIRE
+wait 100
+midi 90 30 7F
+wait 200
+peakreset
+wait 100
+expect peak_db_min -40
+midi 80 30 00
+sound AIR_CHOIR
+wait 100
+midi 90 48 50
+wait 300
+peakreset
+wait 100
+expect peak_db_min -40
+midi 80 48 00
+# back to WINDCORE: its horns play again from the memory CLAIR's room had
+sound HORN
+wait 100
+expect wind 1
+expect clair 0
+midi 90 3C 64
+wait 400
+peakreset
+wait 200
+expect peak_db_min -40
+midi 80 3C 00
+wait 2000
