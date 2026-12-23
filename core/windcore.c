@@ -51,20 +51,20 @@ static void pf_set(wc_params *p, uint32_t i, float v) { ((float *)p)[i] = v; }
 /* the per-note tuning and level: the base tables and the trims' weights (Vane's Character::rebuild, on the fly) */
 static float tune_cents(const wc_engine *e, int32_t n)
 {
-    float c = WC_CENTS[n] + (e->os == 1u ? (float)WC_OS1_CENTS[n] * 0.01f : 0.0f);   /* (one times the rate: its own) */
+    float c = WC_CENTS[wc_ix(n)] + (e->os == 1u ? (float)WC_OS1_CENTS[n] * 0.01f : 0.0f);   /* (one times the rate: its own) */
     uint32_t k;
     for (k = 0; k < 16u; k++)
         if (e->trim_w[k] != 0.0f)
-            c += e->trim_w[k] * (float)WC_TRIMS[k].cents[n] * 0.01f;
+            c += e->trim_w[k] * (float)WC_TRIMS[k].cents[wc_ix(n)] * 0.01f;
     return c;
 }
 static float gain_db(const wc_engine *e, int32_t n)
 {
-    float g = WC_GAIN[n] + (e->os == 1u ? (float)WC_OS1_GAIN[n] * 0.01f : 0.0f);
+    float g = WC_GAIN[wc_ix(n)] + (e->os == 1u ? (float)WC_OS1_GAIN[n] * 0.01f : 0.0f);
     uint32_t k;
     for (k = 0; k < 16u; k++)
         if (e->trim_w[k] != 0.0f)
-            g += e->trim_w[k] * (float)WC_TRIMS[k].gain[n] * 0.01f;
+            g += e->trim_w[k] * (float)WC_TRIMS[k].gain[wc_ix(n)] * 0.01f;
     return g;
 }
 
@@ -217,7 +217,11 @@ static float delay_for(const wc_engine *e, float f)
     return fm_maxf(2.0f, (2.0f * theta - filter_lag(e, wn) - e->p.reedComp * reed_lag) / wn);
 }
 
-static float curve_at(const float *c, int32_t n0, float fr) { return c[n0] + fr * (c[n0 + 1] - c[n0]); }
+static float curve_at(const float *c, int32_t n0, float fr)   /* (0.22: the table's span, windcore_data.h) */
+{
+    float a = c[wc_ix(n0)];
+    return a + fr * (c[wc_ix(n0 + 1)] - a);
+}
 
 static void biquad_peak(wc_peak *k, float f, float db, float Q, float fs_host)
 {
@@ -442,7 +446,7 @@ static void control(wc_engine *e)
             if (dirty || ni != e->c_tuneN[i])
                 e->c_tuneN[i] = ni, e->c_tune[i] = tune_cents(e, ni);
             f = note_hz(t->note + t->bend + 0.01f * (e->lifeCents + e->scoopNow) +
-                        (e->c_tune[i] + (WC_LOUD[ni] + WC_BEND[ni] * embS) * embS) * 0.01f);
+                        (e->c_tune[i] + (WC_LOUD[wc_ix(ni)] + WC_BEND[wc_ix(ni)] * embS) * embS) * 0.01f);
             D = fm_minf((float)e->mask - 8.0f, delay_for(e, f));
             if (t->d < 0.0f)
                 t->d = D, t->d_inc = 0.0f;
