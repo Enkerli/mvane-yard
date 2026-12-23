@@ -17,6 +17,7 @@
 #define WC_FAR(fn) PLAT_FAR(fn)
 #endif
 #include "../core/windcore.c"            /* (0.19) WINDCORE: Vane's WindCore, the C port (this unit, at -O2) */
+#include "../core/clair.c"               /* (0.22) CLAIR: the suite's electric piano, the C port (this unit, at -O2) */
 
 static float SR = 44100.0f;              /* the sample rate: the FM-1's; another host's with synth_rate */
 #define NVOICE 12u
@@ -38,6 +39,7 @@ typedef struct {
     float on_e, on_ai, on_dm, on_amp, on_drive, on_g1, on_g2, h1, h2, l1, l2;
     uint8_t on_lp, on_hp;
     uint32_t on_nz;
+    cl_voice cv;                         /* (0.22) CLAIR: its voice */
 } voice_t;
 
 /* ONSET's ten (Vane's Assets/transients/gen_inharmonic.py, its recipes): the band (a high-pass at lo, a low-pass at
@@ -99,6 +101,16 @@ const synth_sound_t SYNTH_SOUNDS[] = {
     {"BRIGHT REED", 0, {100, 26, 30, 14, 50, 60, 0, 25, 90, SYNTH_HORNS_V(4), 85, 18, 80, 0, 0, 64, SYNTH_WIND_V, 100, 45}},
     {"BREATHY", 0, {60, 34, 30, 30, 80, 64, 20, 45, 70, SYNTH_HORNS_V(4), 40, 75, 55, 0, 0, 66, SYNTH_WIND_V, 50, 30}},
     {"REED CHOIR", 0, {60, 60, 30, 50, 90, 70, 35, 10, 70, SYNTH_HORNS_V(4), 48, 30, 60, 0, 0, 66, SYNTH_WIND_V, 64, 38}},
+    /* (0.22) CLAIR, the suite's electric piano: the kit's six (Clair EP 0.1), each number as near as YARD's values hold
+     * it (tools/clair_sounds.py: CL_FROM's inverse); LEVEL its trim and a measured level. TONE Bell, REL Release,
+     * GLIDE, ATTACK Sustain, DECAY, RES Body, DETUNE Stretch, SUB Strike, PLUCK Ring, WAVE Ratio, PW Shimmer, NOISE
+     * Space, FMODE Tremolo, ONSET, ONSET LVL, LEVEL, (CLAIR), MORPH Pressure, MORPH BY Breath */
+    {"CLEARWATER", 0, {77, 19, 0, 8, 41, 62, 23, 66, 21, 97, 41, 24, 10, 0, 0, 64, SYNTH_CLAIR_V, 89, 64}},
+    {"VELVET", 0, {29, 19, 0, 5, 33, 86, 10, 34, 9, 45, 20, 17, 62, 0, 0, 64, SYNTH_CLAIR_V, 89, 64}},
+    {"ICE LANTERN", 0, {107, 42, 0, 3, 53, 20, 66, 72, 65, 67, 66, 41, 10, 0, 0, 63, SYNTH_CLAIR_V, 89, 64}},
+    {"POCKET WIRE", 0, {64, 6, 0, 0, 12, 118, 5, 117, 6, 30, 8, 5, 10, 0, 0, 69, SYNTH_CLAIR_V, 89, 64}},
+    {"AIR CHOIR", 0, {50, 38, 0, 50, 50, 30, 32, 18, 47, 22, 76, 43, 10, 0, 0, 61, SYNTH_CLAIR_V, 119, 119}},
+    {"ORBIT GLASS", 0, {104, 31, 0, 15, 29, 50, 116, 86, 51, 37, 44, 30, 36, 0, 0, 64, SYNTH_CLAIR_V, 89, 64}},
 };
 const unsigned SYNTH_NSOUNDS = sizeof SYNTH_SOUNDS / sizeof SYNTH_SOUNDS[0];
 
@@ -243,6 +255,7 @@ static void voice_on(uint32_t ch, uint32_t note, uint32_t vel)
     v->gate = 1;
     v->used = 1;
     v->age = ++clock_age;
+    cl_voice_on(&v->cv);                 /* (CLAIR: struck again) */
     onset_start(v, vel);
 }
 
@@ -315,6 +328,7 @@ static void mono_to(uint32_t ch, uint32_t note, uint32_t vel, int legato)
         v->cont = 1.0f;
         v->gate = 1;
         v->age = ++clock_age;
+        cl_voice_on(&v->cv);             /* (CLAIR: struck; legato, it goes on) */
         onset_start(v, vel);             /* (a new note, not a legato one: its burst) */
     } else if (ch != v->ch && bend[ch] != 0.0f)
         v->base = v->target;             /* (0.20: legato onto a channel already bent, the app's legato glide: the bend
@@ -440,8 +454,11 @@ static struct {
     uint32_t wave, fmode;
     uint32_t table;                      /* TABLE: 0 WAVE's shape, else Vane's table table - 1; SYNTH_TABLE_WIND */
     float morph, mmod;                   /* MORPH, 0..1; MORPH BY, 0..1 */
+    uint32_t clair;                      /* (0.22) CLAIR plays (table then 0) */
+    cl_patch cp;                         /* .. its numbers, from the values (clair_block) */
 } bk;
 
+static uint8_t cl_ready;                 /* (0.22) CLAIR's room set in WINDCORE's memory (clair_block) */
 /* ---- (0.19, stage 2) WINDCORE: Vane's WindCore (core/windcore.c), up to four horns ---- */
 /* the horns' voices: two in each half, so a chord of them spreads over both cores (voices 0, 6, 1, 7); MONO: the
  * first (vc[0], mono_to's) */
@@ -449,6 +466,8 @@ static const uint8_t WC_VOICE[SYNTH_HORNS_MAX] = {0, NVOICE / 2u, 1, NVOICE / 2u
 static wc_engine *wce[SYNTH_HORNS_MAX];  /* each horn's engine and delay line: the caller's memory (synth_wind_buffer) */
 static float *wc_line[SYNTH_HORNS_MAX];
 static uint32_t wc_have;                 /* horns the memory holds */
+static float *wc_mem;                    /* (0.22) that memory, and its floats: CLAIR's room takes it while it plays */
+static uint32_t wc_mem_n;
 static uint8_t wc_ready, wc_idle[SYNTH_HORNS_MAX] = {1, 1, 1, 1};
 static uint8_t wc_knob[11] = {255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};   /* the values last made into
                                                                                        * its character */
@@ -459,6 +478,7 @@ void synth_wind_buffer(float *buf, uint32_t n)
     uint32_t k;
     /* (the memory is only ever an engine's state and its line: a pool, carved) */
     wc_have = buf ? n / SYNTH_WIND_PER : 0u;
+    wc_mem = buf, wc_mem_n = buf ? n : 0u;
     if (wc_have > SYNTH_HORNS_MAX)
         wc_have = SYNTH_HORNS_MAX;
     for (k = 0; k < SYNTH_HORNS_MAX; k++) {
@@ -467,6 +487,7 @@ void synth_wind_buffer(float *buf, uint32_t n)
         wc_idle[k] = 1;
     }
     wc_ready = 0;
+    cl_ready = 0;
 }
 uint32_t synth_wind_sounding(void)
 {
@@ -501,6 +522,7 @@ static void wind_block(void)             /* (synth_render, before the cores spli
     if (!wc_have)
         return;
     if (!wc_ready) {
+        cl_ready = 0;                    /* (the memory is the horns' again: CLAIR's room starts afresh next time) */
         for (k = 0; k < wc_have; k++) {
             wce[k]->seed = 74565u + 7919u * k;   /* (each horn's own noise) */
             wc_prepare(wce[k], SR, 1u, wc_line[k], SYNTH_WIND_LINE);
@@ -565,6 +587,73 @@ WC_HOT static void wind_voice(voice_t *v, uint32_t k, float *acc)   /* (the FM-1
     }
     if (!v->gate && wc_quiet[k] > (uint32_t)SR)   /* a second of silence: it rests (nothing to render) */
         wc_idle[k] = 1, v->level = 0.0f;
+}
+
+/* ---- (0.22) CLAIR: the suite's electric piano (core/clair.c), a voice a YARD voice, its room after them ---- */
+static cl_room cl_rm;
+#define CL_GAIN 3.2f                     /* (its level beside a YARD voice's, the room's 0.78 in it; LEVEL measures each
+                                          * sound: make loud) */
+static void clair_block(void)            /* (synth_render, before the cores split) its numbers from the values */
+{
+    cl_patch *p = &bk.cp;
+    uint32_t k;
+    p->body = (float)prm[SP_RES] * (1.0f / 127.0f);
+    p->bell = (float)prm[SP_TONE] * (1.0f / 127.0f);
+    p->ratio = SYNTH_CLAIR_RATIO(prm[SP_WAVE]);
+    p->stretch = (float)prm[SP_DETUNE] * (1.0f / 127.0f);
+    p->strike = (float)prm[SP_SUB] * (1.0f / 127.0f);
+    p->decay = 0.25f + (float)prm[SP_DECAY] * (8.75f / 127.0f);   /* (the kit's ranges: 0.25 .. 9 s) */
+    p->ring = 0.06f + (float)prm[SP_PLUCK] * (2.94f / 127.0f);    /* 0.06 .. 3 s */
+    p->release = 0.04f + (float)prm[SP_REL] * (1.96f / 127.0f);   /* 0.04 .. 2 s */
+    p->sustain = (float)prm[SP_ATTACK] * (1.0f / 127.0f);
+    p->shimmer = (float)prm[SP_PW] * (1.0f / 127.0f);
+    p->space = (float)prm[SP_NOISE] * (1.0f / 127.0f);
+    p->tremolo = (float)prm[SP_FMODE] * (1.0f / 127.0f);
+    p->press = (float)prm[SP_MORPH] * (1.0f / 127.0f);
+    p->breath = (float)prm[SP_MMOD] * (1.0f / 127.0f);
+    p->slide = 0.8f, p->velocity = 0.75f;   /* (the kit's own, on no knob: Pocket Wire's 0.62 velocity too) */
+    if (!cl_ready) {                     /* the room in WINDCORE's memory: the horns start afresh after */
+        cl_room_set(&cl_rm, wc_mem, wc_mem_n, SR);
+        for (k = 0; k < SYNTH_HORNS_MAX; k++)
+            wc_idle[k] = 1;
+        wc_ready = 0, cl_ready = 1;
+    }
+}
+/* a voice: its key (the gate), velocity, pitch and glide, MPE pressure, slide and bend, breath, as YARD's; ONSET over
+ * it. Each voice is either core's alone */
+static void clair_voice(voice_t *v, float *acc)
+{
+    uint32_t n = bk.n, i0, i;
+    float p = fm_maxf(fm_maxf(press[v->ch], press[0]), v->poly), b = bend[v->ch] + (v->ch ? bend[0] : 0.0f);
+    float vel = (v->vel - 0.4f) * (1.0f / 0.6f), inc[16];
+    cl_coef c;
+    cl_seg sg;
+    if (v->cv.gate <= 0.0f && !v->on_n) {
+        v->level = 0.0f;
+        return;
+    }
+    cl_coef_set(&c, &bk.cp, (float)v->note, SR);
+    for (i0 = 0; i0 < n; i0 += 16u) {
+        uint32_t end = i0 + 16u < n ? i0 + 16u : n;
+        v->br1 += (breath_of(v->ch) - v->br1) * 0.15f, v->br += (v->br1 - v->br) * 0.15f;
+        v->sp1 += (p - v->sp1) * 0.04f, v->sp += (v->sp1 - v->sp) * 0.04f;
+        v->ss1 += (slide[v->ch] - v->ss1) * 0.04f, v->ss += (v->ss1 - v->ss) * 0.04f;
+        v->sb1 += (b - v->sb1) * 0.04f, v->sb += (v->sb1 - v->sb) * 0.04f;
+        v->br1 = fm_flush(v->br1), v->br = fm_flush(v->br), v->sp1 = fm_flush(v->sp1), v->sp = fm_flush(v->sp);
+        v->ss1 = fm_flush(v->ss1), v->ss = fm_flush(v->ss), v->sb1 = fm_flush(v->sb1), v->sb = fm_flush(v->sb);
+        if (v->sb != v->mul_of)          /* (a bend at rest costs nothing) */
+            v->mul = fm_exp2f(v->sb * (1.0f / 12.0f)), v->mul_of = v->sb;
+        for (i = i0; i < end; i++)
+            v->base += (v->target - v->base) * bk.glide, inc[i - i0] = fm_minf(v->base * v->mul, 0.47f);
+        if (v->cv.gate > 0.0f) {
+            cl_seg_set(&sg, &bk.cp, inc[0], v->sp, 2.0f * v->ss - 1.0f, breath_on ? v->br : 0.0f,
+                       breath_on ? 1.0f : 0.0f, vel, SR);
+            cl_voice_run(&v->cv, &bk.cp, &c, &sg, inc, v->gate, acc + i0, end - i0);
+        }
+        for (i = i0; i < end && v->on_n; i++)
+            acc[i] += onset_tick(v);
+    }
+    v->level = v->cv.gate;               /* (for the voices' allocation and the cores' split) */
 }
 
 /* (TABLE) a voice's read of its table for these 16 samples: the level whose top harmonic stays under Nyquist at this
@@ -641,6 +730,10 @@ static void render_voices(uint32_t j0, uint32_t j1, float *acc)
         float p, b, k = bk.k, tone = bk.tone,
                     shape = -1.5f + 9.0f * tone * tone * (3.0f - 2.0f * tone) + 0.8f * (v->vel - 0.4f);
         uint32_t i0;
+        if (bk.clair) {                  /* (0.22) CLAIR */
+            clair_voice(v, acc);
+            continue;
+        }
         if (bk.table == SYNTH_TABLE_WIND) {   /* WINDCORE: a horn a voice (wind_slot's); the others silent */
             int32_t k = wind_slot(j);
             if (k >= 0)
@@ -790,6 +883,12 @@ static void half_job(uint32_t arg)
 void synth_cores(int (*run)(void (*)(uint32_t), uint32_t), int (*wait)(void)) { cpu2_run = run, cpu2_wait = wait; }
 uint32_t synth_split_blocks(void) { return split_blocks; }
 
+static inline float limit(float s)       /* clean to half scale, then bends smoothly toward 0.95; to 24 bits */
+{
+    if (s > 0.5f || s < -0.5f)
+        s = (s > 0.0f ? 1.0f : -1.0f) * (0.5f + 0.45f * fm_tanhf((fm_fabsf(s) - 0.5f) * (1.0f / 0.45f)));
+    return s * 8300000.0f;
+}
 void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     uint32_t i, handed = 0, j, busy = 0;
@@ -826,9 +925,12 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     bk.fmode = SYNTH_FMODE(prm[SP_FMODE]);
     bk.pw = 0.5f - 0.45f * (float)prm[SP_PW] * (1.0f / 127.0f);   /* 50% .. 5% */
     bk.noise = (float)prm[SP_NOISE] * (0.9f / 127.0f);
-    bk.table = SYNTH_TABLE(prm[SP_TABLE]);
+    bk.clair = SYNTH_CLAIR(prm);
+    bk.table = bk.clair ? 0u : SYNTH_TABLE(prm[SP_TABLE]);
     if (bk.table == SYNTH_TABLE_WIND)    /* WINDCORE: its character, for every horn */
         wind_block();
+    if (bk.clair)                        /* (0.22) CLAIR: its numbers, its room */
+        clair_block();
     bk.morph = (float)prm[SP_MORPH] * (1.0f / 127.0f);
     bk.mmod = (float)prm[SP_MMOD] * (1.0f / 127.0f);
     bk.dmul = fm_exp2f(det * det * (0.3f / 12.0f) + 0.002f);   /* up to 30 cents sharp */
@@ -862,14 +964,16 @@ void synth_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         for (i = 0; i < n; i++)
             acc[i] += acc2[i];
     }
+    if (bk.clair) {                      /* (0.22) CLAIR: its room, the stereo (the right in acc2, free now) */
+        cl_room_run(&cl_rm, &bk.cp, acc, acc, acc2, n);
+        gain *= CL_GAIN / (0.55f + 0.45f * bk.k * (1.0f / 1.1f));   /* (RES is its BODY: no make-up) */
+    }
     for (i = 0; i < n; i++) {   /* MASTER, then a soft limiter: no hard clip at any volume */
-        float s;
+        float s, g;
         gain_now += (gain - gain_now) * 0.004f;
-        s = acc[i] * gain_now * (0.55f + 0.45f * bk.k * (1.0f / 1.1f));   /* (RES: its peak, partly made up) */
-        if (s > 0.5f || s < -0.5f)          /* clean to half scale, then bends smoothly toward 0.95 */
-            s = (s > 0.0f ? 1.0f : -1.0f) * (0.5f + 0.45f * fm_tanhf((fm_fabsf(s) - 0.5f) * (1.0f / 0.45f)));
-        s *= 8300000.0f;
+        g = gain_now * (0.55f + 0.45f * bk.k * (1.0f / 1.1f));   /* (RES: its peak, partly made up) */
+        s = limit(acc[i] * g);
         lr[2 * i] = (int32_t)s;
-        lr[2 * i + 1] = (int32_t)s;
+        lr[2 * i + 1] = bk.clair ? (int32_t)limit(acc2[i] * g) : (int32_t)s;
     }
 }
