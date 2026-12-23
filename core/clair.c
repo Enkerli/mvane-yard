@@ -46,15 +46,22 @@ void cl_voice_on(cl_voice *v)
     v->e = v->t = v->hit = v->gate = 1.0f;
 }
 
+/* e^(-x / y): one copy of the exponential for the coefficients (the FM-1's flash is tight: inlined six times it took
+ * 1.2 KB more) */
+#if defined(__GNUC__)
+__attribute__((noinline))
+#endif
+static float cl_fall(float x, float y) { return fm_expf(-x / y); }
+
 void cl_coef_set(cl_coef *c, const cl_patch *p, float note, float rate)
 {
-    float speed = fm_exp2f((note - 60.0f) * (1.0f / 57.0f)) / rate;
-    c->d = fm_expf(-3.0f * speed / p->decay);
-    c->t = fm_expf(-3.0f * speed / p->ring);
-    c->k = fm_expf(-speed * (1.0f / 0.033f));
-    c->rel = fm_expf(-6.0f * (0.57f + 0.5f) / (rate * p->release));   /* (the key's lift: the C++'s .5 for a plain off) */
-    c->fast = 1.0f - fm_expf(-1.0f / (rate * 0.00048f));
-    c->sm = 1.0f - fm_expf(-1.0f / (rate * 0.003f));
+    float speed = cl_fall((60.0f - note) * 0.693147181f, 57.0f) / rate;   /* 2^((note - 60) / 57) / rate */
+    c->d = cl_fall(3.0f * speed, p->decay);
+    c->t = cl_fall(3.0f * speed, p->ring);
+    c->k = cl_fall(speed, 0.033f);
+    c->rel = cl_fall(6.0f * (0.57f + 0.5f), rate * p->release);   /* (the key's lift: the C++'s .5 for a plain off) */
+    c->fast = 1.0f - cl_fall(1.0f, rate * 0.00048f);
+    c->sm = 1.0f - cl_fall(1.0f, rate * 0.003f);
 }
 
 void cl_seg_set(cl_seg *s, const cl_patch *p, float f, float press, float lift, float air, float active, float vel,
