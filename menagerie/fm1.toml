@@ -1,0 +1,18 @@
+# Menagerie on the FM-1: a firmware of its own beside mvane yard (tools: base/tools/build.py menagerie)
+name = "MENAGERIE"
+id_prefix = "FM-1_54"          # package identity: dev FM-1_5400; mvane yard is FM-1_53. Check the FM-1 Firmware Hub's
+                               # ranges before a first release
+usb_manufacturer = "mvane yard"
+usb_product = "MENAGERIE FM-1"
+include = ["../core"]          # the portable core: Menagerie's engines (core/mg.c, CC0)
+o2 = ["voices.c"]              # the sound, its own unit at -O2
+words = "words.tsv"
+ble = false                    # no radio: keeps the build free of JieLi's closed Bluetooth libraries
+companion = true               # the settings as a file over USB
+tagline = "seven synth engines behind one voice, with drift"
+repo = "https://github.com/Enkerli/mvane-yard"
+licence = "MPL-2.0"            # the app (fm1-base's template); the engines are CC0 (core/mg.c)
+credits = "Built on fm1-base (MPL-2.0) and felucca-bsp; the engines are Menagerie's (mtilt-suite, CC0)."
+author = "Alexandre Enkerli"
+description = "Menagerie's synth engines on the M-VAVE FM-1: subtractive, FM, phase distortion, wavefolding, formant, Karplus-Strong and modal, with their presets, four settings at a time on the knobs, and drift to let a held sound wander. The same engines as the MTILT Suite's Menagerie plugin, page and Cardenza firmware."
+tags = ["synth"]

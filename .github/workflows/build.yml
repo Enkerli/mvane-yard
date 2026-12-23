@@ -103,6 +103,26 @@ jobs:
       - name: The native VIBE FM firmware (vibe/, Zig and the SDK pinned; vibe-check)
         run: sh vibe/ci.sh build/vibe "$VER"
 
+      # Menagerie: a firmware of its own (menagerie/, Menagerie's engines from mtilt-suite in core/mg.c), built beside
+      # mvane yard's: its host checks, then its package, its own download
+      - name: Menagerie on the FM-1 (host checks, package)
+        run: |
+          python3 base/tools/build.py menagerie --host
+          menagerie/build/host/menagerie_host menagerie/tests/basic.txt menagerie/build/host | tee menagerie.log
+          ! grep -q '^FAIL' menagerie.log
+          python3 base/tools/build.py menagerie
+          for f in menagerie/build/*.fwsc; do mv "$f" "${f%.fwsc}-0.1-dev+${GITHUB_SHA::7}.fwsc"; done
+          ls menagerie/build/*.fwsc*
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2 (Node 24)
+        with:
+          name: menagerie-fm1-${{ env.VER }}
+          path: |
+            menagerie/build/*.fwsc*
+            menagerie/build/firmware.json
+            menagerie/build/host/*.png
+          if-no-files-found: error
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2 (Node 24)
         with:
           name: mvane-yard-${{ env.VER }}
