@@ -107,10 +107,10 @@ jobs:
       # mvane yard's: its host checks, then its package, its own download
       - name: Menagerie on the FM-1 (host checks, package)
         run: |
-          python3 base/tools/build.py menagerie --host
+          base/.venv/bin/python base/tools/build.py menagerie --host
           menagerie/build/host/menagerie_host menagerie/tests/basic.txt menagerie/build/host | tee menagerie.log
           ! grep -q '^FAIL' menagerie.log
-          python3 base/tools/build.py menagerie
+          base/.venv/bin/python base/tools/build.py menagerie
           for f in menagerie/build/*.fwsc; do mv "$f" "${f%.fwsc}-0.1-dev+${GITHUB_SHA::7}.fwsc"; done
           ls menagerie/build/*.fwsc*
 
