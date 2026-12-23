@@ -2,6 +2,8 @@
 /* Menagerie on the FM-1, the sound: four voices of one of Menagerie's engines (core/mg.c), played by the events the
  * app queues (keys, MIDI) and drift, all in the audio interrupt. Its own unit at -O2 (fm1.toml o2).
  * The app never touches the voices: it asks (voices.h) and the render does it, at the start of a block. */
+/* Karplus-Strong down to 25 Hz (G0), not the suite's 20: its four lines fit the FM-1's RAM that way. */
+#define MG_KS_LOWEST_HZ 25
 #include "voices.h"
 #include "../core/mg.c"
 
@@ -10,7 +12,7 @@
 static mg_voice voice[VOICES];
 static int8_t voice_note[VOICES];        /* the key each voice plays, -1 none */
 static uint32_t voice_age[VOICES], age;
-static float ks_mem[VOICES][2u * (44100u / 20u + 9u)];   /* Karplus-Strong's lines (mg_voice_floats at 44.1 kHz) */
+static float ks_mem[VOICES][2u * (44100u / MG_KS_LOWEST_HZ + 9u)];   /* Karplus-Strong's lines (mg_voice_floats at 44.1 kHz) */
 static float params[MG_MAX_PARAMS];      /* the sound's settings, the voices' (by pointer) */
 static int engine = -1;
 static float gain = 0.5f, gain_now = 0.0f;

@@ -43,6 +43,12 @@ typedef struct {
 } mg_voice;
 
 /* floats of the caller's memory a voice of this engine needs at this rate (0: none) */
+/* Karplus-Strong's lowest note (Hz): its line is one period of it. The suite's is 20; a firmware short of RAM
+ * may set it higher (a lower note then plays at this one). */
+#ifndef MG_KS_LOWEST_HZ
+#define MG_KS_LOWEST_HZ 20
+#endif
+
 uint32_t mg_voice_floats(int engine, float sr);
 /* a voice of this engine, silent; mem: mg_voice_floats(engine, sr) floats (or more), kept by the caller */
 void mg_voice_init(mg_voice *v, int engine, float sr, float *mem);

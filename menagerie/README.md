@@ -28,5 +28,5 @@ SUITE=../mtilt-suite` renders every preset at five notes through both: within 0.
     python3 base/tools/build.py menagerie        # menagerie/build/menagerie.fwsc: the JieLi toolchain (see the README)
 
 CI builds it on every push, as `menagerie-fm1-<version>` beside mvane yard's download. Install with M-Flasher (it
-backs up first). Not done yet: Clair, the wavetable engines (their tables need more memory than the FM-1 has), the
+backs up first). Karplus-Strong goes down to 25 Hz here (the suite's goes to 20), so its four strings fit the FM-1's RAM. Not done yet: Clair, the wavetable engines (their tables need more memory than the FM-1 has), the
 waveguide, PCM and granular; nobody has played it on an FM-1 yet.

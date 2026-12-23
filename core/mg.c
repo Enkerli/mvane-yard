@@ -127,7 +127,7 @@ static float pitch(const mg_voice *v) { return v->note + v->bend; }
 uint32_t mg_voice_floats(int engine, float sr)
 {
     if (engine != MG_E_KARPLUS) return 0u;
-    return 2u * ((uint32_t)(sr / 20.0f) + 9u);   /* the line, and the pluck (no longer than the line) */
+    return 2u * ((uint32_t)(sr / (float)MG_KS_LOWEST_HZ) + 9u);   /* the line, and the pluck (no longer than the line) */
 }
 
 void mg_voice_init(mg_voice *v, int engine, float sr, float *mem)
