@@ -12,7 +12,8 @@ export const HMAGIC = 0x4248564d, HOUSE = ["drive", "chorus", "delay", "reverb",
 // level: int8 half dB, 0 an empty entry), written only when there are some; as ysb.py's
 export const LMAGIC = 0x424c564d, LN = 112, SIZE5 = SIZE4 + 8 + 3 * LN;
 export const YARD_NAMES = ["SAW", "PAD", "ENSEMBLE", "KEYS", "PLUCK", "BRASS", "LEAD", "BASS", "WIND", "HOLLOW", "FLUTE",
-  "REED", "CLAV", "OBOE", "VIOLIN", "STACK", "HORN", "DARK REED", "BRIGHT REED", "BREATHY", "REED CHOIR"];   // (YARD's factory sounds, app/synth.c's order)
+  "REED", "CLAV", "OBOE", "VIOLIN", "STACK", "HORN", "DARK REED", "BRIGHT REED", "BREATHY", "REED CHOIR", "CLEARWATER",
+  "VELVET", "ICE LANTERN", "POCKET WIRE", "AIR CHOIR", "ORBIT GLASS"];   // (YARD's factory sounds, app/synth.c's order)
 // <yard-factory>
 export const YARD_FACTORY = [   // (make yard-factory: app/synth.c's SYNTH_SOUNDS; values in PARAMS' order)
   { name: "SAW", mono: false, p: [56, 60, 30, 24, 64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0] },
@@ -36,6 +37,12 @@ export const YARD_FACTORY = [   // (make yard-factory: app/synth.c's SYNTH_SOUND
   { name: "BRIGHT REED", mono: false, p: [100, 26, 30, 14, 50, 60, 0, 25, 90, 112, 85, 18, 80, 0, 0, 64, 120, 100, 45] },
   { name: "BREATHY", mono: false, p: [60, 34, 30, 30, 80, 64, 20, 45, 70, 112, 40, 75, 55, 0, 0, 66, 120, 50, 30] },
   { name: "REED CHOIR", mono: false, p: [60, 60, 30, 50, 90, 70, 35, 10, 70, 112, 48, 30, 60, 0, 0, 66, 120, 64, 38] },
+  { name: "CLEARWATER", mono: false, p: [77, 19, 0, 8, 41, 62, 23, 66, 21, 97, 41, 24, 10, 0, 0, 64, 127, 89, 64] },
+  { name: "VELVET", mono: false, p: [29, 19, 0, 5, 33, 86, 10, 34, 9, 45, 20, 17, 62, 0, 0, 64, 127, 89, 64] },
+  { name: "ICE LANTERN", mono: false, p: [107, 42, 0, 3, 53, 20, 66, 72, 65, 67, 66, 41, 10, 0, 0, 63, 127, 89, 64] },
+  { name: "POCKET WIRE", mono: false, p: [64, 6, 0, 0, 12, 118, 5, 117, 6, 30, 8, 5, 10, 0, 0, 69, 127, 89, 64] },
+  { name: "AIR CHOIR", mono: false, p: [50, 38, 0, 50, 50, 30, 32, 18, 47, 22, 76, 43, 10, 0, 0, 61, 127, 119, 119] },
+  { name: "ORBIT GLASS", mono: false, p: [104, 31, 0, 15, 29, 50, 116, 86, 51, 37, 44, 30, 36, 0, 0, 64, 127, 89, 64] },
 ];
 // </yard-factory>
 export const PARAMS = ["tone", "release", "glide", "attack", "decay", "res", "detune", "sub", "pluck", "wave", "pw", "noise", "filter",
