@@ -2,7 +2,7 @@
 CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Werror -Wsign-compare
 B = build/desktop
-.PHONY: clair-cmp cushn-cost loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost cushn-measure synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal windcore-golden windcore-replay take-level glide-test yard-factory
+.PHONY: clair-cmp mg-cmp mg-tables cushn-cost loud loud-report clp-rebalance loud-test check host fwsc clean clp-cost cushn-measure synth-cmp clp-expr clp-split clp-race clp-bank yard-race yard-render clp-trim clp-names wt-test windcore-cmp windcore-cal windcore-golden windcore-replay take-level glide-test yard-factory
 check: $(B)/harmony_demo $(B)/rec_test $(B)/chords_test $(B)/wind_test $(B)/upi_test $(B)/arrange_test $(B)/arrtake_test $(B)/intone_test
 	$(B)/harmony_demo
 	$(B)/rec_test
@@ -204,6 +204,16 @@ clair-cmp:   # (0.22) CLAIR's C port against the suite's C++ (needs the suite be
 	$(CC) -O2 -std=c99 -Wall -Wextra -Werror -DCL_WITH_BANK -Icore -Ibase/include -c core/clair.c -o $(B)/clair.o
 	$(CXX) -O2 -std=c++17 -Wall -I$(SUITE)/packages/clair/cpp -Icore -Ibase/include tools/clair_cmp.cpp $(B)/clair.o -o $(B)/clair_cmp
 	$(B)/clair_cmp
+
+mg-cmp:   # Menagerie's engines' C port against the suite's C++ (needs the suite beside, on a branch with packages/menagerie/cpp: SUITE=../mtilt-suite)
+	@mkdir -p $(B)
+	$(CC) -O2 -std=c99 -Wall -Wextra -Werror -Wdouble-promotion -Wfloat-conversion -Icore -Ibase/include -c core/mg.c -o $(B)/mg.o
+	$(CXX) -O2 -std=c++17 -Wall -I$(SUITE)/packages/menagerie/cpp -Icore -Ibase/include tools/mg_cmp.cpp $(B)/mg.o -o $(B)/mg_cmp
+	$(B)/mg_cmp
+
+MG_ENGINES = subtractive fm phasedist wavefold formant karplus modal
+mg-tables:   # core/mg_tables.h again from the suite's engines (SUITE=../mtilt-suite; node)
+	node $(SUITE)/packages/menagerie/cpp/build-c-tables.mjs core/mg_tables.h $(MG_ENGINES)
 
 windcore-golden:   # WindCore's output as one hash: the same before and after a change meant to keep the sound exactly
 	@mkdir -p $(B)

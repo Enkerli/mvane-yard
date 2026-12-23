@@ -8,3 +8,5 @@ web/emu/
 midi_out.txt
 app/build_id.h
 __pycache__/
+menagerie/build/
+menagerie/web/words/
