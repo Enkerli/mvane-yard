@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: CC0-1.0 */
 /* Swoop on the FM-1, the sound (voices.c): one lead voice that glides, three pad voices, each part on its own
- * Menagerie engine (core/mg.c). The app asks from the main loop; voices_render takes the asks at a block's start, in
+ * Menagerie engine (core/mg.c); the app gives both parts the same sound (one sound for the lead and the pad). The app asks from the main loop; voices_render takes the asks at a block's start, in
  * the audio interrupt. */
 #pragma once
 #include <stdint.h>

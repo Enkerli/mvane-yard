@@ -9,9 +9,12 @@
  *               note, all the way at full lean (K2 sets how far): the pitches between the notes, Swoop's ribbon
  *   black keys  the chart's pads, left to right: choosing one changes the chord the lanes follow and sounds the pad
  *               (its bass and guide tones); the same pad again lets it go
- *   ALGO        the lane: guide tones, chord tones, pentatonic, tensions, or the next chord's guide tones
- *   PRESET      the chart          SELECT  the lead's sound        PLAY  the pad's sound on or off
- *   K1 glide  K2 lean  K3 pad level  K4 the pad's sound           OCT- OCT+  the white keys' octave
+ *   ALGO        the lane: guide tones, chord tones, pentatonic, tensions, or the next chord's tones (as built; the
+ *               board's layout below changes which lanes it steps through, and in what order)
+ *   EDIT        the layout (the suite's, swoop_layout.h): tapped, only this lane (ALGO then stays on it), again every
+ *               lane back; held while ALGO turns, this lane moves earlier or later; held with HOME, as built
+ *   PRESET      the chart          SELECT  the sound (the lead's and the pad's: one sound)   PLAY  the pad on or off
+ *   K1 glide  K2 lean  K3 pad level                               OCT- OCT+  the white keys' octave
  *   SAVE        keeps all of it
  * USB MIDI out: MPE, the lead on channel 2 with its pitch in bends (48 semitones), the pad's notes on 3 to 5; the
  * zone's setup goes out at start and when the chart changes. The charts come from the MTILT Suite's Swoop model
@@ -20,6 +23,7 @@
 #include "fastmath.h"
 #include "voices.h"
 #include "charts.h"
+#include "swoop_layout.h"
 
 #define SET_MAGIC 0x53575031u            /* "SWP1": the settings record; another magic loads defaults */
 typedef struct {
@@ -27,18 +31,20 @@ typedef struct {
     int8_t octave;                       /* -2 .. +2 */
     uint8_t lead, padsnd, chart, lane, pads_on;
     uint8_t glide, lean, padlvl;         /* 0 .. 100 */
-    uint8_t rsv[3];
+    uint8_t lorder, lhidden;             /* the layout: the lanes' order (2 bits each, first lowest), the hidden ones
+                                          * (a bit each); 0 0 in an older record reads as built */
+    uint8_t rsv[1];
 } settings_t;
 static settings_t set;
 static uint8_t set_dirty;
 
 typedef struct { uint8_t engine, preset; } sound_t;
-static const sound_t LEADS[] = {         /* sustained sounds that glide well (no Karplus-Strong: voices.c) */
+/* sustained sounds that glide well (no Karplus-Strong: voices.c), a synth lead first (the suite's Hollow lead: Swoop
+ * plays a lead for now). One sound for the lead and the pad (Alex, 2026-12-27), as on the page and the plugin. */
+static const sound_t LEADS[] = {
     {MG_E_SUBTRACTIVE, 2}, {MG_E_FORMANT, 0}, {MG_E_WAVEFOLD, 1}, {MG_E_FM, 3}, {MG_E_SUBTRACTIVE, 1}, {MG_E_MODAL, 3},
 };
-static const sound_t PADSND[] = { {MG_E_FM, 3}, {MG_E_FORMANT, 0}, {MG_E_SUBTRACTIVE, 1}, {MG_E_MODAL, 0} };
 #define NLEADS (sizeof LEADS / sizeof LEADS[0])
-#define NPADSND (sizeof PADSND / sizeof PADSND[0])
 static const char *const LANE_NAME[SW_LANES] = {"Guides", "Chord", "Penta", "Tensions", "Next"};
 static const char *const LANE_SAY[SW_LANES] = {"GUIDE TONES", "CHORD TONES", "PENTATONIC", "TENSIONS", "NEXT CHORD"};
 static const uint8_t WHITE[16] = PLAT_WHITE_KEYS, BLACK[11] = PLAT_BLACK_KEYS;
@@ -79,9 +85,9 @@ static void mpe_setup(void)              /* the lower zone, 15 members; the memb
 /* ---------------------------------------------------------------- sound --- */
 static void sounds_send(void)
 {
-    const sound_t *l = &LEADS[set.lead], *p = &PADSND[set.padsnd];
+    const sound_t *l = &LEADS[set.lead];
     voices_sound(PART_LEAD, l->engine, MG_ENGINE[l->engine].presets[l->preset].values, MG_ENGINE[l->engine].presets[l->preset].level);
-    voices_sound(PART_PAD, p->engine, MG_ENGINE[p->engine].presets[p->preset].values, MG_ENGINE[p->engine].presets[p->preset].level);
+    voices_sound(PART_PAD, l->engine, MG_ENGINE[l->engine].presets[l->preset].values, MG_ENGINE[l->engine].presets[l->preset].level);
     voices_level(PART_LEAD, 0.8f);
     voices_level(PART_PAD, (float)set.padlvl / 100.0f);
 }
@@ -117,6 +123,34 @@ static int above(int t, uint32_t m)
     for (d = 1; d <= 12; d++) if (m >> ((t + d) % 12) & 1u) return t + d;
     return t + 12;
 }
+/* ---------------------------------------------------------------- the layout --- */
+/* Which lanes ALGO steps through, in what order: the suite's layout (swoop_layout.h, the page's own rules). Its four
+ * lanes are the page's ribbons (0 guides, 1 penta, 2 tensions, 3 next); guides gives ALGO two stops, guides and chord. */
+static sw_layout_t lay;
+static int lane_of_stop(int stop) { return stop == SW_GUIDES || stop == SW_CHORD ? 0 : stop == SW_PENTA ? 1 : stop == SW_TENSIONS ? 2 : 3; }
+static void lane_fit(void)               /* the lane on one of the layout's stops (the first, if its own is hidden) */
+{
+    int st[5], n = sw_layout_stops(&lay, st), i;
+    for (i = 0; i < n; i++) if (st[i] == set.lane) return;
+    set.lane = (uint8_t)st[0];
+}
+static void lane_step(int32_t d)
+{
+    int st[5], n = sw_layout_stops(&lay, st), i, at = 0;
+    for (i = 0; i < n; i++) if (st[i] == set.lane) at = i;
+    at = (int)(((at + d) % n + n) % n);
+    set.lane = (uint8_t)st[at];
+}
+static int layout_default(void) { return sw_layout_pack_order(&lay) == 0xE4u && lay.hidden == 0; }
+static void layout_keep(void)
+{
+    set.lorder = sw_layout_pack_order(&lay);
+    set.lhidden = lay.hidden;
+    set_dirty = 1;
+    lane_fit();
+}
+static int layout_focused(void) { int sh[4]; return sw_layout_shown(&lay, sh) == 1; }
+
 static uint32_t lane_mask(void) { return padp()->mask[set.lane]; }
 static const sw_pad_t *lane_owner(void) { return set.lane == SW_NEXT ? &chart()->pads[(cur + 1u) % chart()->count] : padp(); }
 static int key_pitch(uint32_t k) { return 53 + (int)k + 12 * set.octave; }
@@ -214,21 +248,27 @@ static void settings_defaults(void)
     set.magic = SET_MAGIC;
     set.octave = 0;
     set.lead = 0;
-    set.padsnd = 0;
+    set.padsnd = 0;                      /* unused: the pad plays the lead's sound */
     set.chart = 0;
     set.lane = SW_GUIDES;
     set.pads_on = 1;
     set.glide = 15;                      /* ~60 ms: the Cardenza's */
     set.lean = 100;
     set.padlvl = 55;
+    set.lorder = 0xE4u;                  /* 0 1 2 3: as built */
+    set.lhidden = 0;
 }
 
 static void settings_load(void)
 {
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.octave < -2 || set.octave > 2 || set.lead >= NLEADS || set.padsnd >= NPADSND || set.chart >= SW_NCHARTS
+        || set.octave < -2 || set.octave > 2 || set.lead >= NLEADS || set.chart >= SW_NCHARTS
         || set.lane >= SW_LANES || set.glide > 100u || set.lean > 100u || set.padlvl > 100u)
         settings_defaults();
+    sw_layout_unpack(&lay, set.lorder, set.lhidden);   /* an older record's 0 0 reads as built */
+    set.lorder = sw_layout_pack_order(&lay);
+    set.lhidden = lay.hidden;
+    lane_fit();
     cur = 0;
     sounds_send();
 }
@@ -242,6 +282,7 @@ static struct {
     uint32_t keys, btn;
     uint8_t prs[NKEYS];
     uint8_t redraw;
+    uint8_t edit_used;                   /* EDIT held: something happened (a lane moved, HOME), so letting go doesn't focus */
 } ui;
 
 static void text_cat(char *d, const char *s)
@@ -340,17 +381,11 @@ static void wrap_step(uint8_t *v, int32_t d, uint32_t n)
 static void knob_turn(uint32_t k, int32_t d)
 {
     char t[24];
+    if (k == 3) return;                  /* K4: free (it chose the pad's sound; the pad now plays the lead's) */
     set_dirty = 1;
     if (k == 0) { set.glide = (uint8_t)clamp(set.glide + d * 2, 0, 100); int_text(3 + set.glide * 4, t); text_cat(t, " MS"); app_say("GLIDE", t); }
     else if (k == 1) { set.lean = (uint8_t)clamp(set.lean + d * 2, 0, 100); int_text(set.lean, t); text_cat(t, "%"); app_say("LEAN", t); }
     else if (k == 2) { set.padlvl = (uint8_t)clamp(set.padlvl + d * 2, 0, 100); voices_level(PART_PAD, (float)set.padlvl / 100.0f); int_text(set.padlvl, t); text_cat(t, "%"); app_say("PAD LEVEL", t); }
-    else {
-        wrap_step(&set.padsnd, d, NPADSND);
-        sounds_send();
-        if (pad_sounding) pad_play(80u);
-        text_up(t, preset_name(&PADSND[set.padsnd]), 23u);
-        app_say("PAD", t);
-    }
 }
 
 static void octave_step(int32_t d)
@@ -389,10 +424,21 @@ static void input(void)
             if (white_of(k) >= 0) lead_release(k);
         } else if ((keys & bit) && k < SENSED_KEYS) ui.prs[k] = touch_pressure(k);
     }
+    if (!(btn & 1u << B_EDIT) && (ui.btn & 1u << B_EDIT) && !ui.edit_used) {   /* EDIT tapped: only this lane, or all back */
+        sw_layout_focus(&lay, lane_of_stop(set.lane));
+        layout_keep();
+        app_say(layout_focused() ? "ONLY" : "EVERY LANE", layout_focused() ? LANE_SAY[set.lane] : "BACK");
+    }
     for (k = 0; k < NB; k++) {
         uint32_t bit = 1u << k;
         if (!(btn & bit) || (ui.btn & bit)) continue;
-        if (k == B_OCTDN) octave_step(-1);
+        if (k == B_EDIT) ui.edit_used = 0;
+        else if (k == B_HOME && (btn & 1u << B_EDIT)) {   /* EDIT and HOME: the lanes as built */
+            sw_layout_default(&lay);
+            layout_keep();
+            ui.edit_used = 1;
+            app_say("LANES", "AS BUILT");
+        } else if (k == B_OCTDN) octave_step(-1);
         else if (k == B_OCTUP) octave_step(1);
         else if (k == B_PLAY) {
             set.pads_on = (uint8_t)!set.pads_on;
@@ -415,8 +461,19 @@ static void input(void)
             text_up(t, preset_name(&LEADS[set.lead]), 23u);
             app_say("LEAD", t);
         } else if (k == EN_PRESET) chart_step(e);
-        else if (k == EN_ALGO) {
-            wrap_step(&set.lane, e, SW_LANES);
+        else if (k == EN_ALGO && (btn & 1u << B_EDIT)) {   /* EDIT held: this lane moves earlier or later */
+            sw_layout_move(&lay, lane_of_stop(set.lane), e > 0 ? 1 : -1);
+            layout_keep();
+            ui.edit_used = 1;
+            {
+                int st[5], n = sw_layout_stops(&lay, st), i, at = 0;
+                char t[8];
+                for (i = 0; i < n; i++) if (st[i] == set.lane) at = i;
+                int_text(at + 1, t); text_cat(t, " OF "); { char u[4]; int_text(n, u); text_cat(t, u); }
+                app_say(LANE_SAY[set.lane], t);
+            }
+        } else if (k == EN_ALGO) {
+            lane_step(e);
             set_dirty = 1;
             app_say("LANE", LANE_SAY[set.lane]);
         } else knob_turn(k - EN_K1, e);
@@ -428,7 +485,7 @@ static void input(void)
     ui.keys = keys;
     ui.btn = btn;
     plat_glow(1);
-    plat_leds(btn | (set_dirty ? 1u << B_SAVE : 0u) | (set.pads_on ? 1u << B_PLAY : 0u), keys);
+    plat_leds(btn | (set_dirty ? 1u << B_SAVE : 0u) | (set.pads_on ? 1u << B_PLAY : 0u) | (layout_default() ? 0u : 1u << B_EDIT), keys);
 }
 
 void app_input_only(void) { input(); }
@@ -467,6 +524,8 @@ static void draw(void)
     cv_begin(240, 52, C_BLACK);
     cv_text(10, 0, &FONT_XS, "LANE", C_GRAY);
     cv_text(48, 0, &FONT_XS, LANE_NAME[set.lane], LIME);
+    if (layout_focused()) cv_text(200, 0, &FONT_XS, "ONLY", C_GRAY);
+    else if (!layout_default()) cv_text(200, 0, &FONT_XS, "EDIT", C_GRAY);
     if (set.lane == SW_NEXT) { cv_text(120, 0, &FONT_XS, "OVER", C_GRAY); cv_text(156, 0, &FONT_XS, o->symbol, C_WHITE); }
     if (ld.gate) {
         int n = (int)fm_floorf(ld.pitch + 0.5f);
@@ -501,7 +560,7 @@ static void draw(void)
     cv_text(118, 0, &FONT_XS, "PAD", C_GRAY);
     int_text(set.padlvl, t); text_cat(t, "%");
     cv_text(118, 14, &FONT_XS, t, set.pads_on ? C_HI : C_DIM);
-    cv_text(160, 0, &FONT_XS, preset_name(&PADSND[set.padsnd]), set.pads_on ? C_WHITE : C_DIM);
+    cv_text(160, 0, &FONT_XS, "lead's sound", set.pads_on ? C_GRAY : C_DIM);
     cv_text(4, 34, &FONT_XS, preset_name(&LEADS[set.lead]), PEACH);
     cv_text(124, 34, &FONT_XS, "OCT", C_GRAY);
     t[0] = set.octave < 0 ? '-' : '+'; t[1] = (char)('0' + (set.octave < 0 ? -set.octave : set.octave)); t[2] = 0;
@@ -556,6 +615,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "lane")) *got = set.lane;
     else if (!strcmp(what, "lead")) *got = set.lead;
     else if (!strcmp(what, "padsnd")) *got = set.padsnd;
+    else if (!strcmp(what, "lorder")) *got = set.lorder;
+    else if (!strcmp(what, "lhidden")) *got = set.lhidden;
     else if (!strcmp(what, "pads_on")) *got = set.pads_on;
     else if (!strcmp(what, "pad_sounding")) *got = pad_sounding;
     else if (!strcmp(what, "dirty")) *got = set_dirty;

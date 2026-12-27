@@ -28,6 +28,7 @@ void app_frame(void);
 void app_input_only(void);
 void app_say(const char *a, const char *b);
 
-/* the host simulator's checks: octave, chart, pad, lane, lead, padsnd, pads_on, pad_sounding, dirty, sounding, gate, cents, goal */
+/* the host simulator's checks: octave, chart, pad, lane, lead, padsnd, pads_on, pad_sounding, dirty, sounding, gate, cents, goal,
+ * lorder, lhidden (the layout) */
 #define APP_HOST_EXPECT
 int app_expect(const char *what, int *got);

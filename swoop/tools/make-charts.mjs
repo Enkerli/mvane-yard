@@ -4,7 +4,8 @@
 // packages/swoop, on the suite's chord dictionary), so the firmware carries no music theory of its own and its lanes
 // are exactly the page's. Each pad: its symbol, root and bass, the set of each lane (the suite's mask, C = 1, pc i =
 // bit i), the notes the pad sounds (bass and guide tones) and the twelve pitch classes spelled and named as degrees
-// over the chord, in the screen's letters.
+// over the chord, in the screen's letters. And swoop/swoop_layout.h: the suite's layout rules in C (which lanes ALGO
+// steps through, in what order), copied from packages/swoop/cpp.
 //
 // It reads the suite's checkout (default ../mtilt-suite beside this repository; or MTILT_SUITE=/path):
 //   node swoop/tools/make-charts.mjs            # write it
@@ -67,9 +68,17 @@ export function chartsSource() {
   return out.join("\n") + "\n";
 }
 
+/** The board's layout (which lanes ALGO steps through, in what order): the suite's own rules in C, copied as they are. */
+export function layoutSource() {
+  const src = readFileSync(join(suite, "packages/swoop/cpp/swoop_layout.h"), "utf8");
+  return "/* Copied by swoop/tools/make-charts.mjs from the MTILT Suite's packages/swoop/cpp/swoop_layout.h. Do not edit by hand. */\n" + src;
+}
+
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
-  const file = join(here, "../charts.h"), src = chartsSource();
-  if (process.argv.includes("--check")) {
-    if (!existsSync(file) || readFileSync(file, "utf8") !== src) { console.error(`${file} is out of date: run node swoop/tools/make-charts.mjs`); process.exit(1); }
-  } else { writeFileSync(file, src); console.log("wrote", file, (src.length / 1024).toFixed(0) + " KB"); }
+  for (const [name, src] of [["charts.h", chartsSource()], ["swoop_layout.h", layoutSource()]]) {
+    const file = join(here, "..", name);
+    if (process.argv.includes("--check")) {
+      if (!existsSync(file) || readFileSync(file, "utf8") !== src) { console.error(`${file} is out of date: run node swoop/tools/make-charts.mjs`); process.exit(1); }
+    } else { writeFileSync(file, src); console.log("wrote", file, (src.length / 1024).toFixed(0) + " KB"); }
+  }
 }

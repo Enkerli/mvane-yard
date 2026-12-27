@@ -15,24 +15,41 @@ prototype (0.1-dev): built and checked in the host simulator, not yet played on 
 
 | Control | Does |
 | --- | --- |
-| ALGO | the lane: guide tones, chord tones, pentatonic, tensions, or the next chord's guide tones |
+| ALGO | the lane: guide tones, chord tones, pentatonic, tensions, or the next chord's tones (as built; see the layout) |
+| EDIT | the layout: tapped, only this lane; again, every lane back (see below) |
 | PRESET | the chart (six built in) |
-| SELECT | the lead's sound |
-| PLAY | the pad's sound on or off (the black keys still choose chords) |
+| SELECT | the sound, a synth lead first (Hollow lead): one sound for the lead and the pad |
+| PLAY | the pad on or off (the black keys still choose chords) |
 | K1 | glide time |
 | K2 | how far a full lean goes (0 to 100 % of the way to the next note) |
 | K3 | the pad's level |
-| K4 | the pad's sound |
 | OCT- OCT+ | the white keys' octave |
 | SAVE | keeps all of it |
 
 The screen shows the chart's chords (the chosen one lit), the lane, the lead's note with its degree over the chord and
 how many cents it sits between notes, and the note each white key lands on in this lane.
 
+## The layout: which lanes ALGO steps through
+
+As built, ALGO steps through guide tones, chord tones, pentatonic, tensions and the next chord's tones. Their order
+shapes the gestures (which lane is a turn away from which), and sometimes one lane is all you want; so the lanes are
+adaptable, with the MTILT Suite's own layout (the page's Ribbons…, the plugin's and the Cardenza's: `swoop_layout.h`,
+copied from mtilt-suite's `packages/swoop/cpp`). Its four lanes are the page's ribbons; guides gives ALGO two stops,
+guide tones then chord tones.
+
+| | |
+| --- | --- |
+| EDIT, tapped | only this lane (ALGO then turns between its stops); tapped again, every lane back |
+| EDIT held, ALGO turned | this lane moves earlier or later among the others |
+| EDIT held, HOME | every lane, as built |
+
+EDIT is lit while the layout isn't as built, and the screen says ONLY (one lane) or EDIT (another order) beside the
+lane. SAVE keeps it with the rest.
+
 ## MIDI out
 
 USB MIDI, as MPE (lower zone, 15 members): the lead on channel 2 with its pitch in bends of ±48 semitones, the pad's
-notes on channels 3 to 5. The zone's setup goes out at start and again whenever the chart changes, so a computer
+notes on channels 3 to 5. The pad sounds in the lead's sound (one sound, as on the page and in the plugin). The zone's setup goes out at start and again whenever the chart changes, so a computer
 plugged in later can turn PRESET once.
 
 ## The charts
@@ -41,7 +58,7 @@ plugged in later can turn PRESET once.
 the lanes are the page's and plugin's exactly. The firmware carries no music theory of its own.
 
 ```sh
-MTILT_SUITE=../mtilt-suite node swoop/tools/make-charts.mjs
+MTILT_SUITE=../mtilt-suite node swoop/tools/make-charts.mjs   # charts.h and swoop_layout.h
 ```
 
 ## Building and checking
