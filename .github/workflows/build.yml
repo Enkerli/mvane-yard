@@ -123,6 +123,26 @@ jobs:
             menagerie/build/host/*.png
           if-no-files-found: error
 
+      # Swoop: a firmware of its own too (swoop/, the suite's ribbon instrument over a chord chart; its charts made from
+      # mtilt-suite's packages/swoop by swoop/tools/make-charts.mjs, its sound Menagerie's engines)
+      - name: Swoop on the FM-1 (host checks, package)
+        run: |
+          base/.venv/bin/python base/tools/build.py swoop --host
+          swoop/build/host/swoop_host swoop/tests/basic.txt swoop/build/host | tee swoop.log
+          ! grep -q '^FAIL' swoop.log
+          base/.venv/bin/python base/tools/build.py swoop
+          for f in swoop/build/*.fwsc; do mv "$f" "${f%.fwsc}-0.1-dev+${GITHUB_SHA::7}.fwsc"; done
+          ls swoop/build/*.fwsc*
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2 (Node 24)
+        with:
+          name: swoop-fm1-${{ env.VER }}
+          path: |
+            swoop/build/*.fwsc*
+            swoop/build/firmware.json
+            swoop/build/host/*.png
+          if-no-files-found: error
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2 (Node 24)
         with:
           name: mvane-yard-${{ env.VER }}

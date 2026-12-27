@@ -1,0 +1,18 @@
+# Swoop on the FM-1: a firmware of its own beside mvane yard and Menagerie (tools: base/tools/build.py swoop)
+name = "SWOOP"
+id_prefix = "FM-1_55"          # package identity: dev FM-1_5500; mvane yard is FM-1_53, Menagerie FM-1_54. Check the
+                               # FM-1 Firmware Hub's ranges before a first release
+usb_manufacturer = "mvane yard"
+usb_product = "SWOOP FM-1"
+include = ["../core"]          # the portable core: Menagerie's engines (core/mg.c, CC0)
+o2 = ["voices.c"]              # the sound, its own unit at -O2
+words = "words.tsv"
+ble = false                    # no radio: keeps the build free of JieLi's closed Bluetooth libraries
+companion = true               # the settings as a file over USB
+tagline = "a chord chart under your hands: white keys land, black keys choose, leaning slides"
+repo = "https://github.com/Enkerli/mvane-yard"
+licence = "MPL-2.0"            # the app (fm1-base's template); Swoop's code and the engines are CC0
+credits = "Built on fm1-base (MPL-2.0) and felucca-bsp; the charts are Swoop's and the engines Menagerie's (mtilt-suite, CC0)."
+author = "Alexandre Enkerli"
+description = "Swoop, the MTILT Suite's ribbon instrument over a chord chart, on the M-VAVE FM-1. The black keys are the chart's chords; the white keys land on the notes that fit the chord (guide tones, chord tones, pentatonic, tensions or the next chord's guide tones), and leaning on a key slides the voice toward the next of those notes. The lead glides; the pad sounds the chord's bass and guide tones. MPE out over USB."
+tags = ["synth"]

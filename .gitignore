@@ -10,3 +10,5 @@ app/build_id.h
 __pycache__/
 menagerie/build/
 menagerie/web/words/
+swoop/build/
+swoop/web/words/
